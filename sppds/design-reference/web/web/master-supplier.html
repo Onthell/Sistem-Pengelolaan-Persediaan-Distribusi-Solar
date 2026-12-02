@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supplier — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="master-supplier" data-title="Supplier" data-breadcrumb='[{"label": "Data Master", "href": "master-supplier.html"}, {"label": "Supplier", "href": "master-supplier.html"}]'>
+
+<div class="page-head"><div><h1>Supplier</h1><p class="subtitle">Data master perusahaan / perorangan pemasok solar</p></div><button class="btn btn-primary" onclick="openModal('modalTambahSupplier')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Tambah Supplier</button></div>
+<div class="card card-pad">
+  <div class="table-toolbar">
+    <div class="field-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="Cari nama supplier atau kontak..."></div>
+    <select class="select-filter"><option>Semua Tipe</option><option>Perusahaan</option><option>Perorangan</option></select>
+    <select class="select-filter"><option>Semua Status</option><option>Aktif</option><option>Nonaktif</option></select>
+    <div class="grow"></div><button class="btn btn-secondary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Export</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Kode</th><th>Nama Supplier</th><th>Tipe</th><th>Kontak</th><th>Jenis Solar</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="cell-mono">SUP-001</td><td class="cell-primary">PT Pertamina Patra Niaga</td><td class="cell-muted">Perusahaan</td><td class="cell-muted">Deni W. &middot; 0812-xxxx-2231</td><td class="cell-muted">Solar B50, Biosolar</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Aktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-supplier-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn" onclick="openModal('modalEditSupplier')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('PT Pertamina Patra Niaga', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-mono">SUP-002</td><td class="cell-primary">CV Anugerah Bahan Bakar</td><td class="cell-muted">Perusahaan</td><td class="cell-muted">Sari M. &middot; 0813-xxxx-7742</td><td class="cell-muted">Solar Industri</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Aktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-supplier-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('CV Anugerah Bahan Bakar', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-mono">SUP-003</td><td class="cell-primary">H. Bahtiar (Perorangan)</td><td class="cell-muted">Perorangan</td><td class="cell-muted">0821-xxxx-1190</td><td class="cell-muted">Biosolar</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Nonaktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-supplier-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('H. Bahtiar (Perorangan)', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-footer"><span>Menampilkan 1&ndash;3 dari 18 supplier</span><div class="pager"><button>&#8249;</button><button class="active">1</button><button>2</button><button>&#8250;</button></div></div>
+</div>
+
+<div class="modal-overlay" id="modalTambahSupplier">
+  <div class="modal-box" style="max-width:460px;width:100%;">
+    <div class="modal-head">
+      <h4>Tambah Supplier</h4>
+      <button class="icon-btn" onclick="closeModal('modalTambahSupplier')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field" style="margin-bottom:12px;"><label>Nama Supplier <span class="req">*</span></label><input type="text" id="newSupplierName" placeholder="cth. PT Sumber Energi Kaltim"></div>
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="field"><label>Tipe</label><select><option>Perusahaan</option><option>Perorangan</option></select></div>
+        <div class="field"><label>Jenis Solar</label><select><option>Solar B50</option><option>Biosolar</option><option>Solar Industri</option></select></div>
+      </div>
+      <div class="field"><label>Kontak</label><input type="text" placeholder="Nama PIC &amp; nomor telepon"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('modalTambahSupplier')">Batal</button>
+      <button class="btn btn-primary btn-sm" onclick="submitTambahSupplier()">Simpan Supplier</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalEditSupplier">
+  <div class="modal-box" style="max-width:460px;width:100%;">
+    <div class="modal-head">
+      <h4>Edit Supplier &mdash; SUP-001</h4>
+      <button class="icon-btn" onclick="closeModal('modalEditSupplier')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field" style="margin-bottom:12px;"><label>Nama Supplier <span class="req">*</span></label><input type="text" id="editSupplierName" value="PT Pertamina Patra Niaga"></div>
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="field"><label>Tipe</label><select><option selected>Perusahaan</option><option>Perorangan</option></select></div>
+        <div class="field"><label>Jenis Solar</label><select><option selected>Solar B50, Biosolar</option><option>Solar Industri</option></select></div>
+      </div>
+      <div class="field" style="margin-bottom:12px;"><label>Kontak</label><input type="text" value="Deni W. &middot; 0812-xxxx-2231"></div>
+      <div class="field"><label>Status</label><select><option selected>Aktif</option><option>Nonaktif</option></select></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('modalEditSupplier')">Batal</button>
+      <button class="btn btn-primary btn-sm" onclick="submitEditSupplier()">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function submitTambahSupplier(){
+  var nameEl = document.getElementById('newSupplierName');
+  var name = (nameEl.value || '').trim();
+  var field = nameEl.closest('.field');
+  if(!name){
+    field.classList.add('has-error');
+    if(!field.querySelector('.error-msg')){
+      var msg = document.createElement('span');
+      msg.className = 'error-msg';
+      msg.textContent = 'Nama supplier wajib diisi.';
+      field.appendChild(msg);
+    }
+    return;
+  }
+  field.classList.remove('has-error');
+  closeModal('modalTambahSupplier');
+  showToast('Supplier "' + name + '" berhasil ditambahkan.', 'success');
+  nameEl.value = '';
+}
+function submitEditSupplier(){
+  var nameEl = document.getElementById('editSupplierName');
+  var name = (nameEl.value || '').trim();
+  var field = nameEl.closest('.field');
+  if(!name){
+    field.classList.add('has-error');
+    if(!field.querySelector('.error-msg')){
+      var msg = document.createElement('span');
+      msg.className = 'error-msg';
+      msg.textContent = 'Nama supplier wajib diisi.';
+      field.appendChild(msg);
+    }
+    return;
+  }
+  field.classList.remove('has-error');
+  closeModal('modalEditSupplier');
+  showToast('Perubahan pada "' + name + '" berhasil disimpan.', 'success');
+}
+</script>
+</body>
+</html>

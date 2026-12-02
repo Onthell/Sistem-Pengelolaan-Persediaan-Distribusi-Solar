@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solar Masuk — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="solar-masuk" data-title="Solar Masuk" data-breadcrumb='[{"label": "Persediaan", "href": "solar-masuk.html"}, {"label": "Solar Masuk", "href": "solar-masuk.html"}]'>
+
+<div class="page-head"><div><h1>Solar Masuk</h1><p class="subtitle">Penerimaan menambah stok setelah tervalidasi oleh Kapten Kapal</p></div><a href="solar-masuk-form.html" class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Tambah Penerimaan</a></div>
+
+<div class="card card-pad">
+  <div class="table-toolbar">
+    <div class="field-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="Cari no. penerimaan atau supplier..."></div>
+    <select class="select-filter"><option>Semua Status</option><option>Draft</option><option>Menunggu Konfirmasi</option><option>Tervalidasi</option></select>
+    <input class="select-filter" type="date" value="2026-09-01"><span class="faint">s/d</span><input class="select-filter" type="date" value="2026-09-14">
+    <div class="grow"></div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>No. Penerimaan</th><th>Tanggal</th><th>Supplier</th><th>Jenis Solar</th><th>Tangki</th><th>Jumlah</th><th>Bukti</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="cell-primary">PN-2026-0914-003</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">PT Pertamina Patra Niaga</td><td class="cell-muted">Solar B50</td><td class="cell-muted">T-01</td><td class="cell-muted">9.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Terlampir</span></td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tervalidasi</span></td><td><div class="row-actions"><a class="icon-btn" href="solar-masuk-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a></div></td></tr>
+        <tr><td class="cell-primary">PN-2026-0914-004</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">CV Anugerah Bahan Bakar</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">T-03</td><td class="cell-muted">6.000 L</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Belum Ada</span></td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Menunggu Konfirmasi</span></td><td><div class="row-actions"><a class="icon-btn" href="solar-masuk-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a></div></td></tr>
+        <tr><td class="cell-primary">PN-2026-0911-002</td><td class="cell-muted">11 Sep 2026</td><td class="cell-muted">PT Pertamina Patra Niaga</td><td class="cell-muted">Solar B50</td><td class="cell-muted">T-01</td><td class="cell-muted">20.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Terlampir</span></td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tervalidasi</span></td><td><div class="row-actions"><a class="icon-btn" href="solar-masuk-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

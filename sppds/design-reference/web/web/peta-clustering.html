@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peta & Clustering — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css" />
+<link rel="stylesheet" href="../assets/vendor/markercluster/MarkerCluster.css" />
+<link rel="stylesheet" href="../assets/vendor/markercluster/MarkerCluster.Default.css" />
+<style>
+  #peta-map{ width:100%; height:520px; border-radius:8px; }
+  .leaflet-popup-content{ font-family: var(--font); font-size:12.5px; min-width:200px; }
+  .leaflet-popup-content strong{ display:block; font-size:13px; margin-bottom:4px; }
+  .leaflet-popup-content .pop-row{ display:flex; justify-content:space-between; padding:2px 0; color:var(--text-muted); }
+  .leaflet-popup-content .pop-row b{ color:var(--text); font-weight:600; }
+  .sppds-cluster-icon{ background:var(--n-900); color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:12px; border:3px solid #fff; box-shadow:var(--shadow-1); }
+</style>
+</head>
+<body data-role="admin" data-page="peta-clustering" data-title="Peta & Clustering" data-breadcrumb='[{"label": "Monitoring & Laporan", "href": "peta-clustering.html"}, {"label": "Peta & Clustering", "href": "peta-clustering.html"}]'>
+
+<div class="page-head">
+  <div><h1>Peta &amp; Clustering</h1><p class="subtitle">Persebaran lokasi pelanggan dan konsentrasi wilayah pengiriman &mdash; klik marker atau cluster untuk detail</p></div>
+  <div class="flex gap-8">
+    <select class="select-filter" id="clusterFilter" onchange="filterByCluster()">
+      <option value="all">Semua Cluster</option>
+      <option value="Samarinda Utara">Samarinda Utara</option>
+      <option value="Kutai Kartanegara">Kutai Kartanegara</option>
+      <option value="Balikpapan">Balikpapan</option>
+    </select>
+  </div>
+</div>
+
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div id="peta-map"></div>
+    <div class="flex gap-12" style="margin-top:12px;font-size:11.5px;color:var(--text-muted);">
+      <div class="flex items-center gap-8"><span style="width:10px;height:10px;border-radius:50%;background:var(--primary);display:inline-block;"></span>Lokasi pelanggan</div>
+      <div class="flex items-center gap-8"><span style="width:14px;height:14px;border-radius:50%;background:var(--n-900);display:inline-block;"></span>Cluster (jumlah lokasi, klik untuk zoom)</div>
+    </div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Lokasi Terpilih</h3></div></div>
+    <div id="lokasiTerpilih" style="font-size:12.5px;display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
+      <div class="flex justify-between"><span class="muted">Customer</span><strong id="lt-customer">&mdash;</strong></div>
+      <div class="flex justify-between"><span class="muted">Lokasi</span><strong id="lt-lokasi">&mdash;</strong></div>
+      <div class="flex justify-between"><span class="muted">Cluster</span><strong id="lt-cluster">&mdash;</strong></div>
+      <div class="flex justify-between"><span class="muted">Latitude</span><strong class="mono" id="lt-lat">&mdash;</strong></div>
+      <div class="flex justify-between"><span class="muted">Longitude</span><strong class="mono" id="lt-lng">&mdash;</strong></div>
+      <div class="flex justify-between"><span class="muted">Jumlah Pengiriman</span><strong id="lt-spj">&mdash;</strong></div>
+      <div class="flex justify-between"><span class="muted">Total Volume</span><strong id="lt-volume">&mdash;</strong></div>
+    </div>
+    <p class="faint" style="font-size:11px;margin-bottom:14px;" id="lt-hint">Klik salah satu marker pada peta untuk melihat detail lokasi.</p>
+    <div class="card-head"><div><h3>Ringkasan Cluster</h3></div></div>
+    <div class="legend-list">
+      <div class="legend-row"><span class="legend-dot" style="background:var(--primary)"></span><span class="lname">Samarinda Utara</span><span class="lval">12 lokasi</span></div>
+      <div class="legend-row"><span class="legend-dot" style="background:var(--success)"></span><span class="lname">Kutai Kartanegara</span><span class="lval">7 lokasi</span></div>
+      <div class="legend-row"><span class="legend-dot" style="background:var(--secondary)"></span><span class="lname">Balikpapan</span><span class="lval">5 lokasi</span></div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
+<script src="../assets/vendor/markercluster/leaflet.markercluster.js"></script>
+<script>
+var LOCATIONS = [
+  {customer:"PT Borneo Prima Energi", lokasi:"Dermaga Jetty Palaran", cluster:"Samarinda Utara", lat:-0.5021, lng:117.1537, spj:4, volume:"26.500 L"},
+  {customer:"PT Borneo Prima Energi", lokasi:"Gudang BBM Site B", cluster:"Samarinda Utara", lat:-0.4885, lng:117.1422, spj:2, volume:"11.000 L"},
+  {customer:"PT Kutai Marine Logistik", lokasi:"Dermaga Jetty Palaran", cluster:"Samarinda Utara", lat:-0.5063, lng:117.1601, spj:3, volume:"18.200 L"},
+  {customer:"PT Samarinda Bahari", lokasi:"Pelabuhan Peti Kemas", cluster:"Samarinda Utara", lat:-0.4790, lng:117.1350, spj:2, volume:"9.400 L"},
+  {customer:"CV Anugerah Logistik", lokasi:"Jl. Cendana Samarinda", cluster:"Samarinda Utara", lat:-0.4950, lng:117.1480, spj:1, volume:"4.800 L"},
+  {customer:"PT Mahakam Sentosa", lokasi:"Jl. P. Suryanata", cluster:"Samarinda Utara", lat:-0.5110, lng:117.1290, spj:2, volume:"7.600 L"},
+  {customer:"PT Kaltim Energi Utama", lokasi:"Kawasan Industri Palaran", cluster:"Samarinda Utara", lat:-0.5205, lng:117.1615, spj:3, volume:"14.100 L"},
+  {customer:"CV Sumber Rejeki", lokasi:"Jl. Bung Tomo", cluster:"Samarinda Utara", lat:-0.4700, lng:117.1200, spj:1, volume:"3.200 L"},
+  {customer:"PT Anugerah Marine", lokasi:"Dermaga Samarinda Seberang", cluster:"Samarinda Utara", lat:-0.5300, lng:117.1450, spj:2, volume:"8.900 L"},
+  {customer:"PT Borneo Prima Energi", lokasi:"Terminal BBM Karang Asam", cluster:"Samarinda Utara", lat:-0.4600, lng:117.1550, spj:2, volume:"10.500 L"},
+  {customer:"CV Cahaya Mahakam", lokasi:"Jl. Antasari", cluster:"Samarinda Utara", lat:-0.5000, lng:117.1650, spj:1, volume:"5.100 L"},
+  {customer:"PT Wahana Kaltim", lokasi:"Kawasan Pergudangan Harapan Baru", cluster:"Samarinda Utara", lat:-0.4850, lng:117.1700, spj:2, volume:"9.800 L"},
+
+  {customer:"PT Tambang Sejahtera", lokasi:"Site Tambang Loa Janan Blok C", cluster:"Kutai Kartanegara", lat:-0.6540, lng:117.1000, spj:5, volume:"31.200 L"},
+  {customer:"CV Mahakam Jaya", lokasi:"Jl. Cipto Mangunkusumo KM 8", cluster:"Kutai Kartanegara", lat:-0.6200, lng:117.0500, spj:3, volume:"15.700 L"},
+  {customer:"PT Tenggarong Resources", lokasi:"Kawasan Industri Tenggarong", cluster:"Kutai Kartanegara", lat:-0.4020, lng:117.0100, spj:2, volume:"9.300 L"},
+  {customer:"CV Sungai Mahakam", lokasi:"Jl. Wolter Monginsidi", cluster:"Kutai Kartanegara", lat:-0.5800, lng:117.0800, spj:2, volume:"8.100 L"},
+  {customer:"PT Loa Kulu Energi", lokasi:"Loa Kulu Kota", cluster:"Kutai Kartanegara", lat:-0.5500, lng:116.9700, spj:1, volume:"4.400 L"},
+  {customer:"PT Tambang Sejahtera", lokasi:"Pos Bahan Bakar Blok D", cluster:"Kutai Kartanegara", lat:-0.6650, lng:117.1150, spj:2, volume:"11.000 L"},
+  {customer:"CV Kutai Sentosa", lokasi:"Jl. Diponegoro Tenggarong", cluster:"Kutai Kartanegara", lat:-0.4300, lng:117.0000, spj:1, volume:"5.500 L"},
+
+  {customer:"PT Balikpapan Energi Nusantara", lokasi:"Pelabuhan Semayang", cluster:"Balikpapan", lat:-1.2400, lng:116.8100, spj:3, volume:"16.800 L"},
+  {customer:"CV Karang Joang Jaya", lokasi:"Jl. Soekarno-Hatta", cluster:"Balikpapan", lat:-1.1900, lng:116.8500, spj:2, volume:"9.200 L"},
+  {customer:"PT Balikpapan Industri", lokasi:"Kawasan Industri Kariangau", cluster:"Balikpapan", lat:-1.2000, lng:116.7600, spj:3, volume:"14.500 L"},
+  {customer:"CV Teluk Balikpapan", lokasi:"Jl. MT Haryono", cluster:"Balikpapan", lat:-1.2600, lng:116.8300, spj:1, volume:"4.100 L"},
+  {customer:"PT Sepinggan Logistik", lokasi:"Dekat Bandara Sepinggan", cluster:"Balikpapan", lat:-1.2700, lng:116.8950, spj:2, volume:"8.700 L"}
+];
+
+var clusterColor = {"Samarinda Utara":"var(--primary)", "Kutai Kartanegara":"var(--success)", "Balikpapan":"var(--secondary)"};
+
+var map = L.map('peta-map').setView([-0.65, 117.05], 9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 18,
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+var markerCluster = L.markerClusterGroup({
+  iconCreateFunction: function(cluster){
+    var count = cluster.getChildCount();
+    var size = count > 8 ? 44 : (count > 3 ? 38 : 32);
+    return L.divIcon({
+      html: '<div class="sppds-cluster-icon" style="width:'+size+'px;height:'+size+'px;">' + count + '</div>',
+      className: '',
+      iconSize: [size, size]
+    });
+  }
+});
+
+var allMarkers = [];
+
+LOCATIONS.forEach(function(loc){
+  var color = loc.cluster === "Samarinda Utara" ? "#1E3A5F" : (loc.cluster === "Kutai Kartanegara" ? "#1E7A46" : "#4A5568");
+  var icon = L.divIcon({
+    html: '<div style="width:14px;height:14px;border-radius:50% 50% 50% 0;background:'+color+';transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3);"></div>',
+    className: '',
+    iconSize: [14,14],
+    iconAnchor: [7,14]
+  });
+  var marker = L.marker([loc.lat, loc.lng], {icon: icon});
+  marker.locData = loc;
+  marker.bindPopup(
+    '<strong>' + loc.customer + '</strong>' +
+    '<div class="pop-row"><span>Lokasi</span><b>' + loc.lokasi + '</b></div>' +
+    '<div class="pop-row"><span>Cluster</span><b>' + loc.cluster + '</b></div>' +
+    '<div class="pop-row"><span>SPJ (Sep)</span><b>' + loc.spj + '</b></div>' +
+    '<div class="pop-row"><span>Volume</span><b>' + loc.volume + '</b></div>'
+  );
+  marker.on('click', function(){ selectLocation(loc); });
+  allMarkers.push(marker);
+  markerCluster.addLayer(marker);
+});
+
+map.addLayer(markerCluster);
+
+function selectLocation(loc){
+  document.getElementById('lt-customer').textContent = loc.customer;
+  document.getElementById('lt-lokasi').textContent = loc.lokasi;
+  document.getElementById('lt-cluster').textContent = loc.cluster;
+  document.getElementById('lt-lat').textContent = loc.lat.toFixed(4);
+  document.getElementById('lt-lng').textContent = loc.lng.toFixed(4);
+  document.getElementById('lt-spj').textContent = loc.spj + ' SPJ (Sep)';
+  document.getElementById('lt-volume').textContent = loc.volume;
+  document.getElementById('lt-hint').style.display = 'none';
+}
+
+function filterByCluster(){
+  var val = document.getElementById('clusterFilter').value;
+  markerCluster.clearLayers();
+  var bounds = [];
+  allMarkers.forEach(function(m){
+    if(val === 'all' || m.locData.cluster === val){
+      markerCluster.addLayer(m);
+      bounds.push(m.getLatLng());
+    }
+  });
+  if(bounds.length){
+    map.fitBounds(L.latLngBounds(bounds), {padding:[30,30]});
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+node_modules/
+dist/
+build/
+.env
+*.log
+uploads/*
+!uploads/.gitkeep
+backend/uploads/*
+backend/backups/*
+
+# Flutter
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/android/.gradle/
+mobile/ios/Pods/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Salinan aset di root (asal-guna: web/public/)
+/logo-jbsm.png
+/truckJBSM.png

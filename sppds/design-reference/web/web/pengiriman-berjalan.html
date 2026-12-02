@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pengiriman Berjalan — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="pengiriman-berjalan" data-title="Pengiriman Berjalan" data-breadcrumb='[{"label": "Distribusi", "href": "pengiriman-berjalan.html"}, {"label": "Pengiriman Berjalan", "href": "pengiriman-berjalan.html"}]'>
+
+<div class="page-head"><div><h1>Pengiriman Berjalan</h1><p class="subtitle">Status: Siap Berangkat &rarr; Dalam Perjalanan &rarr; Tiba &rarr; Selesai</p></div></div>
+<div class="grid grid-4" style="margin-bottom:14px;">
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Siap Berangkat</span><span class="kpi-icon icon-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span></div>
+  <div class="kpi-value">2</div>
+  
+  <div class="kpi-note">menunggu konfirmasi</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Dalam Perjalanan</span><span class="kpi-icon icon-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg></span></div>
+  <div class="kpi-value">5</div>
+  
+  <div class="kpi-note">2 tiba sore ini</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Tiba, Menunggu Bukti</span><span class="kpi-icon icon-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span></div>
+  <div class="kpi-value">2</div>
+  
+  <div class="kpi-note requires-action">perlu tanda terima</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Selesai Hari Ini</span><span class="kpi-icon icon-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></span></div>
+  <div class="kpi-value">6</div>
+  <div class="kpi-delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 15l6-6 4 4 6-8"/><path d="M14 5h6v6"/></svg>9,1%</div>
+  <div class="kpi-note">9,1%</div>
+</div>
+</div>
+<div class="card card-pad">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>No. SPJ</th><th>Customer</th><th>Tujuan</th><th>Truk</th><th>Supir</th><th>Quantity</th><th>Berangkat</th><th>Tiba</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-primary">SPJ-2609-014</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-muted">Jetty Palaran</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">8.000 L</td><td class="cell-muted">08:05</td><td class="cell-muted">&mdash;</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Dalam Perjalanan</span></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-011</td><td class="cell-muted">Kutai Marine Logistik</td><td class="cell-muted">Jetty Palaran</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">6.500 L</td><td class="cell-muted">&mdash;</td><td class="cell-muted">Estimasi 13:30</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Siap Berangkat</span></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-009</td><td class="cell-muted">Mahakam Jaya</td><td class="cell-muted">Kutai Kartanegara</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">5.000 L</td><td class="cell-muted">07:10</td><td class="cell-muted">08:30</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Menunggu Bukti</span></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-006</td><td class="cell-muted">Tambang Sejahtera</td><td class="cell-muted">Loa Janan Blok C</td><td class="cell-mono">KT 9012 CD</td><td class="cell-muted">Rudi H.</td><td class="cell-muted">9.000 L</td><td class="cell-muted">06:40</td><td class="cell-muted">08:00</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Selesai</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

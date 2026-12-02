@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitoring Stok — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="monitoring-stok" data-title="Monitoring Stok" data-breadcrumb='[{"label": "Persediaan", "href": "monitoring-stok.html"}, {"label": "Monitoring Stok", "href": "monitoring-stok.html"}]'>
+
+<div class="page-head"><div><h1>Monitoring Stok</h1><p class="subtitle">Kapasitas, stok saat ini, dan batas minimum tiap tangki</p></div><a href="solar-masuk.html" class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Catat Penerimaan</a></div>
+
+<div class="table-toolbar" style="margin-bottom:14px;">
+  <input class="select-filter" type="date" value="2026-09-14">
+  <select class="select-filter"><option>Semua Jenis Solar</option><option>Solar B50</option><option>Biosolar</option><option>Solar Industri</option></select>
+  <select class="select-filter"><option>Semua Tangki</option><option>T-01</option><option>T-02</option><option>T-03</option><option>T-04</option></select>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:14px;">
+  <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-01</div><div class="tank-meta">Solar B50</div></div>
+    <span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Normal</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">50.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">41.000 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:82%;background:var(--success);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 10.000 L</span><span class="faint">82%</span></div>
+</div>
+  <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-02</div><div class="tank-meta">Biosolar</div></div>
+    <span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Waspada</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">50.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">17.000 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:34%;background:var(--warning);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 10.000 L</span><span class="faint">34%</span></div>
+</div>
+  <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-03</div><div class="tank-meta">Solar Industri</div></div>
+    <span class="badge badge-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Stok Rendah</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">40.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">4.800 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:12%;background:var(--danger);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 8.000 L</span><span class="faint">12%</span></div>
+</div>
+  <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-04</div><div class="tank-meta">&mdash; Kosong</div></div>
+    <span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Kosong</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">45.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">0 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:0%;background:var(--n-400);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 8.000 L</span><span class="faint">0%</span></div>
+</div>
+</div>
+
+<div class="card card-pad">
+  <div class="card-head"><div><h3>Detail Seluruh Tangki</h3></div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Tangki</th><th>Jenis Solar</th><th>Kapasitas</th><th>Stok Saat Ini</th><th>Batas Minimum</th><th>Terakhir Diperbarui</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-mono">T-01</td><td class="cell-muted">Solar B50</td><td class="cell-muted">50.000 L</td><td class="cell-primary">41.000 L</td><td class="cell-muted">10.000 L</td><td class="cell-muted">14 Sep 2026, 09:12</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Normal</span></td></tr>
+        <tr><td class="cell-mono">T-02</td><td class="cell-muted">Biosolar</td><td class="cell-muted">50.000 L</td><td class="cell-primary">17.000 L</td><td class="cell-muted">10.000 L</td><td class="cell-muted">14 Sep 2026, 07:48</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Waspada</span></td></tr>
+        <tr><td class="cell-mono">T-03</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">40.000 L</td><td class="cell-primary">4.800 L</td><td class="cell-muted">8.000 L</td><td class="cell-muted">13 Sep 2026, 18:20</td><td><span class="badge badge-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Stok Rendah</span></td></tr>
+        <tr><td class="cell-mono">T-04</td><td class="cell-muted">&mdash; Kosong</td><td class="cell-muted">45.000 L</td><td class="cell-primary">0 L</td><td class="cell-muted">8.000 L</td><td class="cell-muted">10 Sep 2026, 11:05</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Kosong</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

@@ -1,0 +1,450 @@
+const { Router } = require('express');
+const db = require('../db');
+const { requireAuth, requireRole } = require('../middleware/auth');
+const { menuGate } = require('../middleware/permission');
+const { nextNomor, getSettings, notifOn, notifyRole } = require('../helpers');
+const { transaksiAudit, logAudit } = require('../audit');
+
+const router = Router();
+router.use(requireAuth);
+router.use(menuGate(['spj', 'tugas', 'jadwal']));
+router.use(transaksiAudit('SPJ'));
+
+const BASE_SELECT = `
+  SELECT s.*,
+         c.nama AS customer,
+         COALESCE(lc.nama, s.alamat) AS lokasi,
+         js.nama AS jenis_solar,
+         js.kode AS jenis_solar_kode,
+         COALESCE((SELECT string_agg(t2.nomor_polisi, ', ' ORDER BY t2.nomor_polisi) FROM spj_truk st2 JOIN truk t2 ON t2.id = st2.truk_id WHERE st2.spj_id = s.id), '') AS truk_plat,
+         COALESCE((SELECT json_agg(json_build_object('truk_id', st2.truk_id, 'nomor_polisi', t2.nomor_polisi, 'kapasitas', t2.kapasitas, 'supir_id', st2.supir_id, 'kernet_id', st2.kernet_id) ORDER BY t2.nomor_polisi) FROM spj_truk st2 JOIN truk t2 ON t2.id = st2.truk_id WHERE st2.spj_id = s.id), '[]') AS truk_list,
+         CASE WHEN s.is_self_pickup THEN 'Ambil sendiri' ELSE COALESCE((SELECT string_agg(sup2.nama, ', ' ORDER BY sup2.nama) FROM spj_truk st3 JOIN supir sup2 ON sup2.id = st3.supir_id WHERE st3.spj_id = s.id), sup.nama) END AS supir,
+         k.nama AS kernet,
+         p.nomor AS permintaan_nomor,
+         u.nama AS created_by,
+         (SELECT COALESCE(SUM(l.volume_aktual),0) FROM loading l WHERE l.spj_id = s.id AND l.status='selesai') AS jumlah_terkirim
+    FROM spj s
+    LEFT JOIN customers c ON c.id = s.customer_id
+    LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
+    LEFT JOIN jenis_solar js ON js.id = s.jenis_solar_id
+    LEFT JOIN supir sup ON sup.id = s.supir_id
+    LEFT JOIN kernet k ON k.id = s.kernet_id
+    LEFT JOIN permintaan p ON p.id = s.permintaan_id
+    LEFT JOIN users u ON u.id = s.user_id
+`;
+
+router.get('/', requireRole('admin', 'pimpinan', 'supir'), async (req, res, next) => {
+  try {
+    const { status, tanggal } = req.query;
+    const conds = [];
+    const params = [];
+    // supir hanya melihat SPJ yang supirnya = akun login (via supir.user_id)
+    if (req.user.role === 'supir') {
+      conds.push(`(s.supir_id = (SELECT id FROM supir WHERE user_id = $${params.length + 1}) OR EXISTS (SELECT 1 FROM spj_truk stx JOIN supir sx ON sx.id = stx.supir_id WHERE stx.spj_id = s.id AND sx.user_id = $${params.length + 1}))`);
+      params.push(req.user.id);
+    }
+    if (status) { conds.push(`s.status = $${params.length + 1}`); params.push(status); }
+    if (tanggal) { conds.push(`s.tanggal_pengiriman = $${params.length + 1}`); params.push(tanggal); }
+    const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+    const { rows } = await db.query(`${BASE_SELECT}${where} ORDER BY s.nomor DESC, s.tanggal_pengiriman DESC LIMIT 300`, params);
+    res.json({ data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+
+/** Permintaan yang eligible untuk dibuatkan SPJ (stok cukup/diproses & belum punya SPJ non-draft) */
+router.get('/permintaan-eligible', requireRole('admin'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(`
+      SELECT p.id, p.nomor, p.jumlah, p.status, p.tanggal_dibutuhkan,
+             c.nama AS customer,
+             js.nama AS jenis_solar,
+         js.kode AS jenis_solar_kode,
+             COALESCE(lc.nama, p.alamat) AS lokasi
+        FROM permintaan p
+        JOIN customers c ON c.id = p.customer_id
+        JOIN jenis_solar js ON js.id = p.jenis_solar_id
+        LEFT JOIN lokasi_customer lc ON lc.id = p.lokasi_id
+       WHERE p.status IN ('stok_cukup','diproses')
+         AND NOT EXISTS (
+           SELECT 1 FROM spj s
+            WHERE s.permintaan_id = p.id
+              AND s.status NOT IN ('dibatalkan','draft')
+         )
+       ORDER BY p.created_at DESC
+       LIMIT 100`);
+    res.json({ data: rows });
+  } catch (e) { next(e); }
+});
+
+/** Truk tersedia pada tanggal (tidak overlap jadwal) */
+router.get('/truk-tersedia/tanggal/:tanggal', requireRole('admin'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(`
+      SELECT t.*, s.nama AS supir_tetap, k.nama AS kernet_tetap
+        FROM truk t
+        LEFT JOIN supir s ON s.id = t.supir_tetap_id
+        LEFT JOIN kernet k ON k.id = t.kernet_tetap_id
+       WHERE t.is_active AND t.status = 'tersedia'
+         AND NOT EXISTS (
+           SELECT 1 FROM spj_truk st2
+             JOIN spj sp ON sp.id = st2.spj_id
+             WHERE st2.truk_id = t.id
+               AND sp.status NOT IN ('selesai','dibatalkan')
+               AND ($1::date::timestamp) < (sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, '00:00'::time) + make_interval(days => COALESCE(sp.estimasi_hari,0)::int, hours => COALESCE(sp.estimasi_jam,1)::int))
+               AND ($1::date::timestamp + interval '1 day') > (sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, '00:00'::time))
+         )
+       ORDER BY t.nomor_polisi`, [req.params.tanggal]);
+    res.json({ data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+
+/** Supir & kernet available helpers */
+router.get('/supir-tersedia', requireRole('admin'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(`
+      SELECT s.*, u.nama AS user_nama
+        FROM supir s LEFT JOIN users u ON u.id = s.user_id
+       WHERE s.is_active ORDER BY s.nama`);
+    res.json({ data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+router.get('/kernet-tersedia', requireRole('admin'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query('SELECT * FROM kernet WHERE is_active ORDER BY nama');
+    res.json({ data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+
+router.get('/:id', requireRole('admin', 'pimpinan', 'supir'), async (req, res, next) => {
+  try {
+    const params = [req.params.id];
+    let own = '';
+    if (req.user.role === 'supir') {
+      own = ` AND (s.supir_id = (SELECT id FROM supir WHERE user_id = $${params.length + 1}) OR EXISTS (SELECT 1 FROM spj_truk stx JOIN supir sx ON sx.id = stx.supir_id WHERE stx.spj_id = s.id AND sx.user_id = $${params.length + 1}))`;
+      params.push(req.user.id);
+    }
+    const { rows } = await db.query(`${BASE_SELECT} WHERE s.id = $1${own}`, params);
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
+    const l = await db.query('SELECT * FROM loading WHERE spj_id = $1', [req.params.id]);
+    const d = await db.query('SELECT * FROM pengiriman WHERE spj_id = $1', [req.params.id]);
+    res.json({ ...rows[0], loading: l.rows[0] || null, pengiriman: d.rows[0] || null });
+  } catch (e) { next(e); }
+});
+
+/** POST — buat SPJ dari permintaan. Validasi: belum punya SPJ, truk tidak overlap, kapasitas cukup.
+ *  kernet bersifat OPSIONAL (boleh kosong). */
+router.post('/', requireRole('admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { permintaan_id, truk_id, truk_ids, supir_id, supir_ids, kernet_id, kernet_ids, tanggal_pengiriman, jam_mulai, keterangan, is_self_pickup, customer_vessel, estimasi_hari, estimasi_jam } = req.body || {};
+    const selfPickup = !!is_self_pickup;
+    if (!permintaan_id || !tanggal_pengiriman) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'VALIDATION', message: 'permintaan dan tanggal pengiriman wajib diisi.' });
+    }
+    const estHari = Number(estimasi_hari);
+    const estJam = Number(estimasi_jam);
+    if (!Number.isInteger(estHari) || !Number.isInteger(estJam) || estHari < 0 || estJam < 0 || estJam > 23 || (estHari === 0 && estJam === 0)) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'VALIDATION', message: 'Estimasi durasi wajib diisi (hari >= 0, jam 0-23, dan total durasi > 0).' });
+    }
+    // Normalisasi daftar truk (array). Dukung format lama truk_id tunggal untuk backward compat.
+    const trukList = Array.isArray(truk_ids) && truk_ids.length
+      ? truk_ids.map((id, i) => ({ truk_id: id, supir_id: Array.isArray(supir_ids) ? supir_ids[i] : supir_id, kernet_id: Array.isArray(kernet_ids) ? kernet_ids[i] : kernet_id }))
+      : truk_id ? [{ truk_id, supir_id, kernet_id }] : [];
+    if (!selfPickup && !trukList.length) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'VALIDATION', message: 'Minimal satu truk wajib dipilih.' });
+    }
+    if (!selfPickup) {
+      for (const x of trukList) {
+        if (!x.truk_id || !x.supir_id) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({ error: 'VALIDATION', message: 'Setiap truk wajib memiliki supir.' });
+        }
+      }
+      const trukIds = trukList.map((x) => x.truk_id);
+      if (new Set(trukIds).size !== trukIds.length) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'VALIDATION', message: 'Truk yang sama tidak boleh dipilih dua kali dalam SPJ yang sama.' });
+      }
+      const supirIds = trukList.map((x) => x.supir_id);
+      if (new Set(supirIds).size !== supirIds.length) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'VALIDATION', message: 'Supir yang sama tidak boleh dipilih lebih dari satu kali dalam SPJ yang sama.' });
+      }
+    }
+    // 1. ambil permintaan
+    const p = await client.query('SELECT * FROM permintaan WHERE id = $1 FOR UPDATE', [permintaan_id]);
+    if (!p.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Permintaan tidak ditemukan.' }); }
+    const perm = p.rows[0];
+    // 2. cek sudah punya SPJ non-draft
+    const existing = await client.query(
+      `SELECT id, nomor FROM spj WHERE permintaan_id = $1 AND status <> 'dibatalkan' AND status <> 'draft'`, [permintaan_id]
+    );
+    if (existing.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'HAS_SPJ', message: `Permintaan ini sudah memiliki SPJ ${existing.rows[0].nomor}.` });
+    }
+    // 3. validasi kapasitas + overlap tiap truk
+    let totalKap = 0;
+    const trukData = [];
+    for (const x of trukList) {
+      const truk = await client.query('SELECT * FROM truk WHERE id = $1', [x.truk_id]);
+      if (!truk.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Truk tidak ditemukan.' }); }
+      trukData.push(truk.rows[0]);
+      totalKap += Number(truk.rows[0].kapasitas);
+      const startNew = jam_mulai || '00:00';
+      const overlap = await client.query(
+        `SELECT sp.nomor FROM spj sp JOIN spj_truk st ON st.spj_id = sp.id
+          WHERE st.truk_id = $1 AND sp.status NOT IN ('selesai','dibatalkan')
+            AND (
+              ($2::date + $3::time) < (sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, '00:00'::time) + make_interval(days => COALESCE(sp.estimasi_hari,0)::int, hours => COALESCE(sp.estimasi_jam,1)::int))
+              AND
+              (($2::date + $3::time) + make_interval(days => $4::int, hours => $5::int)) > (sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, '00:00'::time))
+            )`,
+        [x.truk_id, tanggal_pengiriman, startNew, estHari, estJam]
+      );
+      if (overlap.rows[0]) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'SCHEDULE_OVERLAP', message: `Jadwal truk ${truk.rows[0].nomor_polisi} bentrok dengan SPJ ${overlap.rows[0].nomor} (overlap estimasi waktu).` });
+      }
+    }
+    if (!selfPickup && Number(perm.jumlah) > 0 && totalKap < Number(perm.jumlah)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'TRUCK_CAPACITY', message: `Total kapasitas truk (${totalKap} L) kurang dari jumlah permintaan (${parseFloat(perm.jumlah).toFixed(0)} L).` });
+    }
+
+    const s2 = await getSettings();
+    const nomor = await nextNomor(`${s2.prefix_spj || 'SPJ'}-`, 'spj', ttmm(tanggal_pengiriman));
+    const first = trukList[0] || {};
+    const { rows } = await client.query(
+      `INSERT INTO spj (nomor, tanggal, permintaan_id, customer_id, lokasi_id, alamat, jenis_solar_id, jumlah_perintah,
+                        truk_id, supir_id, kernet_id, tanggal_pengiriman, jam_mulai, jam_selesai, keterangan, user_id, status,
+                        is_self_pickup, customer_vessel, estimasi_hari, estimasi_jam)
+        VALUES ($1,NOW()::date,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'dijadwalkan',$16,$17,$18,$19) RETURNING *`,
+      [nomor, permintaan_id, perm.customer_id, perm.lokasi_id, perm.alamat || null, perm.jenis_solar_id, perm.jumlah,
+       first.truk_id || null, first.supir_id || null, first.kernet_id || null, tanggal_pengiriman, jam_mulai || null, null, keterangan, req.user.id,
+       selfPickup, selfPickup ? (customer_vessel || null) : null, estHari, estJam]
+    );
+    // Simpan semua truk ke pivot spj_truk (hanya jika bukan self-pickup)
+    if (!selfPickup) {
+      for (let i = 0; i < trukList.length; i++) {
+        await client.query(
+          `INSERT INTO spj_truk (spj_id, truk_id, supir_id, kernet_id) VALUES ($1,$2,$3,$4)`,
+          [rows[0].id, trukList[i].truk_id, trukList[i].supir_id, trukList[i].kernet_id || null]
+        );
+      }
+    }
+    await client.query('UPDATE permintaan SET status = $1, updated_at = NOW() WHERE id = $2', ['dijadwalkan', permintaan_id]);
+    // Notifikasi ke semua supir (multi-truk)
+    for (const x of trukList) {
+      if (!x.supir_id) continue;
+      await client.query(
+        `INSERT INTO notifications (user_id, judul, pesan, link)
+         SELECT user_id, 'SPJ ditugaskan', 'Anda mendapat tugas SPJ ' || $2 || '.', '/supir/tugas'
+           FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
+        [x.supir_id, nomor]
+      );
+    }
+    // Notifikasi jadwal pengiriman ke admin
+    if (notifOn(s2, 'jadwal')) {
+      const cust = await client.query('SELECT nama FROM customers WHERE id = $1', [perm.customer_id]);
+      const nm = cust.rows[0]?.nama || 'pelanggan';
+      await notifyRole(client, 'admin', 'Jadwal pengiriman',
+        `Jadwal pengiriman ${nomor} untuk pelanggan ${nm} pada ${tanggal_pengiriman}.`, '/admin/jadwal');
+    }
+    await client.query('COMMIT');
+    await logAudit({ tipe: 'transaksi', aksi: 'tambah', target: `SPJ — ${rows[0].nomor || ''}`, req,
+      refType: 'spj', refId: rows[0].id, statusTo: rows[0].status || 'dijadwalkan',
+      meta: { nomor: rows[0].nomor, permintaan_id, jumlah_perintah: rows[0].jumlah_perintah } });
+    res.status(201).json(rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
+
+/** PUT /:id/status — transisi jalur utamanya dari dashboard kapten/loading; di sini terbatas */
+router.put('/:id/status', requireRole('admin', 'supir'), async (req, res, next) => {
+  try {
+    const { status } = req.body || {};
+    const allowed = ['dijadwalkan', 'menunggu_loading', 'loading', 'dalam_perjalanan', 'tiba', 'selesai', 'draft'];
+    if (!status || !allowed.includes(status)) return res.status(400).json({ error: 'VALIDATION', message: 'Status tidak valid.' });
+    if (req.user.role === 'supir') {
+      const own = await db.query(
+        `SELECT 1 FROM spj s
+          WHERE s.id = $1 AND (
+            s.supir_id = (SELECT id FROM supir WHERE user_id = $2)
+            OR EXISTS (SELECT 1 FROM spj_truk stx JOIN supir sx ON sx.id = stx.supir_id WHERE stx.spj_id = s.id AND sx.user_id = $2)
+          )`,
+        [req.params.id, req.user.id]
+      );
+      if (!own.rows[0]) return res.status(403).json({ error: 'FORBIDDEN', message: 'SPJ ini bukan milik Anda.' });
+      if (!['tiba', 'selesai'].includes(status)) {
+        return res.status(403).json({ error: 'FORBIDDEN', message: 'Supir hanya bisa set tiba/selesai.' });
+      }
+    }
+    if (status === 'dalam_perjalanan') {
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'Keberangkatan dikonfirmasi lewat PUT /pengiriman/:id/berangkat.' });
+    }
+    const old = await db.query('SELECT status, nomor FROM spj WHERE id = $1', [req.params.id]);
+    if (!old.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
+    const { rows } = await db.query('UPDATE spj SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [status, req.params.id]);
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `SPJ — ${rows[0].nomor || old.rows[0].nomor}`, req,
+      refType: 'spj', refId: req.params.id, statusFrom: old.rows[0].status, statusTo: status,
+      meta: { nomor: rows[0].nomor } });
+    res.json(rows[0]);
+  } catch (e) { next(e); }
+});
+
+/** PUT /:id/batal — batalkan SPJ.
+ *
+ *  Dua jalur:
+ *  1. Sebelum truk berangkat (belum ada stok keluar): antrean loading dihapus.
+ *  2. Setelah loading selesai tetapi truk BELUM berangkat: stok yang sudah keluar
+ *     dikembalikan penuh ke tangki asal lewat mutasi 'pengembalian', lalu baris
+ *     loading dihapus agar antrean Jetty tidak menyisakan data.
+ *
+ *  Setelah truk berangkat / tiba / selesai, pembatalan ditolak karena isi tangki
+ *  truk tidak lagi dapat dipastikan sama dengan saat loading. */
+router.put('/:id/batal', requireRole('admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM spj WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (!rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' }); }
+    const s = rows[0];
+    if (s.status === 'dibatalkan') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'INVALID_STATE', message: 'SPJ sudah dibatalkan.' }); }
+    if (s.status === 'selesai') { await client.query('ROLLBACK'); return res.status(409).json({ error: 'INVALID_STATE', message: 'SPJ yang sudah selesai tidak bisa dibatalkan.' }); }
+
+    const alasan = String((req.body || {}).alasan || '').trim();
+    if (alasan.length < 5) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'VALIDATION', message: 'Alasan pembatalan wajib diisi (minimal 5 karakter).' });
+    }
+
+    const l = await client.query('SELECT * FROM loading WHERE spj_id = $1 FOR UPDATE', [s.id]);
+    const ld = l.rows[0];
+    if (ld && ld.status === 'proses') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'LOADING_IN_PROGRESS', message: 'Loading sedang berlangsung; tunggu selesai atau urungkan di Antrian Loading.' });
+    }
+
+    // Belum ada stok keluar → cukup buang antrean.
+    if (!ld || ld.status === 'menunggu') {
+      if (ld) await client.query('DELETE FROM loading WHERE id = $1', [ld.id]);
+    } else {
+      // Loading sudah selesai → stok sudah keluar. Kembalikan hanya bila truk
+      // belum berangkat dan belum ada penerimaan barang.
+      const d = await client.query('SELECT * FROM pengiriman WHERE spj_id = $1 FOR UPDATE', [s.id]);
+      const dr = d.rows[0];
+      if (dr && dr.status !== 'belum_berangkat') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'TRIP_STARTED', message: `Truk sudah "${dr.status}"; SPJ tidak bisa dibatalkan karena solar sudah tidak berada di tangki jetty.` });
+      }
+
+      const vol = Number(ld.volume_aktual);
+      if (Number.isFinite(vol) && vol > 0) {
+        const tk = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [ld.tangki_id]);
+        if (!tk.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki asal tidak ditemukan.' }); }
+        const saldoSebelum = Number(tk.rows[0].stok_saat_ini);
+        const saldoSesudah = saldoSebelum + vol;
+        await client.query(
+          `UPDATE tangki SET stok_saat_ini = $1::numeric,
+             status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
+                           WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+                           WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
+                           ELSE 'normal'::stok_status END,
+             jenis_solar_id = COALESCE(jenis_solar_id, $3),
+             updated_at = NOW() WHERE id = $2`,
+          [saldoSesudah, ld.tangki_id, s.jenis_solar_id]
+        );
+        await client.query(
+          `INSERT INTO stok_mutasi (tangki_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, referensi_tipe, referensi_id, keterangan)
+           VALUES ($1,'masuk',$2,$3,$4,'pembatalan_spj',$5,$6)`,
+          [ld.tangki_id, vol, saldoSebelum, saldoSesudah, s.id, `Pengembalian stok pembatalan SPJ ${s.nomor} (${alasan})`]
+        );
+      }
+      // Hapus baris loading supaya tidak muncul lagi di Antrian Jetty.
+      await client.query('DELETE FROM loading WHERE id = $1', [ld.id]);
+      // Tandai pengiriman dibatalkan + simpan alasan.
+      if (dr) {
+        await client.query(
+          `UPDATE pengiriman SET status = 'dibatalkan', keterangan = $2, updated_at = NOW() WHERE id = $1`,
+          [dr.id, `Dibatalkan: ${alasan}`]
+        );
+      }
+    }
+
+    const upd = await client.query(
+      `UPDATE spj SET status = 'dibatalkan', keterangan_batal = $2, dibatalkan_oleh = $3,
+          dibatalkan_at = NOW(), updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [s.id, alasan, req.user.id]
+    );
+    // permintaan kembali ke antrean agar bisa dibuatkan SPJ baru
+    if (s.permintaan_id) {
+      await client.query(
+        `UPDATE permintaan SET status = 'diproses', updated_at = NOW()
+          WHERE id = $1 AND status = 'dijadwalkan'`, [s.permintaan_id]
+      );
+    }
+    await client.query(
+      `INSERT INTO notifications (user_id, judul, pesan, link)
+       SELECT user_id, 'SPJ dibatalkan', 'SPJ ' || $2 || ' telah dibatalkan oleh admin: ' || $3, '/supir/tugas'
+         FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
+      [s.supir_id, s.nomor, alasan]
+    );
+    await client.query('COMMIT');
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `SPJ — ${s.nomor || s.id}`, req,
+      refType: 'spj', refId: s.id, statusFrom: s.status, statusTo: 'dibatalkan',
+      meta: { nomor: s.nomor, alasan } });
+    res.json(upd.rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
+
+/** Detail fills: segel & kualitas (dipakai supir/kapten saat serah terima) */
+router.put('/:id/detail', requireRole('admin', 'jetty', 'supir'), async (req, res, next) => {
+  try {
+    if (req.user.role === 'supir') {
+      const own = await db.query(
+        `SELECT 1 FROM spj s
+          WHERE s.id = $1 AND (
+            s.supir_id = (SELECT id FROM supir WHERE user_id = $2)
+            OR EXISTS (SELECT 1 FROM spj_truk stx JOIN supir sx ON sx.id = stx.supir_id WHERE stx.spj_id = s.id AND sx.user_id = $2)
+          )`,
+        [req.params.id, req.user.id]
+      );
+      if (!own.rows[0]) return res.status(403).json({ error: 'FORBIDDEN', message: 'SPJ ini bukan milik Anda.' });
+    }
+    const body = req.body || {};
+    const num = (v) => { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+    const nomor_segel_atas = body.nomor_segel_atas;
+    const nomor_segel_bawah = body.nomor_segel_bawah;
+    const temperatur = num(body.temperatur);
+    const density = num(body.density);
+    const flashpoint = num(body.flashpoint);
+    const water_content = num(body.water_content);
+    const { rows } = await db.query(
+      `UPDATE spj SET nomor_segel_atas = COALESCE($1, nomor_segel_atas), nomor_segel_bawah = COALESCE($2, nomor_segel_bawah),
+         temperatur = COALESCE($3, temperatur), density = COALESCE($4, density),
+         flashpoint = COALESCE($5, flashpoint), water_content = COALESCE($6, water_content), updated_at = NOW()
+       WHERE id = $7 RETURNING *`,
+      [nomor_segel_atas, nomor_segel_bawah, temperatur, density, flashpoint, water_content, req.params.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
+    res.json(rows[0]);
+  } catch (e) { next(e); }
+});
+
+function ttmm(dateStr) {
+  // SPJ-TTNN-NNN → menggunakan tahun & bulan dari tanggal pengiriman
+  const [y, m] = String(dateStr).slice(0, 7).split('-');
+  return String(y).slice(2) + m;
+}
+
+module.exports = router;

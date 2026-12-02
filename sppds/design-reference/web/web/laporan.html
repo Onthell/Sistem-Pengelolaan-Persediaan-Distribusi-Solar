@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laporan — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="laporan" data-title="Laporan" data-breadcrumb='[{"label": "Monitoring & Laporan", "href": "laporan.html"}, {"label": "Laporan", "href": "laporan.html"}]'>
+
+<div class="page-head"><div><h1>Laporan</h1><p class="subtitle">Pilih Laporan &rarr; Filter &rarr; Preview &rarr; Print / Export</p></div>
+  <div class="flex gap-12"><button class="btn btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="1"/><path d="M6 17v4h12v-4"/></svg>Cetak</button><button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Export Excel</button></div>
+</div>
+
+<div class="tabs" style="margin-bottom:14px;">
+  <span class="tab active" id="tabbtn-persediaan" onclick="switchReportTab('persediaan')">Persediaan</span>
+  <span class="tab" id="tabbtn-pembelian" onclick="switchReportTab('pembelian')">Pembelian</span>
+  <span class="tab" id="tabbtn-penjualan" onclick="switchReportTab('penjualan')">Penjualan</span>
+  <span class="tab" id="tabbtn-distribusi" onclick="switchReportTab('distribusi')">Distribusi</span>
+</div>
+
+<!-- ================= PERSEDIAAN ================= -->
+<div id="panel-persediaan">
+  <div class="card card-pad" style="margin-bottom:14px;">
+    <div class="table-toolbar">
+      <input class="select-filter" type="date" value="2026-09-01"><span class="faint">s/d</span><input class="select-filter" type="date" value="2026-09-14">
+      <select class="select-filter"><option>Semua Tangki</option><option>T-01</option><option>T-02</option><option>T-03</option><option>T-04</option></select>
+      <select class="select-filter"><option>Semua Jenis Solar</option><option>Solar B50</option><option>Biosolar</option><option>Solar Industri</option></select>
+      <div class="grow"></div><button class="btn btn-secondary btn-sm" id="previewBtn" onclick="runPreview()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Preview</button>
+    </div>
+    <div class="alert alert-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Filter berdasarkan periode, tangki, dan jenis solar. Rumus histori: Saldo Akhir = Saldo Awal + Total Masuk &minus; Total Keluar.</span></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Laporan Persediaan &mdash; Preview</h3><p class="desc">Periode 1&ndash;14 September 2026</p></div></div>
+
+    <div id="reportSkeleton" style="display:none;">
+      <div class="skeleton" style="height:14px;width:70%;margin-bottom:10px;"></div>
+      <div class="skeleton" style="height:14px;width:90%;margin-bottom:10px;"></div>
+      <div class="skeleton" style="height:14px;width:60%;margin-bottom:10px;"></div>
+      <div class="skeleton" style="height:14px;width:85%;margin-bottom:10px;"></div>
+      <div class="flex items-center gap-8" style="margin-top:12px;color:var(--text-faint);font-size:12px;"><div class="spinner" style="margin:0;width:16px;height:16px;"></div>Memuat data laporan...</div>
+    </div>
+
+    <div id="reportContent">
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Tangki</th><th>Jenis Solar</th><th>Saldo Awal</th><th>Solar Masuk</th><th>Solar Keluar</th><th>Saldo Akhir</th></tr></thead>
+          <tbody>
+            <tr><td class="cell-primary">T-01</td><td class="cell-muted">Solar B50</td><td class="cell-muted">21.000 L</td><td class="cell-muted">+37.000 L</td><td class="cell-muted">-17.000 L</td><td class="cell-primary">41.000 L</td></tr>
+            <tr><td class="cell-primary">T-02</td><td class="cell-muted">Biosolar</td><td class="cell-muted">25.000 L</td><td class="cell-muted">+10.000 L</td><td class="cell-muted">-18.000 L</td><td class="cell-primary">17.000 L</td></tr>
+            <tr><td class="cell-primary">T-03</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">14.800 L</td><td class="cell-muted">+2.000 L</td><td class="cell-muted">-12.000 L</td><td class="cell-primary">4.800 L</td></tr>
+            <tr><td class="cell-primary">T-04</td><td class="cell-muted">&mdash; Kosong</td><td class="cell-muted">0 L</td><td class="cell-muted">+0 L</td><td class="cell-muted">-0 L</td><td class="cell-primary">0 L</td></tr>
+          </tbody>
+          <tfoot><tr style="font-weight:700;"><td colspan="2" class="cell-primary">Total</td><td class="cell-primary">60.800 L</td><td class="cell-primary" style="color:var(--success);">+49.000 L</td><td class="cell-primary" style="color:var(--danger);">-47.000 L</td><td class="cell-primary">62.800 L</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= PEMBELIAN ================= -->
+<div id="panel-pembelian" style="display:none;">
+  <div class="card card-pad" style="margin-bottom:14px;">
+    <div class="table-toolbar">
+      <input class="select-filter" type="date" value="2026-09-01"><span class="faint">s/d</span><input class="select-filter" type="date" value="2026-09-14">
+      <select class="select-filter"><option>Semua Supplier</option><option>PT Pertamina Patra Niaga</option><option>CV Anugerah Bahan Bakar</option></select>
+      <select class="select-filter"><option>Semua Jenis Solar</option><option>Solar B50</option><option>Biosolar</option><option>Solar Industri</option></select>
+      <select class="select-filter"><option>Semua Tangki</option><option>T-01</option><option>T-02</option><option>T-03</option></select>
+    </div>
+    <div class="alert alert-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Filter berdasarkan periode, supplier, jenis solar, dan tangki tujuan penerimaan.</span></div>
+  </div>
+  <div class="grid grid-3" style="margin-bottom:14px;">
+    <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Total Pembelian</span><span class="kpi-icon icon-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg></span></div><div class="kpi-value">96.200 L</div><div class="kpi-note">24 transaksi penerimaan</div></div>
+    <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Supplier Aktif</span><span class="kpi-icon icon-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9z"/></svg></span></div><div class="kpi-value">3</div><div class="kpi-note">memasok pada periode ini</div></div>
+    <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Rata-rata per Transaksi</span><span class="kpi-icon icon-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg></span></div><div class="kpi-value">4.008 L</div><div class="kpi-note">per penerimaan</div></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Laporan Pembelian &mdash; Preview</h3><p class="desc">Periode 1&ndash;14 September 2026</p></div></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. Penerimaan</th><th>Tanggal</th><th>Supplier</th><th>Jenis Solar</th><th>Tangki</th><th>Jumlah</th><th>Saldo Tangki Setelah</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary mono">PN-2026-0914-003</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">PT Pertamina Patra Niaga</td><td class="cell-muted">Solar B50</td><td class="cell-muted">T-01</td><td class="cell-muted" style="color:var(--success);">+9.000 L</td><td class="cell-primary">41.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tervalidasi</span></td></tr>
+          <tr><td class="cell-primary mono">PN-2026-0911-002</td><td class="cell-muted">11 Sep 2026</td><td class="cell-muted">PT Pertamina Patra Niaga</td><td class="cell-muted">Solar B50</td><td class="cell-muted">T-01</td><td class="cell-muted" style="color:var(--success);">+20.000 L</td><td class="cell-primary">40.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tervalidasi</span></td></tr>
+          <tr><td class="cell-primary mono">PN-2026-0908-001</td><td class="cell-muted">8 Sep 2026</td><td class="cell-muted">CV Anugerah Bahan Bakar</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">T-03</td><td class="cell-muted" style="color:var(--success);">+6.700 L</td><td class="cell-primary">20.800 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tervalidasi</span></td></tr>
+          <tr><td class="cell-primary mono">PN-2026-0903-012</td><td class="cell-muted">3 Sep 2026</td><td class="cell-muted">H. Bahtiar (Perorangan)</td><td class="cell-muted">Biosolar</td><td class="cell-muted">T-02</td><td class="cell-muted" style="color:var(--success);">+4.500 L</td><td class="cell-primary">29.500 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tervalidasi</span></td></tr>
+        </tbody>
+        <tfoot><tr style="font-weight:700;"><td colspan="5" class="cell-primary">Total (4 dari 24 transaksi)</td><td class="cell-primary">40.200 L</td><td></td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <div class="table-footer"><span>Menampilkan 1&ndash;4 dari 24 transaksi</span><div class="pager"><button>&#8249;</button><button class="active">1</button><button>2</button><button>&#8250;</button></div></div>
+  </div>
+</div>
+
+<!-- ================= PENJUALAN ================= -->
+<div id="panel-penjualan" style="display:none;">
+  <div class="card card-pad" style="margin-bottom:14px;">
+    <div class="table-toolbar">
+      <input class="select-filter" type="date" value="2026-09-01"><span class="faint">s/d</span><input class="select-filter" type="date" value="2026-09-14">
+      <select class="select-filter"><option>Semua Customer</option><option>PT Borneo Prima Energi</option><option>CV Mahakam Jaya</option><option>PT Tambang Sejahtera</option></select>
+      <select class="select-filter"><option>Semua Lokasi</option><option>Samarinda Utara</option><option>Kutai Kartanegara</option></select>
+      <select class="select-filter"><option>Semua Jenis Solar</option><option>Solar B50</option><option>Biosolar</option></select>
+    </div>
+    <div class="alert alert-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Filter berdasarkan periode, customer, lokasi, dan jenis solar yang terjual.</span></div>
+  </div>
+  <div class="grid grid-3" style="margin-bottom:14px;">
+    <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Total Penjualan</span><span class="kpi-icon icon-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg></span></div><div class="kpi-value">88.400 L</div><div class="kpi-note">63 SPJ diproses</div></div>
+    <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Customer Aktif</span><span class="kpi-icon icon-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c1-3.6 3.6-5.5 6.5-5.5s5.5 1.9 6.5 5.5"/></svg></span></div><div class="kpi-value">18</div><div class="kpi-note">bertransaksi periode ini</div></div>
+    <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Rata-rata per SPJ</span><span class="kpi-icon icon-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg></span></div><div class="kpi-value">1.403 L</div><div class="kpi-note">per pengiriman</div></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Laporan Penjualan &mdash; Preview</h3><p class="desc">Periode 1&ndash;14 September 2026</p></div></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. SPJ</th><th>Tanggal</th><th>Customer</th><th>Lokasi</th><th>Jenis Solar</th><th>Tangki</th><th>Jumlah</th><th>Saldo Tangki Setelah</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary mono">SPJ-2609-014</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">PT Borneo Prima Energi</td><td class="cell-muted">Jetty Palaran</td><td class="cell-muted">Solar B50</td><td class="cell-muted">T-01</td><td class="cell-muted" style="color:var(--danger);">-8.000 L</td><td class="cell-primary">32.000 L</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Perjalanan</span></td></tr>
+          <tr><td class="cell-primary mono">SPJ-2609-013</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">CV Mahakam Jaya</td><td class="cell-muted">Kutai Kartanegara</td><td class="cell-muted">Biosolar</td><td class="cell-muted">T-02</td><td class="cell-muted" style="color:var(--danger);">-5.000 L</td><td class="cell-primary">17.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Selesai</span></td></tr>
+          <tr><td class="cell-primary mono">SPJ-2609-012</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">PT Tambang Sejahtera</td><td class="cell-muted">Kutai Kartanegara</td><td class="cell-muted">Solar B50</td><td class="cell-muted">T-01, T-04</td><td class="cell-muted" style="color:var(--danger);">-12.000 L</td><td class="cell-muted faint" style="font-style:italic;">Sedang loading</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Loading</span></td></tr>
+          <tr><td class="cell-primary mono">SPJ-2609-010</td><td class="cell-muted">10 Sep 2026</td><td class="cell-muted">PT Borneo Prima Energi</td><td class="cell-muted">Samarinda Utara</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">T-03</td><td class="cell-muted" style="color:var(--danger);">-4.000 L</td><td class="cell-primary">16.800 L</td><td><span class="badge badge-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Terlambat</span></td></tr>
+        </tbody>
+        <tfoot><tr style="font-weight:700;"><td colspan="6" class="cell-primary">Total (4 dari 63 SPJ)</td><td class="cell-primary">29.000 L</td><td></td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <div class="table-footer"><span>Menampilkan 1&ndash;4 dari 63 SPJ</span><div class="pager"><button>&#8249;</button><button class="active">1</button><button>2</button><button>&#8250;</button></div></div>
+  </div>
+</div>
+
+<!-- ================= DISTRIBUSI ================= -->
+<div id="panel-distribusi" style="display:none;">
+  <div class="card card-pad" style="margin-bottom:14px;">
+    <div class="table-toolbar">
+      <input class="select-filter" type="date" value="2026-09-01"><span class="faint">s/d</span><input class="select-filter" type="date" value="2026-09-14">
+      <select class="select-filter"><option>Semua Truk</option><option>KT 8821 XZ</option><option>KT 7743 AB</option><option>KT 9012 CD</option></select>
+      <select class="select-filter"><option>Semua Supir</option><option>Herman Susanto</option><option>Yusuf Hidayat</option><option>Rudi Hartono</option></select>
+      <select class="select-filter"><option>Semua Status</option><option>Dijadwalkan</option><option>Dalam Perjalanan</option><option>Selesai</option><option>Terlambat</option></select>
+    </div>
+    <div class="alert alert-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Filter berdasarkan periode, customer, lokasi, truk, supir, jenis solar, dan status pengiriman.</span></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Laporan Distribusi &mdash; Preview</h3><p class="desc">Periode 1&ndash;14 September 2026</p></div></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. SPJ</th><th>Customer</th><th>Truk</th><th>Supir</th><th>Jenis Solar</th><th>Jumlah</th><th>Berangkat</th><th>Tiba</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary mono">SPJ-2609-014</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">Solar B50</td><td class="cell-muted">8.000 L</td><td class="cell-muted">08:05</td><td class="cell-muted">&mdash;</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Perjalanan</span></td></tr>
+          <tr><td class="cell-primary mono">SPJ-2609-013</td><td class="cell-muted">Mahakam Jaya</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">Biosolar</td><td class="cell-muted">5.000 L</td><td class="cell-muted">06:50</td><td class="cell-muted">08:10</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Selesai</span></td></tr>
+          <tr><td class="cell-primary mono">SPJ-2609-011</td><td class="cell-muted">Kutai Marine Logistik</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">Solar B50</td><td class="cell-muted">6.500 L</td><td class="cell-muted">&mdash;</td><td class="cell-muted">&mdash;</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td></tr>
+          <tr><td class="cell-primary mono">SPJ-2609-010</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">4.000 L</td><td class="cell-muted">07:20</td><td class="cell-muted">&mdash;</td><td><span class="badge badge-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Terlambat</span></td></tr>
+        </tbody>
+        <tfoot><tr style="font-weight:700;"><td colspan="5" class="cell-primary">Total (4 dari 63 SPJ)</td><td class="cell-primary">23.500 L</td><td colspan="3"></td></tr></tfoot>
+      </table>
+    </div>
+    <div class="table-footer"><span>Menampilkan 1&ndash;4 dari 63 SPJ</span><div class="pager"><button>&#8249;</button><button class="active">1</button><button>2</button><button>&#8250;</button></div></div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function switchReportTab(name){
+  var panels = ['persediaan','pembelian','penjualan','distribusi'];
+  panels.forEach(function(p){
+    document.getElementById('panel-' + p).style.display = (p === name) ? 'block' : 'none';
+    document.getElementById('tabbtn-' + p).classList.toggle('active', p === name);
+  });
+}
+function runPreview(){
+  var content = document.getElementById('reportContent');
+  var skeleton = document.getElementById('reportSkeleton');
+  var btn = document.getElementById('previewBtn');
+  content.style.display = 'none';
+  skeleton.style.display = 'block';
+  btn.setAttribute('disabled', 'true');
+  setTimeout(function(){
+    skeleton.style.display = 'none';
+    content.style.display = 'block';
+    btn.removeAttribute('disabled');
+    showToast('Laporan berhasil dimuat ulang.', 'success');
+  }, 900);
+}
+</script>
+</body>
+</html>

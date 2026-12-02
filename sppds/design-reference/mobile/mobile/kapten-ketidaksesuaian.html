@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Catat Ketidaksesuaian — SPPDS Mobile</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="kapten" data-page="tugas" data-title="Catat Ketidaksesuaian" data-subtitle="PN-2026-0914-004" data-back="kapten-konfirmasi.html" data-hide-nav="true">
+
+<div class="alert alert-warning" style="margin-bottom:16px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span>Catatan ini akan dilampirkan pada riwayat penerimaan dan dapat ditinjau Admin Kantor.</span></div>
+
+<div class="m-field"><label>Jenis Ketidaksesuaian</label>
+  <select>
+    <option>Jumlah Kurang dari Dokumen</option>
+    <option>Jumlah Lebih dari Dokumen</option>
+    <option>Kualitas Solar Tidak Sesuai</option>
+    <option>Dokumen Tidak Lengkap</option>
+    <option>Lainnya</option>
+  </select>
+</div>
+<div class="m-field"><label>Jumlah Selisih (liter)</label><input type="number" placeholder="cth. 150"></div>
+<div class="m-field"><label>Deskripsi</label><textarea placeholder="Jelaskan detail ketidaksesuaian yang ditemukan"></textarea></div>
+
+<div class="m-section-title">Foto Bukti Ketidaksesuaian</div>
+<div class="m-upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h3l2-2h6l2 2h3v11a1 1 0 01-1 1H5a1 1 0 01-1-1V8z"/><circle cx="12" cy="13" r="3.5"/></svg><div class="u-title">Ambil Foto Kondisi Solar / Dokumen</div><div class="u-sub">Opsional, namun disarankan untuk memperkuat catatan</div></div>
+
+<div class="m-btn-group">
+  <a href="kapten-konfirmasi.html" class="m-btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Simpan Catatan</a>
+</div>
+
+<script src="../assets/mobile.js"></script>
+</body>
+</html>

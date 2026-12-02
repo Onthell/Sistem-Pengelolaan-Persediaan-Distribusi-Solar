@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Notifikasi — SPPDS Mobile</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="kapten" data-page="none" data-title="Notifikasi" data-subtitle="" data-back="javascript:history.back()" data-hide-nav="true">
+
+<div id="notifListWrap">
+  <div class="m-task-card urgent">
+    <div class="t-top"><div><div class="t-id">12 menit lalu</div><div class="t-title">Tangki T-03 di bawah batas minimum</div></div></div>
+    <div class="t-sub">Solar Industri &middot; 4.800 L tersisa dari batas 8.000 L</div>
+  </div>
+  <div class="m-task-card">
+    <div class="t-top"><div><div class="t-id">38 menit lalu</div><div class="t-title">SPJ-2609-012 sedang loading</div></div></div>
+    <div class="t-sub">Petugas Jetty sedang memproses muatan</div>
+  </div>
+  <div class="m-task-card">
+    <div class="t-top"><div><div class="t-id">1 jam lalu</div><div class="t-title">Permintaan REQ-2609-041 menunggu diproses</div></div></div>
+    <div class="t-sub">PT Borneo Prima Energi &middot; 8.000 L Solar B50</div>
+  </div>
+  <div class="m-task-card">
+    <div class="t-top"><div><div class="t-id">Kemarin, 09:02</div><div class="t-title">Penerimaan PN-2026-0914-003 tervalidasi</div></div></div>
+    <div class="t-sub">Stok T-01 bertambah 9.000 L</div>
+  </div>
+</div>
+
+<button class="m-btn-secondary" id="markReadBtn">Tandai Semua Dibaca</button>
+
+<script>
+document.getElementById("markReadBtn").addEventListener("click", function () {
+  document.getElementById("notifListWrap").innerHTML =
+    '<div class="m-empty">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>' +
+    '<div class="e-title">Semua notifikasi telah dibaca</div>' +
+    '<div class="e-sub">Notifikasi baru akan muncul di sini</div>' +
+    "</div>";
+  this.style.display = "none";
+});
+</script>
+
+<script src="../assets/mobile.js"></script>
+</body>
+</html>

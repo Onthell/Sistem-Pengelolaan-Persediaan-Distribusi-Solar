@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pelanggan & Lokasi — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="master-customer" data-title="Pelanggan & Lokasi" data-breadcrumb='[{"label": "Data Master", "href": "master-customer.html"}, {"label": "Pelanggan & Lokasi", "href": "master-customer.html"}]'>
+
+<div class="page-head"><div><h1>Pelanggan &amp; Lokasi</h1><p class="subtitle">Data master customer beserta titik lokasi pengiriman</p></div><div class="flex gap-12"><a href="master-customer-lokasi-form.html" class="btn btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.8 7-12a7 7 0 10-14 0c0 5.2 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>Tambah Lokasi</a><button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Tambah Pelanggan</button></div></div>
+<div class="card card-pad">
+  <div class="table-toolbar">
+    <div class="field-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="Cari nama perusahaan atau lokasi..."></div>
+    <select class="select-filter"><option>Semua Cluster</option><option>Samarinda Utara</option><option>Kutai Kartanegara</option><option>Balikpapan</option></select>
+    <div class="grow"></div><button class="btn btn-secondary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Export</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Kode</th><th>Nama Perusahaan</th><th>Lokasi Utama</th><th>Cluster</th><th>Total Lokasi</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="cell-mono">CUST-014</td><td class="cell-primary">PT Borneo Prima Energi</td><td class="cell-muted">Jl. Pelabuhan Peti Kemas No. 12</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.8 7-12a7 7 0 10-14 0c0 5.2 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>Samarinda Utara</span></td><td class="cell-muted">2 lokasi</td><td><div class="row-actions"><a class="icon-btn" href="master-customer-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn" onclick="openModal('modalEditCustomer')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('PT Borneo Prima Energi', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-mono">CUST-015</td><td class="cell-primary">CV Mahakam Jaya</td><td class="cell-muted">Jl. Cipto Mangunkusumo KM 8</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.8 7-12a7 7 0 10-14 0c0 5.2 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>Kutai Kartanegara</span></td><td class="cell-muted">1 lokasi</td><td><div class="row-actions"><a class="icon-btn" href="master-customer-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('CV Mahakam Jaya', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-mono">CUST-016</td><td class="cell-primary">PT Tambang Sejahtera</td><td class="cell-muted">Site Tambang Loa Janan Blok C</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.8 7-12a7 7 0 10-14 0c0 5.2 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>Kutai Kartanegara</span></td><td class="cell-muted">3 lokasi</td><td><div class="row-actions"><a class="icon-btn" href="master-customer-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('PT Tambang Sejahtera', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-footer"><span>Menampilkan 1&ndash;3 dari 42 pelanggan</span><div class="pager"><button>&#8249;</button><button class="active">1</button><button>2</button><button>&#8250;</button></div></div>
+</div>
+
+<div class="modal-overlay" id="modalEditCustomer">
+  <div class="modal-box" style="max-width:460px;width:100%;">
+    <div class="modal-head">
+      <h4>Edit Pelanggan &mdash; CUST-014</h4>
+      <button class="icon-btn" onclick="closeModal('modalEditCustomer')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field" style="margin-bottom:12px;"><label>Nama Perusahaan <span class="req">*</span></label><input type="text" id="editCustomerName" value="PT Borneo Prima Energi"></div>
+      <div class="field" style="margin-bottom:12px;"><label>Alamat</label><input type="text" value="Jl. Pelabuhan Peti Kemas No. 12"></div>
+      <div class="form-grid">
+        <div class="field"><label>Cluster</label><select><option selected>Samarinda Utara</option><option>Kutai Kartanegara</option><option>Balikpapan</option></select></div>
+        <div class="field"><label>Kontak</label><input type="text" value="Rina A. &middot; 0813-xxxx-5521"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('modalEditCustomer')">Batal</button>
+      <button class="btn btn-primary btn-sm" onclick="submitEditCustomer()">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function submitEditCustomer(){
+  var nameEl = document.getElementById('editCustomerName');
+  var name = (nameEl.value || '').trim();
+  var field = nameEl.closest('.field');
+  if(!name){
+    field.classList.add('has-error');
+    if(!field.querySelector('.error-msg')){
+      var msg = document.createElement('span');
+      msg.className = 'error-msg';
+      msg.textContent = 'Nama perusahaan wajib diisi.';
+      field.appendChild(msg);
+    }
+    return;
+  }
+  field.classList.remove('has-error');
+  closeModal('modalEditCustomer');
+  showToast('Perubahan pada "' + name + '" berhasil disimpan.', 'success');
+}
+</script>
+</body>
+</html>

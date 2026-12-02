@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catat Permintaan — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="permintaan-solar" data-title="Catat Permintaan" data-breadcrumb='[{"label": "Distribusi", "href": "permintaan-solar.html"}, {"label": "Permintaan Solar", "href": "permintaan-solar.html"}, {"label": "Catat Permintaan Baru", "href": "permintaan-solar-form.html"}]'>
+
+<div class="page-head">
+  <div><h1>Catat Permintaan Baru</h1><p class="subtitle">Permintaan diterima via administrasi perusahaan, lalu dicatat Admin. Tidak mengurangi stok.</p></div>
+  <a href="permintaan-solar.html" class="btn btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Kembali</a>
+</div>
+
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Detail Permintaan</h3></div></div>
+    <div class="field autocomplete-wrap" style="margin-bottom:14px;">
+      <label>Customer <span class="req">*</span></label><input type="text" id="permintaanCustomerInput" placeholder="Ketik PT A untuk mencari...">
+      <div class="autocomplete-list" id="permintaanCustomerList" style="display:none;"></div>
+    </div>
+    <div class="field" style="margin-bottom:14px;"><label>Lokasi <span class="req">*</span></label><select><option>Dermaga Jetty Palaran</option><option>Gudang BBM Site B</option></select></div>
+    <div class="form-grid">
+      <div class="field"><label>Jenis Solar <span class="req">*</span></label><select id="permintaanJenisSolar"><option>Solar B50</option><option>Biosolar</option><option>Solar Industri</option></select></div>
+      <div class="field field-suffix" id="permintaanJumlahField"><label>Jumlah <span class="req">*</span></label><input type="number" id="permintaanJumlahInput" placeholder="0"><span class="unit">liter</span></div>
+    </div>
+    <div class="field" style="margin-top:14px;margin-bottom:14px;"><label>Tanggal Dibutuhkan <span class="req">*</span></label><input type="date"></div>
+    <div class="field" style="margin-bottom:8px;"><label>Keterangan</label><textarea placeholder="Catatan (opsional)"></textarea></div>
+    <div class="alert alert-info" style="margin-top:10px;" id="permintaanStokAlert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Stok Solar B50 saat ini mencukupi (41.000 L). Jika stok belum cukup, permintaan tetap dapat dicatat.</span></div>
+    <div class="form-actions"><a href="permintaan-solar.html" class="btn btn-secondary">Batal</a><button class="btn btn-primary" onclick="submitPermintaan()">Simpan Permintaan</button></div>
+  </div>
+
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Cek Ketersediaan Stok</h3></div></div>
+    <div class="progress-row">
+      <div class="prow-top"><strong>Solar B50 &middot; T-01</strong><span class="pct">Mencukupi</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:82%;background:var(--success);"></div></div>
+      <div class="prow-bottom">Stok 41.000 L, jauh di atas kebutuhan tipikal</div>
+    </div>
+    <p class="faint" style="font-size:11.5px;margin-top:8px;">Jika stok belum mencukupi, permintaan tetap dapat dicatat dan menunggu proses selanjutnya.</p>
+    <div class="card-head" style="margin-top:20px;"><div><h3>Riwayat Customer Terpilih</h3></div></div>
+    <div class="timeline" id="riwayatCustomer">
+      <div class="tl-item done"><div class="tl-title">REQ-2609-030 &middot; 7.000 L Solar B50</div><div class="tl-time">Selesai &middot; 2 Sep 2026</div></div>
+      <div class="tl-item done"><div class="tl-title">REQ-2608-091 &middot; 9.500 L Solar B50</div><div class="tl-time">Selesai &middot; 19 Agu 2026</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+enableAutocomplete('permintaanCustomerInput', 'permintaanCustomerList', [
+  {label: 'PT Borneo Prima Energi', sub: 'CUST-014 &middot; Samarinda Utara'},
+  {label: 'CV Mahakam Jaya', sub: 'CUST-015 &middot; Kutai Kartanegara'},
+  {label: 'PT Tambang Sejahtera', sub: 'CUST-016 &middot; Kutai Kartanegara'},
+  {label: 'PT Kutai Marine Logistik', sub: 'CUST-017 &middot; Samarinda Utara'}
+]);
+
+function submitPermintaan(){
+  var customerEl = document.getElementById('permintaanCustomerInput');
+  var jumlahEl = document.getElementById('permintaanJumlahInput');
+  var customer = customerEl.value.trim();
+  var jumlah = jumlahEl.value.trim();
+  var valid = true;
+
+  var custField = customerEl.closest('.field');
+  if(!customer){
+    custField.classList.add('has-error');
+    if(!custField.querySelector('.error-msg')){
+      var m1 = document.createElement('span'); m1.className='error-msg'; m1.textContent='Customer wajib diisi.';
+      custField.appendChild(m1);
+    }
+    valid = false;
+  } else { custField.classList.remove('has-error'); }
+
+  var jumlahField = document.getElementById('permintaanJumlahField');
+  if(!jumlah || Number(jumlah) <= 0){
+    jumlahField.classList.add('has-error');
+    if(!jumlahField.querySelector('.error-msg')){
+      var m2 = document.createElement('span'); m2.className='error-msg'; m2.textContent='Jumlah harus lebih dari 0 liter.';
+      jumlahField.appendChild(m2);
+    }
+    valid = false;
+  } else { jumlahField.classList.remove('has-error'); }
+
+  if(!valid) return;
+
+  showToast('Permintaan untuk "' + customer + '" berhasil dicatat.', 'success');
+  setTimeout(function(){ window.location.href = 'permintaan-solar.html'; }, 900);
+}
+</script>
+</body>
+</html>

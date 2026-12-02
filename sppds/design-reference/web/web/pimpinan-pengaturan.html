@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pengaturan — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="pimpinan" data-page="pengaturan" data-title="Pengaturan" data-breadcrumb='[{"label": "Pengaturan", "href": "pimpinan-pengaturan.html"}]'>
+
+<div class="page-head"><div><h1>Pengaturan</h1><p class="subtitle">Profil dan keamanan akun Anda</p></div></div>
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Profil Pengguna</h3></div></div>
+    <div class="form-grid">
+      <div class="field"><label>Nama Lengkap</label><input type="text" value="Ir. Bambang Wijaya"></div>
+      <div class="field"><label>Peran</label><input type="text" value="Pimpinan / Manajer" disabled></div>
+      <div class="field"><label>Username</label><input type="text" value="bambang.w"></div>
+      <div class="field"><label>No. Telepon</label><input type="text" value="0813-9988-1122"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-secondary">Batal</button><button class="btn btn-primary" onclick="showToast('Perubahan profil berhasil disimpan.', 'success')">Simpan Perubahan</button></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Keamanan</h3></div></div>
+    <div class="field field-password" style="margin-bottom:12px;"><label>Password Saat Ini</label><input type="password" placeholder="Masukkan password saat ini"><span class="toggle-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
+    <div class="field field-password" style="margin-bottom:12px;"><label>Password Baru</label><input type="password" placeholder="Minimal 8 karakter"><span class="toggle-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
+    <div class="field field-password"><label>Konfirmasi Password</label><input type="password" placeholder="Ulangi password baru"><span class="toggle-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
+    <div class="form-actions"><button class="btn btn-primary btn-block" onclick="showToast('Password berhasil diperbarui.', 'success')">Perbarui Password</button></div>
+  </div>
+</div>
+
+<div class="card card-pad" style="margin-top:14px;">
+  <div class="card-head"><div><h3>Preferensi Laporan</h3><p class="desc">Pengaturan tampilan untuk kebutuhan analisis</p></div></div>
+  <div class="form-grid">
+    <div class="field"><label>Format Ekspor Default</label><select><option>Excel (.xlsx)</option><option>PDF</option></select></div>
+    <div class="field"><label>Ringkasan Email Mingguan</label><select><option>Aktif &mdash; setiap Senin</option><option>Nonaktif</option></select></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary" onclick="showToast('Preferensi laporan berhasil disimpan.', 'success')">Simpan Preferensi</button></div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

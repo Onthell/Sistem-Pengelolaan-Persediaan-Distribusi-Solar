@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPJ — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="spj" data-title="SPJ" data-breadcrumb='[{"label": "Distribusi", "href": "spj.html"}, {"label": "SPJ", "href": "spj.html"}]'>
+
+<div class="page-head"><div><h1>SPJ (Surat Perintah Jalan)</h1><p class="subtitle">Satu SPJ memiliki satu truk, satu supir, satu kernet</p></div><a href="spj-form.html" class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Buat SPJ</a></div>
+
+<div class="grid grid-4" style="margin-bottom:14px;">
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Dijadwalkan</span><span class="kpi-icon icon-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="4" width="12" height="17" rx="1.5"/><path d="M9 3.5h6a1 1 0 011 1V6H8V4.5a1 1 0 011-1z"/><path d="M9 11h6M9 15h6"/></svg></span></div>
+  <div class="kpi-value">9</div>
+  
+  <div class="kpi-note">3 hari ini</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Loading</span><span class="kpi-icon icon-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg></span></div>
+  <div class="kpi-value">3</div>
+  
+  <div class="kpi-note">sedang berjalan</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Dalam Perjalanan</span><span class="kpi-icon icon-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg></span></div>
+  <div class="kpi-value">5</div>
+  
+  <div class="kpi-note">2 tiba sore ini</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Selesai Bulan Ini</span><span class="kpi-icon icon-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></span></div>
+  <div class="kpi-value">38</div>
+  
+  <div class="kpi-note">dari 63 total SPJ</div>
+</div>
+</div>
+
+<div class="card card-pad" style="margin-bottom:14px;">
+  <div class="table-toolbar">
+    <div class="field-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="Cari nomor SPJ atau customer..."></div>
+    <select class="select-filter"><option>Semua Status</option><option>Dijadwalkan</option><option>Loading</option><option>Dalam Perjalanan</option><option>Selesai</option></select>
+    <button class="btn btn-secondary btn-sm" onclick="openDrawer('drawerFilterSpj')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter Lanjutan</button>
+    <div class="grow"></div><button class="btn btn-secondary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Export</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>No. SPJ</th><th>Customer</th><th>Jenis Solar</th><th>Jumlah</th><th>Truk</th><th>Supir</th><th>Kernet</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="cell-primary">SPJ-2609-014</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-muted">Solar B50</td><td class="cell-muted">8.000 L</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">Andi F.</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Dalam Perjalanan</span></td><td><div class="row-actions"><a class="icon-btn" href="spj-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="1"/><path d="M6 17v4h12v-4"/></svg></button></div></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-013</td><td class="cell-muted">Mahakam Jaya</td><td class="cell-muted">Biosolar</td><td class="cell-muted">5.000 L</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">Bambang S.</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Selesai</span></td><td><div class="row-actions"><a class="icon-btn" href="spj-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="1"/><path d="M6 17v4h12v-4"/></svg></button></div></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-012</td><td class="cell-muted">Tambang Sejahtera</td><td class="cell-muted">Solar B50</td><td class="cell-muted">12.000 L</td><td class="cell-mono">KT 9012 CD</td><td class="cell-muted">Rudi H.</td><td class="cell-muted">Slamet R.</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Loading</span></td><td><div class="row-actions"><a class="icon-btn" href="spj-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="1"/><path d="M6 17v4h12v-4"/></svg></button></div></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-011</td><td class="cell-muted">Kutai Marine Logistik</td><td class="cell-muted">Solar B50</td><td class="cell-muted">6.500 L</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">Andi F.</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td><td><div class="row-actions"><a class="icon-btn" href="spj-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="1"/><path d="M6 17v4h12v-4"/></svg></button></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-footer"><span>Menampilkan 1&ndash;4 dari 63 SPJ</span><div class="pager"><button>&#8249;</button><button class="active">1</button><button>2</button><button>&#8250;</button></div></div>
+</div>
+
+<div class="drawer-scrim" id="drawerFilterSpj-scrim" onclick="closeDrawer('drawerFilterSpj')"></div>
+<div class="drawer-panel" id="drawerFilterSpj">
+  <div class="drawer-head">
+    <h3>Filter Lanjutan</h3>
+    <button class="drawer-close" onclick="closeDrawer('drawerFilterSpj')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <div class="field" style="margin-bottom:16px;"><label>Rentang Tanggal</label>
+      <div class="flex gap-8"><input type="date" value="2026-09-01"><input type="date" value="2026-09-14"></div>
+    </div>
+    <div class="field" style="margin-bottom:16px;"><label>Truk</label><select><option>Semua Truk</option><option>KT 8821 XZ</option><option>KT 7743 AB</option><option>KT 9012 CD</option><option>KT 5567 EF</option></select></div>
+    <div class="field" style="margin-bottom:16px;"><label>Supir</label><select><option>Semua Supir</option><option>Herman Susanto</option><option>Yusuf Hidayat</option><option>Rudi Hartono</option></select></div>
+    <div class="field" style="margin-bottom:16px;"><label>Customer</label><input type="text" placeholder="Cari nama customer..."></div>
+    <div class="field"><label>Jenis Solar</label><select><option>Semua Jenis Solar</option><option>Solar B50</option><option>Biosolar</option><option>Solar Industri</option></select></div>
+  </div>
+  <div class="drawer-foot">
+    <button class="btn btn-secondary btn-block" onclick="closeDrawer('drawerFilterSpj')">Reset</button>
+    <button class="btn btn-primary btn-block" onclick="closeDrawer('drawerFilterSpj')">Terapkan Filter</button>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

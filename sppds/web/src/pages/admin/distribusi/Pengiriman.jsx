@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useData, fmtNum, fmtDate, fmtDateTime, fmtListPlus } from '../../../hooks/useData';
+import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
+import { StatusBadge } from '../../../components/ui/Badge';
+import { Icon } from '../../../components/ui/Icon';
+
+function DetailRow({ label, value }) {
+  return (
+    <div>
+      <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 13, fontWeight: 500 }}>{value ?? '—'}</div>
+    </div>
+  );
+}
+
+/** Modal detail pengiriman — dibuka lewat route /admin/pengiriman/:id */
+export function PengirimanDetailModal({ id, onClose }) {
+  const { data: d, loading, error } = useData(`/api/pengiriman/${id}`, [id]);
+
+  return (
+    <div className="modal-overlay open" onClick={onClose}>
+      <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 660 }}>
+        <div className="modal-head">
+          <h4>Detail Pengiriman{d ? ` — ${d.spj_nomor || ''}` : ''}</h4>
+          <button type="button" className="btn btn-ghost" onClick={onClose} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+        </div>
+        <div className="modal-body">
+          {loading ? <Spinner /> : error ? <Alert type="danger">{error}</Alert> : !d ? <EmptyState title="Pengiriman tidak ditemukan" /> : (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+                <StatusBadge status={d.status} />
+                <span className="faint" style={{ fontSize: 12 }}>{d.is_self_pickup ? `Ambil sendiri · ${d.truk_plat || '—'}` : `${d.supir || '—'} · ${d.truk_plat || 'tanpa truk'}`}</span>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', marginBottom: 14 }}>
+                <DetailRow label="SPJ" value={d.spj_nomor ? <Link to={`/admin/spj/${d.spj_id}`} onClick={onClose} className="mono"><strong>{d.spj_nomor}</strong></Link> : '—'} />
+                <DetailRow label="Tanggal Kirim" value={fmtDate(d.tanggal_pengiriman)} />
+                <DetailRow label="Pelanggan" value={d.customer} />
+                <DetailRow label="Lokasi" value={d.lokasi} />
+                <DetailRow label="Jenis Solar" value={d.jenis_solar} />
+                <DetailRow label="Volume Perintah" value={`${fmtNum(d.jumlah_perintah)} L`} />
+                <DetailRow label="Volume Diterima" value={d.jumlah_diterima != null ? `${fmtNum(d.jumlah_diterima)} L` : '—'} />
+                <DetailRow label="Waktu Berangkat" value={fmtDateTime(d.waktu_berangkat)} />
+                <DetailRow label="Waktu Tiba" value={fmtDateTime(d.waktu_tiba)} />
+                <DetailRow label="Catatan Supir" value={d.keterangan} />
+              </div>
+              <div className="card">
+                <div className="card-head" style={{ padding: '10px 12px 0' }}><div><h3 style={{ fontSize: 13 }}>Bukti Serah Terima</h3></div></div>
+                <div style={{ padding: '8px 12px 12px' }}>
+                  {d.bukti_tanda_terima ? (
+                    <a className="btn btn-secondary btn-sm" href={d.bukti_tanda_terima} target="_blank" rel="noreferrer"><Icon name="eye" size={12} />Lihat Bukti</a>
+                  ) : <span className="faint" style={{ fontSize: 12 }}>Belum ada bukti diupload.</span>}
+                </div>
+              </div>
+            </div>
+          )}
+          
+        </div>
+        <div className="modal-foot">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Tutup</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function PengirimanBerjalan() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [status, setStatus] = useState('');
+  const { data, loading } = useData(`/api/pengiriman?status=${status}`, [status]);
+
+  const rows = data?.data || [];
+
+  return (
+    <div>
+      <PageHead title="Pengiriman Berjalan" subtitle="Status pengiriman dari jetty hingga serah terima ke pelanggan" />
+      <div className="table-toolbar">
+        <select className="select-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">Semua Status</option>
+          <option value="belum_berangkat">Belum Berangkat</option>
+          <option value="dalam_perjalanan">Dalam Perjalanan</option>
+          <option value="tiba">Tiba</option>
+          <option value="selesai">Selesai</option>
+        </select>
+        <div className="grow" />
+        <span className="faint" style={{ fontSize: 12 }}>{rows.length} pengiriman</span>
+      </div>
+
+      {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada pengiriman" /></div> : (
+        <div className="card">
+          <div className="table-wrap"><table className="data-table">
+            <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Lokasi</th><th>Supir</th><th>Truk</th><th>Jenis</th><th>Perintah</th><th>Diterima</th><th>Status</th><th>Tiba</th></tr></thead>
+            <tbody>{rows.map((d) => (
+              <tr key={d.id}>
+                <td><Link to={`/admin/pengiriman/${d.id}`}><strong className="mono">{d.spj_nomor}</strong></Link></td>
+                <td title={d.customer || ''}>{d.customer}</td>
+                <td title={d.lokasi || ''}>{d.lokasi || '—'}</td>
+                {(() => { const sp = fmtListPlus(d.is_self_pickup ? 'Ambil sendiri' : d.supir); return <td title={sp.title}>{sp.text}</td>; })()}
+                {(() => { const tp = fmtListPlus(d.truk_plat); return <td className="mono" title={tp.title}>{tp.text}</td>; })()}
+                <td title={d.jenis_solar || ''}>{d.jenis_solar || '—'}</td>
+                <td>{fmtNum(d.jumlah_perintah)} L</td>
+                <td>{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '—'}</td>
+                <td><StatusBadge status={d.status} /></td>
+                <td>{d.waktu_tiba ? fmtDateTime(d.waktu_tiba) : '—'}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      )}
+
+      {id && <PengirimanDetailModal id={id} onClose={() => navigate('/admin/pengiriman')} />}
+    </div>
+  );
+}

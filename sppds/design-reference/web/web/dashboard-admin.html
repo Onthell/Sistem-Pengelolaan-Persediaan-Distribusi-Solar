@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Admin — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="dashboard" data-title="Dashboard Admin" data-breadcrumb='[{"label": "Dashboard", "href": "dashboard-admin.html"}]'>
+
+<div class="page-head">
+  <div><h1>Dashboard Admin</h1><p class="subtitle">Senin, 14 September 2026 &middot; Ringkasan yang membutuhkan tindakan Anda</p></div>
+  <a href="spj.html" class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Buat SPJ</a>
+</div>
+
+<div class="alert alert-warning" style="margin-bottom:16px;">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span><strong>2 tangki perlu perhatian.</strong> Tangki T-03 mendekati batas minimum dan T-02 berstatus waspada. Periksa Monitoring Stok.</span>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:14px;">
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Total Stok</span><span class="kpi-icon icon-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3c3 3 6 6.4 6 10.5A6 6 0 016 13.5C6 9.4 9 6 12 3z"/></svg></span></div>
+  <div class="kpi-value">62.800 L</div>
+  <div class="kpi-delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 15l6-6 4 4 6-8"/><path d="M14 5h6v6"/></svg>4,2%</div>
+  <div class="kpi-note">Dari kapasitas total 185.000 L</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Permintaan Menunggu</span><span class="kpi-icon icon-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg></span></div>
+  <div class="kpi-value">6</div>
+  
+  <div class="kpi-note requires-action">2 di antaranya stok belum cukup</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">SPJ Aktif</span><span class="kpi-icon icon-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="4" width="12" height="17" rx="1.5"/><path d="M9 3.5h6a1 1 0 011 1V6H8V4.5a1 1 0 011-1z"/><path d="M9 11h6M9 15h6"/></svg></span></div>
+  <div class="kpi-value">14</div>
+  
+  <div class="kpi-note">9 dijadwalkan &middot; 3 loading &middot; 2 jalan</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Pengiriman Berjalan</span><span class="kpi-icon icon-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg></span></div>
+  <div class="kpi-value">5</div>
+  <div class="kpi-delta up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 15l6-6 4 4 6-8"/><path d="M14 5h6v6"/></svg>2 tiba hari ini</div>
+  <div class="kpi-note">2 diperkirakan tiba sebelum 16:00</div>
+</div>
+</div>
+
+<div class="grid grid-main-side" style="margin-bottom:14px;">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Stok per Tangki</h3><p class="desc">Tangki dengan stok rendah ditandai untuk tindakan segera</p></div><a href="monitoring-stok.html" class="btn btn-ghost btn-sm">Lihat semua</a></div>
+    <div class="grid grid-2">
+      <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-01</div><div class="tank-meta">Solar B50</div></div>
+    <span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Normal</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">50.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">41.000 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:82%;background:var(--success);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 10.000 L</span><span class="faint">82%</span></div>
+</div>
+      <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-02</div><div class="tank-meta">Biosolar</div></div>
+    <span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Waspada</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">50.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">17.000 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:34%;background:var(--warning);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 10.000 L</span><span class="faint">34%</span></div>
+</div>
+      <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-03</div><div class="tank-meta">Solar Industri</div></div>
+    <span class="badge badge-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Stok Rendah</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">40.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">4.800 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:12%;background:var(--danger);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 8.000 L</span><span class="faint">12%</span></div>
+</div>
+      <div class="tank-card">
+  <div class="tank-head">
+    <div><div class="tank-id">T-04</div><div class="tank-meta">&mdash; Kosong</div></div>
+    <span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Kosong</span>
+  </div>
+  <div class="tank-stat-row"><span>Kapasitas</span><span class="tank-fig">45.000 L</span></div>
+  <div class="tank-stat-row"><span>Stok Saat Ini</span><span class="tank-fig">0 L</span></div>
+  <div class="tank-bar-track"><div class="tank-bar-fill" style="width:0%;background:var(--n-400);"></div></div>
+  <div class="tank-footer"><span class="faint">Batas Min. 8.000 L</span><span class="faint">0%</span></div>
+</div>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Aktivitas Terbaru</h3></div></div>
+    <div class="timeline">
+      <div class="tl-item current"><div class="tl-title">SPJ-2609-014 dalam perjalanan</div><div class="tl-time">08:05 &middot; Herman Susanto</div></div>
+      <div class="tl-item done"><div class="tl-title">Loading SPJ-2609-013 selesai &mdash; 5.000 L</div><div class="tl-time">07:52</div></div>
+      <div class="tl-item done"><div class="tl-title">Penerimaan PN-2026-0914-003 tervalidasi</div><div class="tl-time">09:02 &middot; T-01 +9.000 L</div></div>
+      <div class="tl-item done"><div class="tl-title">Permintaan REQ-2609-041 dicatat</div><div class="tl-time">Kemarin, 16:40</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Permintaan Terbaru</h3><p class="desc">Membutuhkan proses penjadwalan / pembuatan SPJ</p></div><a href="permintaan-solar.html" class="btn btn-ghost btn-sm">Lihat semua</a></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. Permintaan</th><th>Customer</th><th>Jenis Solar</th><th>Jumlah</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary">REQ-2609-041</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-muted">Solar B50</td><td class="cell-muted">8.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Stok Mencukupi</span></td></tr>
+          <tr><td class="cell-primary">REQ-2609-040</td><td class="cell-muted">Tambang Sejahtera</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">10.000 L</td><td><span class="badge badge-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Menunggu Stok</span></td></tr>
+          <tr><td class="cell-primary">REQ-2609-039</td><td class="cell-muted">Mahakam Jaya</td><td class="cell-muted">Biosolar</td><td class="cell-muted">5.000 L</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Terjadwal</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Pengiriman Berjalan</h3></div><a href="pengiriman-berjalan.html" class="btn btn-ghost btn-sm">Lihat semua</a></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. SPJ</th><th>Customer</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary">SPJ-2609-014</td><td class="cell-muted">Borneo Prima Energi</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Dalam Perjalanan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-009</td><td class="cell-muted">Mahakam Jaya</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Menunggu Bukti</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

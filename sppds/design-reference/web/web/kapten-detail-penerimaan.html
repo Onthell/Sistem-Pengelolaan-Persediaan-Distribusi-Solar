@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detail Penerimaan — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="kapten" data-page="penerimaan-tugas" data-title="Detail Penerimaan" data-breadcrumb='[{"label": "Penerimaan", "href": "kapten-penerimaan-tugas.html"}, {"label": "Detail Penerimaan", "href": "kapten-detail-penerimaan.html"}]'>
+
+<div class="page-head"><div><h1>Detail Penerimaan &mdash; PN-2026-0914-004</h1><p class="subtitle">Periksa fisik solar sebelum mengonfirmasi</p></div><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Menunggu Konfirmasi</span></div>
+<div class="stepper">
+  <div class="step done"><div class="s-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></div><div class="s-label">Data Diterima</div></div>
+  <div class="step-line"></div><div class="step current"><div class="s-num">2</div><div class="s-label">Periksa &amp; Konfirmasi</div></div>
+  <div class="step-line"></div><div class="step"><div class="s-num">3</div><div class="s-label">Upload Bukti</div></div>
+  <div class="step-line"></div><div class="step"><div class="s-num">4</div><div class="s-label">Selesai</div></div>
+</div>
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Informasi Penerimaan</h3></div></div>
+    <div class="grid grid-2" style="gap:14px;font-size:13px;margin-bottom:18px;">
+      <div><span class="faint" style="font-size:11.5px;">Supplier</span><div class="cell-primary">CV Anugerah Bahan Bakar</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Jenis Solar</span><div class="cell-primary">Solar Industri</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Tangki Tujuan</span><div class="cell-primary">T-03</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Jumlah Dokumen</span><div class="cell-primary">6.000 L</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Nomor Dokumen</span><div class="cell-primary">SJ-AB-2291</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Tanggal</span><div class="cell-primary">14 September 2026</div></div>
+    </div>
+    <div class="card-head"><div><h3>Konfirmasi Penerimaan</h3></div></div>
+    <div class="form-grid">
+      <div class="field field-suffix"><label>Jumlah Aktual Diterima <span class="req">*</span></label><input type="number" value="6000"><span class="unit">liter</span></div>
+      <div class="field"><label>Kondisi</label><select><option>Sesuai</option><option>Ada Ketidaksesuaian</option></select></div>
+      <div class="field span-2"><label>Catatan Ketidaksesuaian (jika ada)</label><textarea placeholder="Jelaskan jika ada selisih jumlah atau kualitas"></textarea></div>
+    </div>
+    <div class="card-head" style="margin-top:18px;"><div><h3>Upload Bukti Pembelian</h3></div></div>
+    <div class="upload-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><div class="u-title">Unggah nota / bukti pembelian</div><div class="u-sub">JPG, PNG atau PDF, maks. 10MB</div></div>
+    <div class="form-actions"><button class="btn btn-secondary">Simpan Draft</button><button class="btn btn-primary">Konfirmasi Penerimaan</button></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Konfirmasi Tindakan</h3></div></div>
+    <div class="confirm-dialog">
+      <div class="c-icon icon-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></div>
+      <p style="font-size:13px;font-weight:600;margin-bottom:6px;">Konfirmasi penerimaan 6.000 L?</p>
+      <p style="font-size:12.5px;color:var(--text-muted);">Setelah dikonfirmasi dan tervalidasi sistem, stok Tangki T-03 akan bertambah otomatis dan tidak dapat dibatalkan.</p>
+      <div class="flex gap-8" style="margin-top:14px;"><button class="btn btn-secondary btn-sm btn-block">Batal</button><button class="btn btn-primary btn-sm btn-block">Ya, Konfirmasi</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

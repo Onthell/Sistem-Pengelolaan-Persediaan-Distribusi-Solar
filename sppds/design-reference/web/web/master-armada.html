@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Truk, Supir & Kernet — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="master-armada" data-title="Truk, Supir & Kernet" data-breadcrumb='[{"label": "Data Master", "href": "master-armada.html"}, {"label": "Truk, Supir & Kernet", "href": "master-armada.html"}]'>
+
+<div class="page-head"><div><h1>Truk, Supir &amp; Kernet</h1><p class="subtitle">Setiap truk memiliki satu supir tetap dan satu kernet tetap</p></div><button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Tambah Truk</button></div>
+<div class="card card-pad">
+  <div class="table-toolbar">
+    <div class="field-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="Cari plat nomor, supir, atau kernet..."></div>
+    <select class="select-filter"><option>Semua Status</option><option>Tersedia</option><option>Bertugas</option><option>Perawatan</option></select>
+    <div class="grow"></div><button class="btn btn-secondary btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 21h16"/></svg>Export</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Plat Nomor</th><th>Kapasitas</th><th>Supir Tetap</th><th>Kernet Tetap</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">8.000 L</td><td class="cell-muted">Herman Susanto</td><td class="cell-muted">Andi Firmansyah</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Bertugas</span></td><td><div class="row-actions"><a class="icon-btn" href="master-truk-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn" onclick="openModal('modalEditTruk')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('KT 8821 XZ', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">5.000 L</td><td class="cell-muted">Yusuf Hidayat</td><td class="cell-muted">Bambang Setia</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tersedia</span></td><td><div class="row-actions"><a class="icon-btn" href="master-truk-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('KT 7743 AB', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-mono">KT 9012 CD</td><td class="cell-muted">12.000 L</td><td class="cell-muted">Rudi Hartono</td><td class="cell-muted">Slamet Riyadi</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Bertugas</span></td><td><div class="row-actions"><a class="icon-btn" href="master-truk-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('KT 9012 CD', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-mono">KT 5567 EF</td><td class="cell-muted">6.000 L</td><td class="cell-muted">Wahyu Nugroho</td><td class="cell-muted">Dedi Kurniawan</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Perawatan</span></td><td><div class="row-actions"><a class="icon-btn" href="master-truk-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('KT 5567 EF', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="card card-pad" style="margin-top:14px;">
+  <div class="card-head"><div><h3>Penggantian Supir per SPJ</h3><p class="desc">Jika supir tetap tidak tersedia, Admin dapat memilih supir pengganti tanpa mengubah data supir tetap pada master truk</p></div></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>No. SPJ</th><th>Truk</th><th>Supir Tetap</th><th>Supir Pengganti</th><th>Alasan</th></tr></thead>
+      <tbody><tr><td class="cell-primary">SPJ-2609-009</td><td class="cell-muted">KT 7743 AB</td><td class="cell-muted">Yusuf Hidayat</td><td class="cell-muted">Slamet Riyadi</td><td class="cell-muted">Supir tetap cuti</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalEditTruk">
+  <div class="modal-box" style="max-width:440px;width:100%;">
+    <div class="modal-head">
+      <h4>Edit Truk &mdash; KT 8821 XZ</h4>
+      <button class="icon-btn" onclick="closeModal('modalEditTruk')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field" style="margin-bottom:12px;"><label>Plat Nomor</label><input type="text" value="KT 8821 XZ" disabled></div>
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div class="field"><label>Kapasitas (liter)</label><input type="number" value="8000"></div>
+        <div class="field"><label>Status</label><select><option selected>Bertugas</option><option>Tersedia</option><option>Perawatan</option></select></div>
+      </div>
+      <div class="field" style="margin-bottom:12px;"><label>Supir Tetap <span class="req">*</span></label><input type="text" id="editTrukSupir" value="Herman Susanto"></div>
+      <div class="field"><label>Kernet Tetap</label><input type="text" value="Andi Firmansyah"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('modalEditTruk')">Batal</button>
+      <button class="btn btn-primary btn-sm" onclick="submitEditTruk()">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function submitEditTruk(){
+  var nameEl = document.getElementById('editTrukSupir');
+  var name = (nameEl.value || '').trim();
+  var field = nameEl.closest('.field');
+  if(!name){
+    field.classList.add('has-error');
+    if(!field.querySelector('.error-msg')){
+      var msg = document.createElement('span');
+      msg.className = 'error-msg';
+      msg.textContent = 'Supir tetap wajib diisi.';
+      field.appendChild(msg);
+    }
+    return;
+  }
+  field.classList.remove('has-error');
+  closeModal('modalEditTruk');
+  showToast('Perubahan pada truk KT 8821 XZ berhasil disimpan.', 'success');
+}
+</script>
+</body>
+</html>

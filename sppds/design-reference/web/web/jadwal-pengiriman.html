@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jadwal Pengiriman — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="jadwal-pengiriman" data-title="Jadwal Pengiriman" data-breadcrumb='[{"label": "Distribusi", "href": "jadwal-pengiriman.html"}, {"label": "Jadwal Pengiriman", "href": "jadwal-pengiriman.html"}]'>
+
+<div class="page-head"><div><h1>Jadwal Pengiriman</h1><p class="subtitle">Sistem memberi peringatan visual jika jadwal truk bertabrakan</p></div></div>
+
+<div class="tabs" style="margin-bottom:14px;">
+  <span class="tab active" id="tabbtn-timeline" onclick="switchJadwalTab('timeline')">Timeline</span>
+  <span class="tab" id="tabbtn-calendar" onclick="switchJadwalTab('calendar')">Calendar</span>
+  <span class="tab" id="tabbtn-list" onclick="switchJadwalTab('list')">List</span>
+</div>
+
+<!-- ================= TIMELINE ================= -->
+<div id="panel-timeline">
+  <div class="card card-pad" style="margin-bottom:14px;">
+    <div class="table-toolbar"><input class="select-filter" type="date" value="2026-09-14"><select class="select-filter"><option>Semua Truk</option><option>KT 8821 XZ</option><option>KT 9012 CD</option><option>KT 7743 AB</option></select></div>
+    <div class="alert alert-danger" style="margin-bottom:14px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span><strong>Konflik jadwal terdeteksi.</strong> Percobaan menjadwalkan KT 7743 AB pukul 13:30&ndash;15:00 bertabrakan dengan SPJ-2609-013 (13:00&ndash;16:00). Pilih truk lain atau ubah waktu.</span></div>
+    <div style="border:1px solid var(--border);border-radius:6px;overflow:hidden;">
+      <div class="sched-row">
+        <div class="sched-label"><strong>KT 8821 XZ</strong><span>Herman S. &middot; 8.000 L</span></div>
+        <div class="sched-track">
+          <div class="sched-block badge-info" style="left:4%;width:20%;background:var(--info-100);border-color:var(--info);color:var(--info);">07:00&ndash;09:30</div>
+          <div class="sched-block badge-primary" style="left:52%;width:24%;background:var(--primary-100);border-color:var(--primary);color:var(--primary);">13:00&ndash;16:00</div>
+        </div>
+      </div>
+      <div class="sched-row">
+        <div class="sched-label"><strong>KT 9012 CD</strong><span>Rudi H. &middot; 12.000 L</span></div>
+        <div class="sched-track"><div class="sched-block badge-warning" style="left:40%;width:16%;background:var(--warning-100);border-color:var(--warning);color:var(--warning);">10:00&ndash;12:00</div></div>
+      </div>
+      <div class="sched-row">
+        <div class="sched-label"><strong>KT 7743 AB</strong><span>Yusuf H. &middot; 5.000 L</span></div>
+        <div class="sched-track">
+          <div class="sched-block badge-info" style="left:24%;width:18%;background:var(--info-100);border-color:var(--info);color:var(--info);">08:30&ndash;10:30</div>
+          <div class="sched-block sched-conflict" style="left:52%;width:20%;background:var(--danger-100);border-color:var(--danger);color:var(--danger);">13:30&ndash;15:00</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Daftar Jadwal Hari Ini</h3></div></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. SPJ</th><th>Customer</th><th>Truk</th><th>Supir</th><th>Tanggal</th><th>Waktu</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary">SPJ-2609-014</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">07:00&ndash;09:30</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Dalam Perjalanan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-013</td><td class="cell-muted">Mahakam Jaya</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">13:00&ndash;16:00</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-012</td><td class="cell-muted">Tambang Sejahtera</td><td class="cell-mono">KT 9012 CD</td><td class="cell-muted">Rudi H.</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">10:00&ndash;12:00</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Loading</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ================= CALENDAR ================= -->
+<div id="panel-calendar" style="display:none;">
+  <div class="card card-pad">
+    <div class="card-head">
+      <div><h3>September 2026</h3><p class="desc">Jumlah SPJ terjadwal per hari &mdash; titik merah menandakan konflik jadwal truk</p></div>
+      <div class="flex gap-8">
+        <button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--border);border-left:1px solid var(--border);">
+      <div style="padding:8px;text-align:center;font-size:11px;font-weight:700;color:var(--text-faint);border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--n-50);">SEN</div>
+      <div style="padding:8px;text-align:center;font-size:11px;font-weight:700;color:var(--text-faint);border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--n-50);">SEL</div>
+      <div style="padding:8px;text-align:center;font-size:11px;font-weight:700;color:var(--text-faint);border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--n-50);">RAB</div>
+      <div style="padding:8px;text-align:center;font-size:11px;font-weight:700;color:var(--text-faint);border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--n-50);">KAM</div>
+      <div style="padding:8px;text-align:center;font-size:11px;font-weight:700;color:var(--text-faint);border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--n-50);">JUM</div>
+      <div style="padding:8px;text-align:center;font-size:11px;font-weight:700;color:var(--text-faint);border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--n-50);">SAB</div>
+      <div style="padding:8px;text-align:center;font-size:11px;font-weight:700;color:var(--text-faint);border-bottom:1px solid var(--border);background:var(--n-50);">MIN</div>
+
+      <!-- Row 1: Aug 31 - Sep 6 -->
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);color:var(--text-faint);font-size:11.5px;">31</div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">1</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">2 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">2</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">1 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">3</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">3 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">4</div></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">5</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">2 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">6</div></div>
+
+      <!-- Row 2: Sep 7-13 -->
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">7</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">1 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">8</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">2 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">9</div></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">10</div><span class="badge badge-danger" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">1 Terlambat</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">11</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">3 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">12</div></div>
+      <div style="min-height:76px;padding:6px;border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">13</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">1 SPJ</span></div>
+
+      <!-- Row 3: Sep 14-20 (today = 14) -->
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--primary-100);">
+        <div class="flex items-center gap-8"><span style="font-size:11.5px;font-weight:700;color:var(--primary);">14</span><span class="faint" style="font-size:9px;">HARI INI</span></div>
+        <span class="badge badge-danger" style="margin-top:4px;font-size:9.5px;padding:1px 6px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="9" height="9"><path d="M12 9v4M12 17h.01"/></svg>3 SPJ &middot; Konflik</span>
+      </div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">15</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">2 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">16</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">1 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">17</div></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">18</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">2 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">19</div></div>
+      <div style="min-height:76px;padding:6px;border-bottom:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">20</div></div>
+
+      <!-- Row 4: Sep 21-27 -->
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">21</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">1 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">22</div></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">23</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">2 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">24</div></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">25</div><span class="badge badge-neutral" style="margin-top:4px;font-size:9.5px;padding:1px 6px;">1 SPJ</span></div>
+      <div style="min-height:76px;padding:6px;border-right:1px solid var(--border);"><div style="font-size:11.5px;font-weight:600;">26</div></div>
+      <div style="min-height:76px;padding:6px;"><div style="font-size:11.5px;font-weight:600;">27</div></div>
+    </div>
+    <div class="flex gap-12" style="margin-top:14px;font-size:11.5px;color:var(--text-muted);">
+      <div class="flex items-center gap-8"><span class="badge badge-neutral" style="font-size:9.5px;padding:1px 6px;">N SPJ</span>Jadwal normal</div>
+      <div class="flex items-center gap-8"><span class="badge badge-danger" style="font-size:9.5px;padding:1px 6px;">Konflik</span>Ada tabrakan jadwal truk</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= LIST ================= -->
+<div id="panel-list" style="display:none;">
+  <div class="card card-pad">
+    <div class="table-toolbar">
+      <div class="field-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="Cari nomor SPJ atau customer..."></div>
+      <input class="select-filter" type="date" value="2026-09-01"><span class="faint">s/d</span><input class="select-filter" type="date" value="2026-09-20">
+      <select class="select-filter"><option>Semua Truk</option><option>KT 8821 XZ</option><option>KT 9012 CD</option><option>KT 7743 AB</option></select>
+      <select class="select-filter"><option>Semua Status</option><option>Dijadwalkan</option><option>Loading</option><option>Dalam Perjalanan</option><option>Selesai</option><option>Terlambat</option></select>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. SPJ</th><th>Customer</th><th>Truk</th><th>Supir</th><th>Tanggal</th><th>Waktu</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary">SPJ-2609-014</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">07:00&ndash;09:30</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Dalam Perjalanan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-013</td><td class="cell-muted">Mahakam Jaya</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">13:00&ndash;16:00</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-012</td><td class="cell-muted">Tambang Sejahtera</td><td class="cell-mono">KT 9012 CD</td><td class="cell-muted">Rudi H.</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">10:00&ndash;12:00</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Loading</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-011</td><td class="cell-muted">Kutai Marine Logistik</td><td class="cell-mono">KT 8821 XZ</td><td class="cell-muted">Herman S.</td><td class="cell-muted">14 Sep 2026</td><td class="cell-muted">13:30&ndash;16:00</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-016</td><td class="cell-muted">CV Mahakam Jaya</td><td class="cell-mono">KT 9012 CD</td><td class="cell-muted">Rudi H.</td><td class="cell-muted">15 Sep 2026</td><td class="cell-muted">08:00&ndash;10:00</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-017</td><td class="cell-muted">PT Borneo Prima Energi</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">15 Sep 2026</td><td class="cell-muted">09:00&ndash;11:30</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td></tr>
+          <tr><td class="cell-primary">SPJ-2609-010</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">10 Sep 2026</td><td class="cell-muted">07:20&ndash;09:00</td><td><span class="badge badge-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>Terlambat</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="table-footer"><span>Menampilkan 1&ndash;7 dari 63 jadwal</span><div class="pager"><button>&#8249;</button><button class="active">1</button><button>2</button><button>3</button><button>&#8250;</button></div></div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function switchJadwalTab(name){
+  var panels = ['timeline','calendar','list'];
+  panels.forEach(function(p){
+    document.getElementById('panel-' + p).style.display = (p === name) ? 'block' : 'none';
+    document.getElementById('tabbtn-' + p).classList.toggle('active', p === name);
+  });
+}
+</script>
+</body>
+</html>

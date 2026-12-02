@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monitoring Loading — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="monitoring-loading" data-title="Monitoring Loading" data-breadcrumb='[{"label": "Distribusi", "href": "monitoring-loading.html"}, {"label": "Monitoring Loading", "href": "monitoring-loading.html"}]'>
+
+<div class="page-head"><div><h1>Monitoring Loading</h1><p class="subtitle">Loading tidak boleh melebihi stok tangki; stok berkurang setelah loading aktual</p></div></div>
+<div class="card card-pad" style="margin-bottom:14px;">
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>No. SPJ</th><th>Customer</th><th>Truk</th><th>Supir</th><th>Kernet</th><th>Quantity</th><th>Tangki</th><th>Volume Aktual</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-primary">SPJ-2609-012</td><td class="cell-muted">Tambang Sejahtera</td><td class="cell-mono">KT 9012 CD</td><td class="cell-muted">Rudi H.</td><td class="cell-muted">Slamet R.</td><td class="cell-muted">12.000 L</td><td class="cell-muted">T-01, T-04</td><td class="cell-muted">12.000 L</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Loading</span></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-010</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">Bambang S.</td><td class="cell-muted">4.000 L</td><td class="cell-muted">T-03</td><td class="cell-muted">0 L</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Menunggu</span></td></tr>
+        <tr><td class="cell-primary">SPJ-2609-013</td><td class="cell-muted">Mahakam Jaya</td><td class="cell-mono">KT 7743 AB</td><td class="cell-muted">Yusuf H.</td><td class="cell-muted">Bambang S.</td><td class="cell-muted">5.000 L</td><td class="cell-muted">T-02</td><td class="cell-muted">5.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Selesai</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="card card-pad">
+  <div class="card-head"><div><h3>SPJ-2609-012 &middot; Detail Loading</h3><p class="desc">Petugas Jetty: Fajar Nugroho</p></div><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Loading</span></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Tangki</th><th>Jenis Solar</th><th>Stok Tersedia</th><th>Volume Aktual</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="cell-primary">T-01</td><td class="cell-muted">Solar B50</td><td class="cell-muted">41.000 L</td><td class="cell-muted">7.000 L</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Selesai</span></td></tr>
+        <tr><td class="cell-primary">T-04</td><td class="cell-muted">Kosong &rarr; Solar B50</td><td class="cell-muted">0 L</td><td class="cell-muted">5.000 L</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg>Berjalan</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="progress-row" style="margin-top:14px;"><div class="prow-top"><strong>Progres Total</strong><span class="pct">12.000 / 12.000 L</span></div><div class="progress-track"><div class="progress-fill" style="width:100%;background:var(--success);"></div></div></div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

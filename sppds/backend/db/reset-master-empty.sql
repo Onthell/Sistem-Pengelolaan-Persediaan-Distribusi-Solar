@@ -1,0 +1,121 @@
+-- RESET TOTAL: sisakan 1 superadmin + settings + role_permissions, master kosong
+-- Jalankan: psql -U postgres -d spds -f backend/db/reset-master-empty.sql
+
+BEGIN;
+
+TRUNCATE TABLE
+  audit_log,
+  notifications,
+  stok_mutasi,
+  pengiriman,
+  loading,
+  spj_truk,
+  spj,
+  permintaan,
+  tugas_pengambilan_tangki,
+  tugas_pengambilan,
+  penerimaan,
+  role_permissions,
+  settings,
+  tangki,
+  jetties,
+  jenis_solar,
+  suppliers,
+  lokasi_customer,
+  customers,
+  truk,
+  supir,
+  kernet,
+  users
+RESTART IDENTITY CASCADE;
+
+INSERT INTO users (id, username, password_hash, nama, role, telepon, is_active)
+VALUES (
+  'f529ff64-80ec-4462-bda8-a1350035d45a',
+  'superadmin',
+  '$2b$10$wcwRpTWnH5JtYucc.r4TzuYQ.Io7Mlf5gzrTiosROg.e2CWskCMHC',
+  'JBSM Admin',
+  'super_admin',
+  '088080080808',
+  true
+);
+
+INSERT INTO settings (key, value) VALUES
+  ('alamat_perusahaan',''),
+  ('alert_loading_wait_hours','2'),
+  ('alert_pengiriman_depart_hours','24'),
+  ('alert_spj_late_hours','24'),
+  ('alert_task_pending_hours','4'),
+  ('nama_perusahaan',''),
+  ('notif_jadwal','1'),
+  ('notif_loading_terlambat','1'),
+  ('notif_pengiriman_terlambat','1'),
+  ('notif_permintaan','1'),
+  ('notif_spj_terlambat','1'),
+  ('notif_stok_min','1'),
+  ('notif_tugas_menunggu','1'),
+  ('npwp_perusahaan',''),
+  ('panjang_password_min','6'),
+  ('prefix_pn','PN'),
+  ('prefix_req','REQ'),
+  ('prefix_spj','SPJ'),
+  ('selisih_toleransi_liter','0'),
+  ('selisih_toleransi_persen','0'),
+  ('selisih_wajib_alasan','1'),
+  ('selisih_wajib_bukti','0'),
+  ('telepon_perusahaan','')
+ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value;
+
+INSERT INTO role_permissions (role, menu_key, can_view, can_add, can_edit, can_delete, can_print) VALUES
+('admin','dashboard',true,true,true,true,true),
+('admin','solar-masuk',true,true,true,true,true),
+('admin','mutasi-stok',true,true,true,true,true),
+('admin','monitoring-stok',true,true,true,true,true),
+('admin','tugas-pengambilan',true,true,true,true,true),
+('admin','permintaan',true,true,true,true,true),
+('admin','spj',true,true,true,true,true),
+('admin','jadwal',true,true,true,true,true),
+('admin','loading',true,true,true,true,true),
+('admin','pengiriman',true,true,true,true,true),
+('admin','monitoring-distribusi',true,true,true,true,true),
+('admin','monitoring-armada',true,true,true,true,true),
+('admin','monitoring-tangki',true,true,true,true,true),
+('admin','laporan',true,true,true,true,true),
+('admin','peta',true,true,true,true,true),
+('admin','audit',true,true,true,true,true),
+('admin','customer',true,true,true,true,true),
+('admin','supplier',true,true,true,true,true),
+('admin','jenis-solar',true,true,true,true,true),
+('admin','jetty-tangki',true,true,true,true,true),
+('admin','armada',true,true,true,true,true),
+('admin','users',true,true,true,true,true),
+('admin','pengaturan',true,true,true,true,true),
+('pimpinan','dashboard',true,true,true,true,true),
+('pimpinan','reorder',true,true,true,true,true),
+('pimpinan','monitoring-stok',true,true,true,true,true),
+('pimpinan','monitoring-distribusi',true,true,true,true,true),
+('pimpinan','monitoring-armada',true,true,true,true,true),
+('pimpinan','monitoring-tangki',true,true,true,true,true),
+('pimpinan','laporan',true,true,true,true,true),
+('pimpinan','dokumen',true,true,true,true,true),
+('pimpinan','peta',true,true,true,true,true),
+('pimpinan','audit',true,true,true,true,true),
+('pimpinan','pengaturan',true,true,true,true,true),
+('kapten','dashboard',true,true,true,true,true),
+('kapten','tugas-pengambilan',true,true,true,true,true),
+('kapten','tugas',true,true,true,true,true),
+('kapten','riwayat',true,true,true,true,true),
+('kapten','pengaturan',true,true,true,true,true),
+('jetty','dashboard',true,true,true,true,true),
+('jetty','penerimaan-langsung',true,true,true,true,true),
+('jetty','antrian',true,true,true,true,true),
+('jetty','riwayat',true,true,true,true,true),
+('jetty','pengaturan',true,true,true,true,true),
+('supir','dashboard',true,true,true,true,true),
+('supir','tugas-pengambilan',true,true,true,true,true),
+('supir','tugas',true,true,true,true,true),
+('supir','riwayat',true,true,true,true,true),
+('supir','pengaturan',true,true,true,true,true)
+ON CONFLICT DO NOTHING;
+
+COMMIT;

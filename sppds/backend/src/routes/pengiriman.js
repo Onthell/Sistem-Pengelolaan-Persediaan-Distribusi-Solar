@@ -1,0 +1,263 @@
+const { Router } = require('express');
+const db = require('../db');
+const { requireAuth, requireRole } = require('../middleware/auth');
+const { menuGate } = require('../middleware/permission');
+const { transaksiAudit, logAudit } = require('../audit');
+const { notifyRole, getSettings, calcSelisih } = require('../helpers');
+const { notifyRoles, dayBucket } = require('../services/notifications');
+
+const router = Router();
+router.use(requireAuth);
+router.use(menuGate(['pengiriman', 'tugas', 'riwayat']));
+router.use(transaksiAudit('Pengiriman'));
+
+const BASE_SELECT = `
+  SELECT d.*, s.nomor AS spj_nomor, s.tanggal_pengiriman, s.jumlah_perintah, s.jenis_solar_id,
+         c.nama AS customer, COALESCE(lc.nama, s.alamat) AS lokasi, js.nama AS jenis_solar,
+         sup.nama AS supir,
+         COALESCE(d.customer_vessel, trl.nomor_polisi, trst.nomor_polisi, tr.nomor_polisi) AS truk_plat,
+         COALESCE(ld.volume_aktual, ld.volume_diminta, s.jumlah_perintah) AS volume_dibawa
+    FROM pengiriman d
+    JOIN spj s ON s.id = d.spj_id
+    LEFT JOIN customers c ON c.id = s.customer_id
+    LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
+    LEFT JOIN jenis_solar js ON js.id = s.jenis_solar_id
+    LEFT JOIN supir sup ON sup.id = d.supir_id
+    LEFT JOIN truk tr ON tr.id = s.truk_id
+    LEFT JOIN LATERAL (
+      SELECT lt.nomor_polisi
+        FROM loading l
+        JOIN truk lt ON lt.id = l.truk_id
+       WHERE l.spj_id = d.spj_id AND l.supir_id = d.supir_id AND l.status IN ('menunggu','proses','selesai')
+       ORDER BY l.created_at DESC LIMIT 1
+    ) trl ON true
+    LEFT JOIN LATERAL (
+      SELECT l.volume_aktual, l.volume_diminta
+        FROM loading l
+       WHERE l.spj_id = d.spj_id AND l.supir_id = d.supir_id AND l.status IN ('proses','selesai')
+       ORDER BY l.created_at DESC LIMIT 1
+    ) ld ON true
+    LEFT JOIN LATERAL (
+      SELECT tt.nomor_polisi
+        FROM spj_truk st
+        JOIN truk tt ON tt.id = st.truk_id
+       WHERE st.spj_id = d.spj_id AND st.supir_id = d.supir_id
+       LIMIT 1
+    ) trst ON true
+`;
+
+/** Cek apakah pengiriman menjadi milik supir yang login (untuk role supir).
+ *  Daftar memang sudah difilter milik sendiri, tapi request langsung by-ID harus ikut dicek. */
+async function isOwnSupir(userId, supirId) {
+  const { rows } = await db.query('SELECT 1 FROM supir WHERE id = $1 AND user_id = $2', [supirId, userId]);
+  return !!rows[0];
+}
+
+router.get('/', requireRole('admin', 'pimpinan', 'supir'), async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const conds = [];
+    const params = [];
+    if (req.user.role === 'supir') {
+      conds.push(`d.supir_id = (SELECT id FROM supir WHERE user_id = $${params.length + 1})`);
+      params.push(req.user.id);
+    }
+    if (status) { conds.push(`d.status = $${params.length + 1}`); params.push(status); }
+    const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+    const { rows } = await db.query(`${BASE_SELECT}${where} ORDER BY d.created_at DESC LIMIT 300`, params);
+    res.json({ data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+
+router.get('/:id', requireRole('admin', 'pimpinan', 'supir'), async (req, res, next) => {
+  try {
+    const params = [req.params.id];
+    let own = '';
+    if (req.user.role === 'supir') {
+      own = ` AND d.supir_id = (SELECT id FROM supir WHERE user_id = $${params.length + 1})`;
+      params.push(req.user.id);
+    }
+    const { rows } = await db.query(`${BASE_SELECT} WHERE d.id = $1${own}`, params);
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' });
+    res.json(rows[0]);
+  } catch (e) { next(e); }
+});
+
+/** Konfirmasi berangkat — supir menandai truk meninggalkan jetty.
+ *  Loading selesai membuat pengiriman 'belum_berangkat' tanpa waktu_berangkat;
+ *  baris ini yang mencatat keberangkatan sebenarnya dan menaikkan SPJ ke 'dalam_perjalanan'. */
+router.put('/:id/berangkat', requireRole('supir', 'admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM pengiriman WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (!rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' }); }
+    if (req.user.role === 'supir' && !(await isOwnSupir(req.user.id, rows[0].supir_id))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Pengiriman ini bukan milik Anda.' });
+    }
+    if (rows[0].status !== 'belum_berangkat') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: `Status "${rows[0].status}" tidak bisa konfirmasi berangkat.` });
+    }
+    const updated = await client.query(
+      `UPDATE pengiriman SET status = 'dalam_perjalanan', waktu_berangkat = NOW() WHERE id = $1 RETURNING *`,
+      [req.params.id]
+    );
+    await client.query(`UPDATE spj SET status = 'dalam_perjalanan', updated_at = NOW() WHERE id = $1`, [rows[0].spj_id]);
+    await notifyRole(client, 'admin', 'Truk berangkat',
+      'Truk sudah meninggalkan jetty dan sedang dalam perjalanan.', '/admin/pengiriman');
+    await client.query('COMMIT');
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Pengiriman — ${rows[0].spj_id}`, req,
+      refType: 'pengiriman', refId: req.params.id, statusFrom: rows[0].status, statusTo: 'dalam_perjalanan',
+      meta: { spj_id: rows[0].spj_id } });
+    res.json(updated.rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
+
+/** Konfirmasi tiba — supir */
+router.put('/:id/konfirmasi-tiba', requireRole('supir', 'admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { jumlah_diterima, keterangan, selisih_alasan, selisih_bukti_url } = req.body || {};
+    const { rows } = await client.query('SELECT * FROM pengiriman WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (!rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' }); }
+    if (req.user.role === 'supir' && !(await isOwnSupir(req.user.id, rows[0].supir_id))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Pengiriman ini bukan milik Anda.' });
+    }
+    const jml = Number(jumlah_diterima);
+    if (!Number.isFinite(jml) || jml <= 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah diterima harus angka lebih besar dari 0.' });
+    }
+    if (rows[0].status !== 'dalam_perjalanan') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: `Status "${rows[0].status}" tidak bisa konfirmasi tiba.` });
+    }
+
+    const ld = await client.query(
+      `SELECT volume_aktual, volume_diminta FROM loading
+        WHERE spj_id = $1 AND (truk_id = $2 OR ($2 IS NULL AND supir_id = $3))
+        ORDER BY completed_at DESC NULLS LAST, created_at DESC LIMIT 1`,
+      [rows[0].spj_id, rows[0].truk_id || null, rows[0].supir_id]
+    );
+    const volumeAcuan = ld.rows[0]?.volume_aktual != null ? Number(ld.rows[0].volume_aktual) : (ld.rows[0]?.volume_diminta != null ? Number(ld.rows[0].volume_diminta) : null);
+    const settings = await getSettings();
+    const selisihInfo = volumeAcuan != null ? calcSelisih(volumeAcuan, jml, settings, selisih_alasan, selisih_bukti_url) : { selisih: null, status: null };
+
+    const updated = await client.query(
+      `UPDATE pengiriman SET status = 'tiba', waktu_tiba = NOW(), jumlah_diterima = $1, keterangan = COALESCE($2, keterangan),
+         volume_acuan = $4, selisih_volume = $5, selisih_alasan = $6, selisih_bukti_url = $7, selisih_status = $8
+       WHERE id = $3 RETURNING *`,
+      [jml, keterangan, req.params.id, volumeAcuan, selisihInfo.selisih, selisih_alasan ? String(selisih_alasan).trim() : null, selisih_bukti_url || null, selisihInfo.status]
+    );
+    await client.query(`UPDATE spj SET status = 'tiba', updated_at = NOW() WHERE id = $1`, [rows[0].spj_id]);
+    await client.query('COMMIT');
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Pengiriman — ${rows[0].spj_id}`, req,
+      refType: 'pengiriman', refId: req.params.id, statusFrom: rows[0].status, statusTo: 'tiba',
+      meta: { spj_id: rows[0].spj_id, jumlah_diterima: jml, volume_acuan: volumeAcuan, selisih_volume: selisihInfo.selisih, selisih_status: selisihInfo.status } });
+    if (selisihInfo.status === 'perlu_penjelasan') {
+      try {
+        const spjNomor = (await db.query('SELECT nomor FROM spj WHERE id = $1', [rows[0].spj_id])).rows[0]?.nomor || rows[0].spj_id;
+        await notifyRoles(db, ['admin', 'pimpinan'], {
+          judul: 'Selisih volume perlu penjelasan',
+          pesan: `Pengiriman SPJ ${spjNomor} selisih ${selisihInfo.selisih > 0 ? '+' : ''}${selisihInfo.selisih} L. Acuan ${volumeAcuan} L, diterima ${jml} L.`,
+          link: '/admin/pengiriman',
+          type: 'selisih_volume',
+          severity: 'warning',
+          refType: 'pengiriman',
+          refId: req.params.id,
+          dedupeKey: `selisih:pengiriman:${req.params.id}:${dayBucket()}`,
+          meta: { spj_id: rows[0].spj_id, selisih_volume: selisihInfo.selisih, selisih_status: selisihInfo.status },
+        });
+      } catch (_) { /* notifikasi tidak boleh menggagalkan transaksi */ }
+    }
+    res.json(updated.rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
+
+/** Upload bukti — multipart url disimpan setelah upload ke /api/upload */
+router.put('/:id/bukti', requireRole('supir', 'admin'), async (req, res, next) => {
+  try {
+    const { bukti_surat_jalan, bukti_tanda_terima } = req.body || {};
+    const existing = await db.query('SELECT supir_id FROM pengiriman WHERE id = $1', [req.params.id]);
+    if (!existing.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' });
+    if (req.user.role === 'supir' && !(await isOwnSupir(req.user.id, existing.rows[0].supir_id))) {
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Pengiriman ini bukan milik Anda.' });
+    }
+    if (!bukti_surat_jalan && !bukti_tanda_terima) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Minimal satu bukti (surat jalan / tanda terima) wajib diupload.' });
+    }
+    const { rows } = await db.query(
+      `UPDATE pengiriman SET
+         bukti_surat_jalan = COALESCE($1, bukti_surat_jalan),
+         bukti_tanda_terima = COALESCE($2, bukti_tanda_terima)
+       WHERE id = $3 RETURNING *`,
+      [bukti_surat_jalan, bukti_tanda_terima, req.params.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' });
+    res.json(rows[0]);
+  } catch (e) { next(e); }
+});
+
+/** Selesai — wajib ada jumlah_diterima & minimal satu bukti */
+router.put('/:id/selesai', requireRole('supir', 'admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM pengiriman WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (!rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' }); }
+    const d = rows[0];
+    if (req.user.role === 'supir' && !(await isOwnSupir(req.user.id, d.supir_id))) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Pengiriman ini bukan milik Anda.' });
+    }
+    if (!d.jumlah_diterima && d.jumlah_diterima !== 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah diterima belum diisi.' });
+    }
+    if (!d.bukti_tanda_terima) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'BUKTI_REQUIRED', message: 'Upload bukti tanda terima terlebih dahulu.' });
+    }
+    if (d.status !== 'tiba') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'Konfirmasi tiba harus dilakukan sebelum selesai.' });
+    }
+    const updated = await client.query(
+      `UPDATE pengiriman SET status = 'selesai', completed_at = NOW() WHERE id = $1 RETURNING *`, [req.params.id]
+    );
+    // SPJ jadi 'selesai' hanya bila semua pengiriman milik SPJ ini sudah selesai
+    const spj = await client.query('SELECT id FROM spj WHERE id = $1', [d.spj_id]);
+    if (spj.rows[0]) {
+      const unfinished = await client.query(
+        `SELECT id FROM pengiriman WHERE spj_id = $1 AND status <> 'selesai'`, [d.spj_id]
+      );
+      if (!unfinished.rows[0]) {
+        await client.query(`UPDATE spj SET status = 'selesai', updated_at = NOW() WHERE id = $1`, [d.spj_id]);
+        await client.query(
+          `UPDATE permintaan SET status = 'selesai', updated_at = NOW()
+            WHERE id = (SELECT permintaan_id FROM spj WHERE id = $1)`, [d.spj_id]
+        );
+      }
+    }
+    await client.query('COMMIT');
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Pengiriman — ${d.spj_id}`, req,
+      refType: 'pengiriman', refId: req.params.id, statusFrom: d.status, statusTo: 'selesai',
+      meta: { spj_id: d.spj_id, jumlah_diterima: Number(d.jumlah_diterima) } });
+    res.json(updated.rows[0]);
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
+
+module.exports = router;

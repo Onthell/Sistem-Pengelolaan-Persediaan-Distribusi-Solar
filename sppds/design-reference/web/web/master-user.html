@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pengguna — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="master-user" data-title="Pengguna" data-breadcrumb='[{"label": "Data Master", "href": "master-user.html"}, {"label": "Pengguna", "href": "master-user.html"}]'>
+
+<div class="page-head"><div><h1>Pengguna</h1><p class="subtitle">Kelola akun dan hak akses berdasarkan peran</p></div><button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Tambah Pengguna</button></div>
+<div class="card card-pad">
+  <div class="table-toolbar">
+    <div class="field-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="text" placeholder="Cari nama atau username..."></div>
+    <select class="select-filter"><option>Semua Peran</option><option>Admin Kantor</option><option>Pimpinan/Manajer</option><option>Kapten Kapal</option><option>Petugas Jetty</option><option>Supir</option></select>
+    <div class="grow"></div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Platform</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="cell-primary">Aditya Setiawan</td><td class="cell-mono">aditya.s</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6"/></svg>Admin Kantor</span></td><td class="cell-muted">Website</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Aktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-user-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn" onclick="openModal('modalEditUser')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('Aditya Setiawan', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-primary">Ir. Bambang Wijaya</td><td class="cell-mono">bambang.w</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6"/></svg>Pimpinan</span></td><td class="cell-muted">Website</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Aktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-user-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('Ir. Bambang Wijaya', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-primary">Kapten Surya Perkasa</td><td class="cell-mono">surya.p</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6"/></svg>Kapten Kapal</span></td><td class="cell-muted">Website &amp; Mobile</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Aktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-user-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('Kapten Surya Perkasa', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-primary">Fajar Nugroho</td><td class="cell-mono">fajar.n</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6"/></svg>Petugas Jetty</span></td><td class="cell-muted">Mobile</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Aktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-user-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('Fajar Nugroho', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+        <tr><td class="cell-primary">Herman Susanto</td><td class="cell-mono">herman.s</td><td><span class="badge badge-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c1.3-4 4-6 7.5-6s6.2 2 7.5 6"/></svg>Supir</span></td><td class="cell-muted">Mobile</td><td><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Aktif</span></td><td><div class="row-actions"><a class="icon-btn" href="master-user-detail.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></a><button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><button class="icon-btn" onclick="confirmDelete('Herman Susanto', this.closest('tr'))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalEditUser">
+  <div class="modal-box" style="max-width:440px;width:100%;">
+    <div class="modal-head">
+      <h4>Edit Pengguna &mdash; aditya.s</h4>
+      <button class="icon-btn" onclick="closeModal('modalEditUser')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field" style="margin-bottom:12px;"><label>Nama Lengkap <span class="req">*</span></label><input type="text" id="editUserName" value="Aditya Setiawan"></div>
+      <div class="field" style="margin-bottom:12px;"><label>Username</label><input type="text" value="aditya.s" disabled></div>
+      <div class="form-grid">
+        <div class="field"><label>Peran</label><select><option selected>Admin Kantor</option><option>Pimpinan/Manajer</option><option>Kapten Kapal</option><option>Petugas Jetty</option><option>Supir</option></select></div>
+        <div class="field"><label>Status</label><select><option selected>Aktif</option><option>Nonaktif</option></select></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('modalEditUser')">Batal</button>
+      <button class="btn btn-primary btn-sm" onclick="submitEditUser()">Simpan Perubahan</button>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function submitEditUser(){
+  var nameEl = document.getElementById('editUserName');
+  var name = (nameEl.value || '').trim();
+  var field = nameEl.closest('.field');
+  if(!name){
+    field.classList.add('has-error');
+    if(!field.querySelector('.error-msg')){
+      var msg = document.createElement('span');
+      msg.className = 'error-msg';
+      msg.textContent = 'Nama wajib diisi.';
+      field.appendChild(msg);
+    }
+    return;
+  }
+  field.classList.remove('has-error');
+  closeModal('modalEditUser');
+  showToast('Perubahan pada pengguna "' + name + '" berhasil disimpan.', 'success');
+}
+</script>
+</body>
+</html>

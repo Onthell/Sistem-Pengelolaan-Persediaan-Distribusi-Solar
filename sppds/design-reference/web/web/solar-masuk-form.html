@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tambah Penerimaan — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="solar-masuk" data-title="Tambah Penerimaan" data-breadcrumb='[{"label": "Persediaan", "href": "solar-masuk.html"}, {"label": "Solar Masuk", "href": "solar-masuk.html"}, {"label": "Tambah Penerimaan", "href": "solar-masuk-form.html"}]'>
+
+<div class="page-head">
+  <div><h1>Tambah Penerimaan</h1><p class="subtitle">Alur: Supplier kirim &rarr; Kapten konfirmasi &rarr; Upload bukti &rarr; Stok bertambah</p></div>
+  <a href="solar-masuk.html" class="btn btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Kembali</a>
+</div>
+
+<div class="stepper">
+  <div class="step done"><div class="s-num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></div><div class="s-label">Data Penerimaan</div></div>
+  <div class="step-line"></div><div class="step current"><div class="s-num">2</div><div class="s-label">Konfirmasi Kapten</div></div>
+  <div class="step-line"></div><div class="step"><div class="s-num">3</div><div class="s-label">Bukti Pembelian</div></div>
+  <div class="step-line"></div><div class="step"><div class="s-num">4</div><div class="s-label">Validasi</div></div>
+</div>
+
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Data Penerimaan</h3></div></div>
+    <div class="alert alert-danger no-print" id="formErrorAlert" style="display:none;margin-bottom:16px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg><span>Periksa kembali isian yang wajib diisi sebelum mengajukan konfirmasi.</span></div>
+    <div class="form-grid">
+      <div class="field"><label>Nomor Penerimaan</label><input type="text" value="PN-2026-0914-005" disabled></div>
+      <div class="field"><label>Tanggal <span class="req">*</span></label><input type="date" value="2026-09-14"></div>
+      <div class="field autocomplete-wrap span-2" id="supplierField"><label>Supplier <span class="req">*</span></label><input type="text" id="supplierInput" placeholder="Ketik nama supplier...">
+        <div class="autocomplete-list" id="supplierAutocompleteList" style="display:none;"></div>
+      </div>
+      <div class="field"><label>Jenis Solar <span class="req">*</span></label><select><option>Solar B50</option><option>Biosolar</option><option>Solar Industri</option></select></div>
+      <div class="field"><label>Tangki Tujuan <span class="req">*</span></label><select><option>T-01 &mdash; Solar B50 (41.000/50.000 L)</option><option>T-04 &mdash; Kosong</option></select><span class="hint">Hanya tangki dengan jenis solar sama atau kosong</span></div>
+      <div class="field field-suffix" id="jumlahField"><label>Jumlah <span class="req">*</span></label><input type="number" id="jumlahInput" placeholder="0"><span class="unit">liter</span></div>
+      <div class="field"><label>Nomor Dokumen</label><input type="text" placeholder="No. surat jalan supplier"></div>
+    </div>
+    <div class="card-head" style="margin-top:18px;"><div><h3>Bukti Pembelian</h3></div></div>
+    <div class="upload-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><div class="u-title">Tarik file ke sini atau klik untuk unggah</div><div class="u-sub">JPG, PNG atau PDF, maks. 10MB</div></div>
+    <div class="form-actions"><a href="solar-masuk.html" class="btn btn-secondary">Simpan Draft</a><button class="btn btn-primary" id="submitPenerimaanBtn" onclick="validateAndSubmitPenerimaan()">Ajukan Konfirmasi</button></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Status Konfirmasi</h3></div></div>
+    <div class="timeline">
+      <div class="tl-item done"><div class="tl-title">Data penerimaan dibuat</div><div class="tl-time">14 Sep 2026, 09:02</div></div>
+      <div class="tl-item current"><div class="tl-title">Menunggu konfirmasi Kapten Kapal</div><div class="tl-desc">Stok bertambah otomatis setelah tervalidasi</div></div>
+      <div class="tl-item"><div class="tl-title">Validasi sistem</div></div>
+      <div class="tl-item"><div class="tl-title">Mutasi stok masuk dibuat</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function markFieldError(fieldId, message){
+  var field = document.getElementById(fieldId);
+  field.classList.add('has-error');
+  var existing = field.querySelector('.error-msg');
+  if(!existing){
+    var msg = document.createElement('span');
+    msg.className = 'error-msg';
+    msg.textContent = message;
+    field.appendChild(msg);
+  }
+}
+function clearFieldError(fieldId){
+  var field = document.getElementById(fieldId);
+  field.classList.remove('has-error');
+  var existing = field.querySelector('.error-msg');
+  if(existing) existing.remove();
+}
+function validateAndSubmitPenerimaan(){
+  var supplier = document.getElementById('supplierInput').value.trim();
+  var jumlah = document.getElementById('jumlahInput').value.trim();
+  var errorAlert = document.getElementById('formErrorAlert');
+  var valid = true;
+
+  if(!supplier){ markFieldError('supplierField', 'Supplier wajib diisi.'); valid = false; }
+  else { clearFieldError('supplierField'); }
+
+  if(!jumlah || Number(jumlah) <= 0){ markFieldError('jumlahField', 'Jumlah harus lebih dari 0 liter.'); valid = false; }
+  else { clearFieldError('jumlahField'); }
+
+  if(!valid){
+    errorAlert.style.display = 'flex';
+    errorAlert.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  errorAlert.style.display = 'none';
+  showToast('Penerimaan berhasil diajukan untuk konfirmasi Kapten Kapal.', 'success');
+  setTimeout(function(){ window.location.href = 'solar-masuk.html'; }, 900);
+}
+enableAutocomplete('supplierInput', 'supplierAutocompleteList', [
+  {label: 'PT Pertamina Patra Niaga', sub: 'SUP-001'},
+  {label: 'CV Anugerah Bahan Bakar', sub: 'SUP-002'},
+  {label: 'H. Bahtiar (Perorangan)', sub: 'SUP-003'},
+  {label: 'PT Kaltim Energi Sentosa', sub: 'SUP-004'}
+]);
+</script>
+</body>
+</html>

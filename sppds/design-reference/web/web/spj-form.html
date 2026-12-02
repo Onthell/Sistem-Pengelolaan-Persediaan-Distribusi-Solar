@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buat SPJ — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="spj" data-title="Buat SPJ" data-breadcrumb='[{"label": "Distribusi", "href": "spj.html"}, {"label": "SPJ", "href": "spj.html"}, {"label": "Buat SPJ Baru", "href": "spj-form.html"}]'>
+
+<div class="page-head">
+  <div><h1>Buat SPJ Baru</h1><p class="subtitle">Dari permintaan REQ-2609-041 &middot; PT Borneo Prima Energi &middot; 8.000 L Solar B50</p></div>
+  <a href="spj.html" class="btn btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Kembali</a>
+</div>
+
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Detail SPJ</h3></div></div>
+    <div class="form-grid">
+      <div class="field span-2"><label>Permintaan</label><input type="text" value="REQ-2609-041 &middot; Borneo Prima Energi &middot; 8.000 L Solar B50" disabled></div>
+      <div class="field"><label>Truk <span class="req">*</span></label><select><option>KT 7743 AB &mdash; Tersedia</option><option>KT 8821 XZ &mdash; Bertugas</option></select></div>
+      <div class="field"><label>Tanggal Pengiriman <span class="req">*</span></label><input type="date" value="2026-09-16"></div>
+    </div>
+    <div class="card" style="margin-top:12px;background:var(--n-50);">
+      <div class="card-pad" style="padding:12px 14px;">
+        <div class="flex justify-between" style="font-size:12px;margin-bottom:6px;"><span class="muted">Kapasitas Truk</span><strong>5.000 L</strong></div>
+        <div class="flex justify-between" style="font-size:12px;margin-bottom:6px;"><span class="muted">Supir Tetap</span><strong>Yusuf Hidayat</strong></div>
+        <div class="flex justify-between" style="font-size:12px;margin-bottom:6px;"><span class="muted">Kernet Tetap</span><strong>Bambang Setia</strong></div>
+        <div class="flex justify-between" style="font-size:12px;"><span class="muted">Status Ketersediaan</span><span class="badge badge-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg>Tersedia</span></div>
+      </div>
+    </div>
+    <div class="field" style="margin-top:14px;"><label>Supir</label><select><option>Yusuf Hidayat (Tetap)</option><option>&mdash; Pilih supir pengganti &mdash;</option><option>Slamet Riyadi</option></select><span class="hint">Pilih supir pengganti hanya jika supir tetap tidak tersedia</span></div>
+    <div class="field" style="margin-top:14px;"><label>Kernet</label><select><option>Bambang Setia (Tetap)</option></select></div>
+    <div class="form-actions"><a href="spj.html" class="btn btn-secondary">Batal</a><button class="btn btn-primary" onclick="openModal('modalKonfirmasiSpj')">Simpan SPJ</button></div>
+  </div>
+
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Ringkasan Permintaan</h3></div></div>
+    <div style="font-size:12.5px;display:flex;flex-direction:column;gap:9px;">
+      <div class="flex justify-between"><span class="muted">Customer</span><strong>PT Borneo Prima Energi</strong></div>
+      <div class="flex justify-between"><span class="muted">Lokasi</span><strong>Dermaga Jetty Palaran</strong></div>
+      <div class="flex justify-between"><span class="muted">Jenis Solar</span><strong>Solar B50</strong></div>
+      <div class="flex justify-between"><span class="muted">Jumlah</span><strong>8.000 L</strong></div>
+      <div class="flex justify-between"><span class="muted">Tanggal Dibutuhkan</span><strong>16 Sep 2026</strong></div>
+    </div>
+    <div class="alert alert-info" style="margin-top:16px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Sistem akan mencegah jadwal truk yang bertabrakan saat SPJ disimpan.</span></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalKonfirmasiSpj">
+  <div class="modal-box" style="max-width:400px;width:100%;">
+    <div class="modal-body" style="padding-top:20px;">
+      <div class="confirm-dialog">
+        <div class="c-icon icon-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L2.6 18a2 2 0 001.7 3h15.4a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></div>
+        <p style="font-size:13px;font-weight:600;margin-bottom:6px;">Buat SPJ untuk 8.000 L?</p>
+        <p style="font-size:12.5px;color:var(--text-muted);">SPJ akan dijadwalkan untuk truk KT 7743 AB pada 16 September 2026. Tindakan ini akan mengunci jadwal truk pada tanggal tersebut.</p>
+        <div class="flex gap-8" style="margin-top:14px;">
+          <button class="btn btn-secondary btn-sm btn-block" onclick="closeModal('modalKonfirmasiSpj')">Batal</button>
+          <button class="btn btn-primary btn-sm btn-block" onclick="confirmBuatSpj()">Ya, Buat SPJ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+<script>
+function confirmBuatSpj(){
+  closeModal('modalKonfirmasiSpj');
+  showToast('SPJ untuk PT Borneo Prima Energi berhasil dibuat.', 'success');
+  setTimeout(function(){ window.location.href = 'spj.html'; }, 900);
+}
+</script>
+</body>
+</html>

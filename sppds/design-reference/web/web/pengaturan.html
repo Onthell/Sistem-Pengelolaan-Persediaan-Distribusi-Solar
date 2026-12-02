@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pengaturan — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="pengaturan" data-title="Pengaturan" data-breadcrumb='[{"label": "Pengaturan", "href": "pengaturan.html"}]'>
+
+<div class="page-head"><div><h1>Pengaturan</h1><p class="subtitle">Profil, keamanan dan preferensi akun</p></div></div>
+<div class="tabs" style="margin-bottom:14px;"><span class="tab active">Profil</span><span class="tab">Keamanan</span><span class="tab">Notifikasi</span></div>
+<div class="grid grid-main-side">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Profil Pengguna</h3></div></div>
+    <div class="form-grid">
+      <div class="field"><label>Nama Lengkap</label><input type="text" value="Aditya Setiawan"></div>
+      <div class="field"><label>Peran</label><input type="text" value="Admin Kantor" disabled></div>
+      <div class="field"><label>Username</label><input type="text" value="aditya.s"></div>
+      <div class="field"><label>No. Telepon</label><input type="text" value="0812-3456-7890"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-secondary">Batal</button><button class="btn btn-primary">Simpan Perubahan</button></div>
+  </div>
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Keamanan</h3></div></div>
+    <div class="field field-password" style="margin-bottom:12px;"><label>Password Saat Ini</label><input type="password" placeholder="Masukkan password saat ini"><span class="toggle-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
+    <div class="field field-password" style="margin-bottom:12px;"><label>Password Baru</label><input type="password" placeholder="Minimal 8 karakter"><span class="toggle-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
+    <div class="field field-password"><label>Konfirmasi Password</label><input type="password" placeholder="Ulangi password baru"><span class="toggle-eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg></span></div>
+    <div class="form-actions"><button class="btn btn-primary btn-block">Perbarui Password</button></div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

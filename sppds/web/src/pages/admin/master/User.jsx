@@ -1,0 +1,121 @@
+import { useState } from 'react';
+import { useData, useMutate, fmtDate } from '../../../hooks/useData';
+import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
+import { Icon } from '../../../components/ui/Icon';
+
+const ROLE_OPTIONS = [
+  { value: 'admin', label: 'Admin Kantor' },
+  { value: 'pimpinan', label: 'Pimpinan / Manajer' },
+  { value: 'kapten', label: 'Kapten Kapal' },
+  { value: 'jetty', label: 'Petugas Jetty' },
+  { value: 'supir', label: 'Supir Truk' },
+];
+
+export default function MasterUser() {
+  const { data, loading, refresh } = useData('/api/master/users');
+  const { busy, run } = useMutate();
+  const [alert, setAlert] = useState(null);
+  const [modal, setModal] = useState(''); // '', 'add', 'edit', 'reset'
+  const [form, setForm] = useState({ username: '', nama: '', role: 'admin', telepon: '', password: '' });
+  const [resetId, setResetId] = useState(null);
+  const [resetPass, setResetPass] = useState('');
+
+  const users = data?.data || [];
+
+  const save = async (e) => {
+    e.preventDefault();
+    try {
+      if (modal === 'add') await run('post', '/api/master/users', form);
+      else await run('put', `/api/master/users/${form.id}`, form);
+      setModal(''); setAlert({ type: 'success', msg: modal === 'add' ? 'Pengguna ditambahkan.' : 'Pengguna diperbarui.' });
+      refresh();
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+
+  const doReset = async (e) => {
+    e.preventDefault();
+    try {
+      await run('put', `/api/master/users/${resetId}/password`, { password_baru: resetPass });
+      setModal(''); setResetPass(''); setAlert({ type: 'success', msg: 'Password berhasil direset.' });
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+
+  const deactivate = async (u) => {
+    if (!confirm(`Nonaktifkan akun ${u.username}?`)) return;
+    try { await run('del', `/api/master/users/${u.id}`); refresh(); } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+
+  return (
+    <div>
+      <PageHead title="Pengguna" subtitle="Akun login seluruh role di sistem SPPDS"
+        actions={[<button key="add" className="btn btn-primary" onClick={() => { setForm({ username: '', nama: '', role: 'admin', telepon: '', password: '' }); setModal('add'); setAlert(null); }}><Icon name="plus" size={14} />Tambah Pengguna</button>]} />
+      {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
+
+      {loading ? <Spinner /> : !users.length ? <div className="card"><EmptyState title="Belum ada pengguna" /></div> : (
+        <div className="card">
+          <div className="table-wrap"><table className="data-table">
+            <thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Telepon</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
+            <tbody>{users.map((u) => (
+              <tr key={u.id}>
+                <td><strong className="mono">{u.username}</strong></td>
+                <td>{u.nama}</td>
+                <td><span className="badge badge-info">{ROLE_OPTIONS.find((r) => r.value === u.role)?.label || u.role}</span></td>
+                <td>{u.telepon || '—'}</td>
+                <td>{fmtDate(u.created_at)}</td>
+                <td><div className="td-actions">
+                  <button className="btn btn-secondary btn-sm" onClick={() => { setForm({ ...u, password: '' }); setModal('edit'); }}><Icon name="eye" size={12} />Edit</button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => { setResetId(u.id); setModal('reset'); }}><Icon name="key" size={12} />Reset Pass</button>
+                  <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deactivate(u)}><Icon name="x" size={12} /></button>
+                </div></td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </div>
+      )}
+
+      {(modal === 'add' || modal === 'edit') && (
+        <div className="modal-overlay open" onClick={() => setModal('')}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 540 }}>
+            <form className="modal-body" onSubmit={save}>
+              <div className="modal-head" style={{ margin: '-16px -16px 16px' }}>
+                <h4>{modal === 'add' ? 'Tambah Pengguna' : 'Edit Pengguna'}</h4>
+                <button type="button" className="btn btn-ghost" onClick={() => setModal('')} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+              </div>
+              <div className="form-grid">
+                <div className="field"><label>Username *</label><input value={form.username || ''} onChange={(e) => setForm({ ...form, username: e.target.value })} required /></div>
+                <div className="field"><label>Nama Lengkap *</label><input value={form.nama || ''} onChange={(e) => setForm({ ...form, nama: e.target.value })} required /></div>
+                <div className="field"><label>Role *</label><select value={form.role || 'admin'} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                  {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+                </select></div>
+                <div className="field"><label>Telepon</label><input value={form.telepon || ''} onChange={(e) => setForm({ ...form, telepon: e.target.value })} /></div>
+                {modal === 'add' && <div className="field span-2"><label>Password Awal *</label><input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required placeholder="minimal 6 karakter" /></div>}
+              </div>
+              <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setModal('')}>Batal</button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {modal === 'reset' && (
+        <div className="modal-overlay open" onClick={() => setModal('')}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <form className="modal-body" onSubmit={doReset}>
+              <div className="modal-head" style={{ margin: '-16px -16px 16px' }}>
+                <h4>Reset Password</h4>
+                <button type="button" className="btn btn-ghost" onClick={() => setModal('')} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+              </div>
+              <div className="field"><label>Password Baru *</label><input type="password" value={resetPass} onChange={(e) => setResetPass(e.target.value)} required placeholder="minimal 6 karakter" /></div>
+              <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
+                <button type="button" className="btn btn-secondary" onClick={() => setModal('')}>Batal</button>
+                <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Reset'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

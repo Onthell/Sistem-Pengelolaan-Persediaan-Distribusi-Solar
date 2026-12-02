@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detail Truk — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="admin" data-page="master-armada" data-title="Detail Truk" data-breadcrumb='[{"label": "Data Master", "href": "master-armada.html"}, {"label": "Truk, Supir & Kernet", "href": "master-armada.html"}, {"label": "KT 8821 XZ", "href": "master-truk-detail.html"}]'>
+
+<div class="page-head">
+  <div><h1>KT 8821 XZ</h1><p class="subtitle">Kapasitas 8.000 L &middot; Supir Tetap: Herman Susanto</p></div>
+  <div class="flex gap-12">
+    <a href="master-armada.html" class="btn btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Kembali</a>
+    <button class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>Edit Truk</button>
+  </div>
+</div>
+
+<div class="grid grid-main-side" style="margin-bottom:14px;">
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Informasi Truk</h3></div><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Bertugas</span></div>
+    <div class="grid grid-2" style="gap:14px;font-size:13px;">
+      <div><span class="faint" style="font-size:11.5px;">Plat Nomor</span><div class="cell-primary mono">KT 8821 XZ</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Kapasitas</span><div class="cell-primary">8.000 L</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Supir Tetap</span><div class="cell-primary">Herman Susanto</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Kernet Tetap</span><div class="cell-primary">Andi Firmansyah</div></div>
+      <div><span class="faint" style="font-size:11.5px;">Tahun / Tipe</span><div class="cell-primary">2021 &middot; Tangki Tunggal</div></div>
+      <div><span class="faint" style="font-size:11.5px;">STNK Berlaku s/d</span><div class="cell-primary">Mar 2027</div></div>
+    </div>
+
+    <div class="card-head" style="margin-top:20px;"><div><h3>Jadwal Hari Ini</h3></div><a href="jadwal-pengiriman.html" class="btn btn-ghost btn-sm">Lihat jadwal</a></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. SPJ</th><th>Customer</th><th>Waktu</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary mono">SPJ-2609-014</td><td class="cell-muted">Borneo Prima Energi</td><td class="cell-muted">07:00&ndash;09:30</td><td><span class="badge badge-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h11v9H3z"/><path d="M14 11h4l3 3v2h-7z"/><circle cx="7" cy="18" r="1.7"/><circle cx="17.5" cy="18" r="1.7"/></svg>Dalam Perjalanan</span></td></tr>
+          <tr><td class="cell-primary mono">SPJ-2609-011</td><td class="cell-muted">Kutai Marine Logistik</td><td class="cell-muted">13:00&ndash;16:00</td><td><span class="badge badge-neutral"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Dijadwalkan</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card-head" style="margin-top:20px;"><div><h3>Riwayat Penggantian Supir</h3></div></div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead><tr><th>No. SPJ</th><th>Supir Pengganti</th><th>Alasan</th><th>Tanggal</th></tr></thead>
+        <tbody><tr><td class="cell-primary mono">SPJ-2508-091</td><td class="cell-muted">Yusuf Hidayat</td><td class="cell-muted">Supir tetap sakit</td><td class="cell-muted">22 Agu 2026</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <div class="card-head"><div><h3>Ringkasan Bulan Ini</h3></div></div>
+    <div style="font-size:12.5px;display:flex;flex-direction:column;gap:9px;">
+      <div class="flex justify-between"><span class="muted">Total Pengiriman</span><strong>18 SPJ</strong></div>
+      <div class="flex justify-between"><span class="muted">Total Volume Diangkut</span><strong>124.000 L</strong></div>
+      <div class="flex justify-between"><span class="muted">Rata-rata per Hari</span><strong>1,4 SPJ</strong></div>
+      <div class="flex justify-between"><span class="muted">Insiden Ketidaksesuaian</span><strong>0</strong></div>
+    </div>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Kapten — SPPDS</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body data-role="kapten" data-page="dashboard" data-title="Dashboard Kapten" data-breadcrumb='[{"label": "Dashboard", "href": "dashboard-kapten.html"}]'>
+
+<div class="page-head"><div><h1>Dashboard Kapten</h1><p class="subtitle">Fokus pada penerimaan solar hari ini</p></div></div>
+<div class="grid grid-3" style="margin-bottom:14px;">
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Tugas Menunggu</span><span class="kpi-icon icon-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h5l2 3h4l2-3h5"/><path d="M5.5 5h13l2.5 7v6a1 1 0 01-1 1H4a1 1 0 01-1-1v-6z"/></svg></span></div>
+  <div class="kpi-value">3</div>
+  
+  <div class="kpi-note requires-action">perlu diperiksa &amp; dikonfirmasi</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Dikonfirmasi Hari Ini</span><span class="kpi-icon icon-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></span></div>
+  <div class="kpi-value">1</div>
+  
+  <div class="kpi-note">PN-2026-0914-003</div>
+</div>
+  <div class="kpi-card">
+  <div class="kpi-top"><span class="kpi-label">Total Diterima (Sep)</span><span class="kpi-icon icon-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3c3 3 6 6.4 6 10.5A6 6 0 016 13.5C6 9.4 9 6 12 3z"/></svg></span></div>
+  <div class="kpi-value">58.400 L</div>
+  
+  <div class="kpi-note">12 transaksi</div>
+</div>
+</div>
+<div class="card card-pad">
+  <div class="card-head"><div><h3>Tugas Penerimaan Menunggu</h3></div><a href="kapten-penerimaan-tugas.html" class="btn btn-ghost btn-sm">Lihat semua</a></div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>No. Penerimaan</th><th>Supplier</th><th>Jenis Solar</th><th>Jumlah</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        <tr><td class="cell-primary">PN-2026-0914-004</td><td class="cell-muted">CV Anugerah Bahan Bakar</td><td class="cell-muted">Solar Industri</td><td class="cell-muted">6.000 L</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Menunggu Konfirmasi</span></td><td><a href="kapten-detail-penerimaan.html" class="btn btn-secondary btn-sm">Periksa</a></td></tr>
+        <tr><td class="cell-primary">PN-2026-0915-001</td><td class="cell-muted">PT Pertamina Patra Niaga</td><td class="cell-muted">Solar B50</td><td class="cell-muted">15.000 L</td><td><span class="badge badge-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>Menunggu Konfirmasi</span></td><td><a href="kapten-detail-penerimaan.html" class="btn btn-secondary btn-sm">Periksa</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="../assets/layout.js"></script>
+<script src="../assets/interactions.js"></script>
+</body>
+</html>

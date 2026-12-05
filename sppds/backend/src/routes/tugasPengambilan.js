@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { nextNomorTugasPengambilan } = require('../helpers');
+const { createNotification } = require('../services/notifications');
 const auth = requireAuth; const roleGate = requireRole;
 
 const router = express.Router();
@@ -330,10 +331,35 @@ router.post('/', roleGate('admin', 'super_admin'), async (req, res, next) => {
       );
 
       await client.query('COMMIT');
+      try {
+        const link = au[0].role === 'supir' ? '/supir/tugas-pengambilan' : '/kapten/tugas-pengambilan';
+        await createNotification(db, {
+          userId: assigned_to_id,
+          judul: 'Tugas pengambilan baru',
+          pesan: `Tugas ${nomor} telah dibuat dan langsung diverifikasi oleh admin.`,
+          link,
+          type: 'tugas_pengambilan',
+          refType: 'tugas_pengambilan',
+          refId: tugas.id,
+        });
+      } catch (_) { /* notifikasi tidak boleh menggagalkan pembuatan tugas */ }
       return res.status(201).json({ tugas: { ...tugas, status: 'diverifikasi' }, penerimaan: pnRows, langsung_verifikasi: true });
     }
 
     await client.query('COMMIT');
+    try {
+      const link = au[0].role === 'supir' ? '/supir/tugas-pengambilan' : '/kapten/tugas-pengambilan';
+      const tgl = tanggal_tugas || new Date().toISOString().slice(0, 10);
+      await createNotification(db, {
+        userId: assigned_to_id,
+        judul: 'Tugas pengambilan baru',
+        pesan: `Anda mendapat tugas pengambilan ${nomor} untuk tanggal ${tgl}.`,
+        link,
+        type: 'tugas_pengambilan',
+        refType: 'tugas_pengambilan',
+        refId: tugas.id,
+      });
+    } catch (_) { /* notifikasi tidak boleh menggagalkan pembuatan tugas */ }
     res.status(201).json(tugas);
   } catch (e) {
     try { await client.query('ROLLBACK'); } catch (_) {}
@@ -357,7 +383,22 @@ router.put('/:id/batal', roleGate('admin', 'super_admin'), async (req, res, next
       [req.params.id, alasan.trim()]
     );
     if (!rows[0]) return res.status(400).json({ error: 'INVALID_STATE', message: 'Tidak bisa dibatalkan pada status ini' });
-    res.json(rows[0]);
+    const t = rows[0];
+    if (t.assigned_to_id) {
+      try {
+        const link = t.assigned_role === 'supir' ? '/supir/tugas-pengambilan' : '/kapten/tugas-pengambilan';
+        await createNotification(db, {
+          userId: t.assigned_to_id,
+          judul: 'Tugas pengambilan dibatalkan',
+          pesan: `Tugas ${t.nomor || ''} dibatalkan. Alasan: ${alasan.trim()}`.trim(),
+          link,
+          type: 'tugas_pengambilan',
+          refType: 'tugas_pengambilan',
+          refId: t.id,
+        });
+      } catch (_) { /* notifikasi tidak boleh menggagalkan pembatalan */ }
+    }
+    res.json(t);
   } catch (e) { next(e); }
 });
 

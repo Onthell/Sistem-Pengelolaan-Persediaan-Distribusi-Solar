@@ -243,14 +243,31 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
 router.get('/supir', requireRole('supir', 'admin', 'super_admin'), async (req, res, next) => {
   try {
     const { rows } = await db.query(`
-      SELECT s.id, s.nomor, c.nama AS customer, COALESCE(lc.nama, s.alamat) AS tujuan, tr.nomor_polisi AS truk,
+      SELECT s.id, s.nomor, c.nama AS customer, COALESCE(lc.nama, s.alamat) AS tujuan,
+             COALESCE(tr2.nomor_polisi, tr.nomor_polisi) AS truk,
              s.jumlah_perintah, s.tanggal_pengiriman, s.status
         FROM spj s
-        JOIN supir sp ON sp.id = s.supir_id
         LEFT JOIN customers c ON c.id = s.customer_id
         LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
         LEFT JOIN truk tr ON tr.id = s.truk_id
-       WHERE sp.user_id = $1
+        LEFT JOIN LATERAL (
+          SELECT tt.nomor_polisi
+            FROM spj_truk st
+            JOIN supir sp2 ON sp2.id = st.supir_id
+            JOIN truk tt ON tt.id = st.truk_id
+           WHERE st.spj_id = s.id AND sp2.user_id = $1
+           ORDER BY st.created_at DESC
+           LIMIT 1
+        ) tr2 ON true
+       WHERE (
+         EXISTS (SELECT 1 FROM supir sp WHERE sp.id = s.supir_id AND sp.user_id = $1)
+         OR EXISTS (SELECT 1 FROM spj_truk st JOIN supir sp2 ON sp2.id = st.supir_id WHERE st.spj_id = s.id AND sp2.user_id = $1)
+         OR EXISTS (
+              SELECT 1 FROM pengiriman d
+                JOIN supir sp3 ON sp3.id = d.supir_id
+               WHERE d.spj_id = s.id AND sp3.user_id = $1
+            )
+       )
        ORDER BY s.created_at DESC
        LIMIT 100`, [req.user.id]);
     res.json({ spj: rows });

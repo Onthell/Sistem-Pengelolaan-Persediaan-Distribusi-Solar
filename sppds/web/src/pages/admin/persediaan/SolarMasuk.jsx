@@ -19,7 +19,7 @@ export default function SolarMasuk() {
   const { data: suppliersData } = useData('/api/master/suppliers');
   const { data: jenisData } = useData('/api/master/jenis-solar');
   const { data: tangkiData } = useData('/api/master/tangki');
-  const { data: usersData } = useData('/api/master/users');
+  const { data: kaptenData } = useData('/api/penerimaan/kapten-options');
   const { busy, run } = useMutate();
   const [alert, setAlert] = useState(null);
   const [show, setShow] = useState(false);
@@ -34,7 +34,7 @@ export default function SolarMasuk() {
   const suppliers = (suppliersData?.data || []).filter((s) => s.is_active !== false);
   const jenis = jenisData?.data || [];
   const tangki = tangkiData?.data || [];
-  const kaptens = usersData?.data?.filter((u) => u.role === 'kapten') || [];
+  const kaptens = kaptenData?.data || [];
 
   const save = async (e) => {
     e.preventDefault();
@@ -228,6 +228,7 @@ export default function SolarMasuk() {
                 <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div><strong>{fmtNum(detail.jumlah)} L</strong></div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Dicatat Oleh</div><div>{detail.petugas_jetty_name || detail.created_by || '—'}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '—'}</div></div>
+                {detail.bukti_pembelian && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Bukti Pembelian</div><div><a href={detail.bukti_pembelian} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Lihat bukti</a></div></div>}
               </div>
 
               {detail.status === 'menunggu_validasi_admin' && detail.sumber_penerimaan === 'sumber_tidak_resmi' && (

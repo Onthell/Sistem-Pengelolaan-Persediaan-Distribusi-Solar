@@ -3,11 +3,12 @@ const db = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { menuGate } = require('../middleware/permission');
 const { nextNomor, getSettings, notifOn, notifyRole } = require('../helpers');
+const { createNotification } = require('../services/notifications');
 const { transaksiAudit, logAudit } = require('../audit');
 
 const router = Router();
 router.use(requireAuth);
-router.use(menuGate(['solar-masuk', 'tugas', 'riwayat']));
+router.use(menuGate(['solar-masuk', 'tugas', 'riwayat', 'penerimaan-langsung']));
 router.use(transaksiAudit('Penerimaan'));
 
 const BASE_SELECT = `
@@ -43,8 +44,7 @@ router.get('/', async (req, res, next) => {
       params.push(req.user.id);
     }
     if (req.user.role === 'jetty') {
-      conds.push('p.dicatat_oleh_jetty_id = $' + (params.length + 1));
-      params.push(req.user.id);
+      conds.push("p.sumber_penerimaan = 'sumber_tidak_resmi'");
     }
     if (status) { conds.push('p.status = $' + (params.length + 1)); params.push(status); }
     if (tanggal_awal) { conds.push('p.tanggal >= $' + (params.length + 1)); params.push(tanggal_awal); }
@@ -62,6 +62,16 @@ router.get('/menunggu-validasi-jetty', requireRole('admin', 'super_admin'), asyn
       `${BASE_SELECT} WHERE p.status = 'menunggu_validasi_admin' AND p.sumber_penerimaan = 'sumber_tidak_resmi' ORDER BY p.created_at ASC`
     );
     res.json({ data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+
+/** Opsi kapten untuk form Catat Penerimaan (tanpa membuka /api/master/users yang sensitif) */
+router.get('/kapten-options', requireRole('admin', 'super_admin'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT id, nama, role FROM users WHERE is_active = true AND role = 'kapten' ORDER BY nama`
+    );
+    res.json({ data: rows });
   } catch (e) { next(e); }
 });
 
@@ -105,11 +115,25 @@ router.post('/', requireRole('admin', 'super_admin'), async (req, res, next) => 
     const s = await getSettings();
     const nomor = await nextNomor(`${s.prefix_pn || 'PN'}-`, 'penerimaan', tanggal.slice(2, 4) + tanggal.slice(5, 7));
     const roleConfig = { admin: null, kapten: req.user.id };
+    const assignedKaptenId = kapten_id ?? roleConfig[req.user.role] ?? null;
     const { rows } = await db.query(
       `INSERT INTO penerimaan (nomor, tanggal, supplier_id, jenis_solar_id, tangki_id, jumlah, nomor_dokumen, keterangan, user_id, kapten_id, status)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'menunggu') RETURNING *`,
-      [nomor, tanggal, supplier_id, jenis_solar_id, tangki_id, jml, nomor_dokumen, keterangan, req.user.id, kapten_id ?? roleConfig[req.user.role] ?? null]
+      [nomor, tanggal, supplier_id, jenis_solar_id, tangki_id, jml, nomor_dokumen, keterangan, req.user.id, assignedKaptenId]
     );
+    if (assignedKaptenId) {
+      try {
+        await createNotification(db, {
+          userId: assignedKaptenId,
+          judul: 'Tugas penerimaan baru',
+          pesan: `Anda mendapat tugas penerimaan ${nomor}. Silakan konfirmasi setelah solar diterima.`,
+          link: '/kapten/tugas',
+          type: 'penerimaan',
+          refType: 'penerimaan',
+          refId: rows[0].id,
+        });
+      } catch (_) { /* notifikasi tidak boleh menggagalkan pembuatan penerimaan */ }
+    }
     res.status(201).json(rows[0]);
   } catch (e) { next(e); }
 });
@@ -169,11 +193,17 @@ router.put('/:id/konfirmasi', requireRole('admin', 'kapten'), async (req, res, n
     if (rows[0].status !== 'menunggu') {
       return res.status(409).json({ error: 'INVALID_STATE', message: `Status saat ini "${rows[0].status}", hanya bisa konfirmasi dari "menunggu".` });
     }
-    const updated = await db.query('UPDATE penerimaan SET status = $1, keterangan = COALESCE($2, keterangan) WHERE id = $3 RETURNING *',
-      ['dikonfirmasi', req.body?.keterangan, req.params.id]);
-    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Penerimaan — ${updated.rows[0].nomor || req.params.id}`, req,
+    const bukti = req.body?.bukti || req.body?.bukti_pembelian || rows[0].bukti_pembelian;
+    if (!bukti) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Bukti penerimaan/pembelian wajib diupload saat konfirmasi.' });
+    }
+    const updated = await db.query(
+      `UPDATE penerimaan SET status = $1, keterangan = COALESCE($2, keterangan), bukti_pembelian = COALESCE($3, bukti_pembelian) WHERE id = $4 RETURNING *`,
+      ['dikonfirmasi', req.body?.keterangan || null, bukti, req.params.id]
+    );
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Penerimaan � ${updated.rows[0].nomor || req.params.id}`, req,
       refType: 'penerimaan', refId: req.params.id, statusFrom: rows[0].status, statusTo: 'dikonfirmasi',
-      meta: { nomor: updated.rows[0].nomor } });
+      meta: { nomor: updated.rows[0].nomor, bukti_pembelian: updated.rows[0].bukti_pembelian || null } });
     res.json(updated.rows[0]);
   } catch (e) { next(e); }
 });
@@ -345,6 +375,19 @@ router.put('/:id/validasi-langsung', requireRole('admin', 'super_admin'), async 
     await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Penerimaan — ${p.nomor || p.id}`, req,
       refType: 'penerimaan', refId: p.id, statusFrom: p.status, statusTo: 'tervalidasi',
       meta: { nomor: p.nomor, tangki_id: p.tangki_id, jumlah: Number(p.jumlah), saldo_sesudah: saldoSesudah, jalur: 'langsung' } });
+    if (p.dicatat_oleh_jetty_id) {
+      try {
+        await createNotification(db, {
+          userId: p.dicatat_oleh_jetty_id,
+          judul: 'Penerimaan langsung divalidasi',
+          pesan: `Penerimaan ${p.nomor || ''} telah divalidasi admin. Stok tangki bertambah sebesar ${Number(p.jumlah).toLocaleString('id-ID')} L.`.trim(),
+          link: '/jetty/penerimaan-langsung',
+          type: 'penerimaan',
+          refType: 'penerimaan',
+          refId: p.id,
+        });
+      } catch (_) { /* notifikasi tidak boleh menggagalkan respons */ }
+    }
     res.json(updated.rows[0]);
   } catch (e) {
     try { await client.query('ROLLBACK'); } catch (_) {}
@@ -367,6 +410,50 @@ router.put('/:id/tolak-langsung', requireRole('admin', 'super_admin'), async (re
     await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Penerimaan — ${updated.rows[0].nomor || req.params.id}`, req,
       refType: 'penerimaan', refId: req.params.id, statusFrom: 'menunggu_validasi_admin', statusTo: 'ditolak',
       meta: { nomor: updated.rows[0].nomor, alasan: alasan.trim(), jalur: 'langsung' } });
+    if (updated.rows[0].dicatat_oleh_jetty_id) {
+      try {
+        await createNotification(db, {
+          userId: updated.rows[0].dicatat_oleh_jetty_id,
+          judul: 'Penerimaan langsung ditolak',
+          pesan: `Penerimaan ${updated.rows[0].nomor || ''} ditolak admin. Alasan: ${alasan.trim()}`.trim(),
+          link: '/jetty/penerimaan-langsung',
+          type: 'penerimaan',
+          refType: 'penerimaan',
+          refId: updated.rows[0].id,
+        });
+      } catch (_) { /* notifikasi tidak boleh menggagalkan respons */ }
+    }
+    res.json(updated.rows[0]);
+  } catch (e) { next(e); }
+});
+
+/** PUT /penerimaan/:id/batal-langsung - jetty pencatat membatalkan sebelum divalidasi admin */
+router.put('/:id/batal-langsung', requireRole('jetty'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      "SELECT * FROM penerimaan WHERE id = $1 AND sumber_penerimaan = 'sumber_tidak_resmi'",
+      [req.params.id]
+    );
+    const p = rows[0];
+    if (!p) return res.status(404).json({ error: 'NOT_FOUND', message: 'Penerimaan tidak ditemukan.' });
+    if (p.status !== 'menunggu_validasi_admin') {
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'Hanya penerimaan yang masih menunggu validasi admin yang bisa dibatalkan.' });
+    }
+    if (String(p.dicatat_oleh_jetty_id) !== String(req.user.id)) {
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Anda hanya dapat membatalkan penerimaan yang Anda catat sendiri.' });
+    }
+    const alasan = req.body?.alasan ? String(req.body.alasan).trim() : null;
+    const keterangan = alasan ? `Dibatalkan oleh pencatat: ${alasan}` : 'Dibatalkan oleh pencatat.';
+    const updated = await db.query(
+      `UPDATE penerimaan SET status = 'dibatalkan', keterangan = $1, updated_at = NOW()
+        WHERE id = $2 AND status = 'menunggu_validasi_admin' AND dicatat_oleh_jetty_id = $3
+        RETURNING *`,
+      [keterangan, p.id, req.user.id]
+    );
+    if (!updated.rows[0]) return res.status(409).json({ error: 'INVALID_STATE', message: 'Penerimaan tidak bisa dibatalkan.' });
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Penerimaan — ${p.nomor || p.id}`, req,
+      refType: 'penerimaan', refId: p.id, statusFrom: 'menunggu_validasi_admin', statusTo: 'dibatalkan',
+      meta: { nomor: p.nomor, jalur: 'langsung', alasan: alasan || null } });
     res.json(updated.rows[0]);
   } catch (e) { next(e); }
 });
@@ -392,7 +479,21 @@ router.put('/:id/tolak', requireRole('admin', 'super_admin'), async (req, res, n
       [alasan || null, req.params.id]
     );
     if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Penerimaan tidak ditemukan atau sudah divalidasi.' });
-    res.json(rows[0]);
+    const p = rows[0];
+    if (p.kapten_id) {
+      try {
+        await createNotification(db, {
+          userId: p.kapten_id,
+          judul: 'Penerimaan ditolak',
+          pesan: `Penerimaan ${p.nomor || ''} ditolak admin.${alasan ? ` Alasan: ${alasan}` : ''}`.trim(),
+          link: '/kapten/riwayat',
+          type: 'penerimaan',
+          refType: 'penerimaan',
+          refId: p.id,
+        });
+      } catch (_) { /* notifikasi tidak boleh menggagalkan penolakan */ }
+    }
+    res.json(p);
   } catch (e) { next(e); }
 });
 

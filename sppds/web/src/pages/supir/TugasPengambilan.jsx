@@ -66,10 +66,30 @@ function DetailModal({ id, onClose, onRefresh }) {
                 <StatusBadge status={t.status} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', marginBottom: 14 }}>
-                <div><div className="faint" style={{ fontSize: 11 }}>Supplier</div><div>{t.supplier_nama}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{t.jenis_solar_nama}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Tangki Tujuan</div><div>{t.tangki_nama}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Tugas</div><div>{fmtDate(t.tanggal_tugas)}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Estimasi</div><div>{Number(t.estimasi_hari || 0)} hari {Number(t.estimasi_jam || 0)} jam</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Supplier</div><div>{t.supplier_nama || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{t.jenis_solar_nama || '—'}</div></div>
+                <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Tangki Tujuan</div><div>{t.tangki_nama || '—'}</div></div>
+                {(() => {
+                  const detail = Array.isArray(t.tangki_detail) ? t.tangki_detail : (t.tangki_detail ? [t.tangki_detail] : []);
+                  if (detail.length <= 1) return null;
+                  return (
+                    <div className="span-2">
+                      <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Rincian Tangki</div>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {detail.map((d, i) => (
+                          <span key={i} className="badge badge-secondary">{d.kode || d.tangki_id} · {fmtNum(d.jumlah_rencana)} L</span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div><div className="faint" style={{ fontSize: 11 }}>Jumlah Rencana</div><div>{fmtNum(t.jumlah_rencana)} L</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Jumlah Aktual</div><div>{t.jumlah_aktual != null ? `${fmtNum(t.jumlah_aktual)} L` : '—'}</div></div>
+                <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{t.keterangan || '—'}</div></div>
+                {t.catatan_lapangan && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Catatan Lapangan</div><div>{t.catatan_lapangan}</div></div>}
+                {t.bukti_pengambilan_url && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Bukti Pengambilan</div><div><a href={t.bukti_pengambilan_url} target="_blank" rel="noreferrer">Lihat bukti</a></div></div>}
               </div>
               {t.keterangan_batal && (
                 <Alert type="danger">Alasan pembatalan: {t.keterangan_batal}</Alert>
@@ -101,7 +121,6 @@ function DetailModal({ id, onClose, onRefresh }) {
               {t.status === 'diverifikasi' && <div className="faint" style={{ fontSize: 12 }}>Sudah diverifikasi, penerimaan telah dibuat.</div>}
             </div>
           )}
-          
         </div>
         <div className="modal-foot">
           <button className="btn btn-secondary" onClick={onClose}>Tutup</button>
@@ -111,19 +130,23 @@ function DetailModal({ id, onClose, onRefresh }) {
   );
 }
 
+const ACTIVE = new Set(['menunggu_berangkat', 'berangkat', 'tiba_supplier', 'menunggu_verifikasi_admin']);
+
 export default function SupirTugasPengambilan() {
   const { data, loading, refresh } = useData('/api/tugas-pengambilan');
   const [detailId, setDetailId] = useState(null);
   const rows = Array.isArray(data) ? data : data?.data || [];
+  const aktif = rows.filter((t) => ACTIVE.has(t.status));
+  const riwayat = rows.filter((t) => !ACTIVE.has(t.status));
 
   return (
     <div>
       <PageHead title="Tugas Pengambilan Saya" subtitle="Jalur A — pengambilan solar dari supplier" />
-      {loading ? <Spinner /> : rows.length === 0 ? <div className="card"><EmptyState title="Belum ada tugas pengambilan" /></div> : (
+      {loading ? <Spinner /> : aktif.length === 0 ? <div className="card"><EmptyState title="Tidak ada tugas aktif" /></div> : (
         <div className="card">
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki Tujuan</th><th>Rencana</th><th>Status</th></tr></thead>
-            <tbody>{rows.map(t => (
+            <tbody>{aktif.map(t => (
               <tr key={t.id}>
                 <td className="mono"><button type="button" className="link-num" onClick={() => setDetailId(t.id)}>{t.nomor}</button></td>
                 <td>{fmtDate(t.tanggal_tugas)}</td>
@@ -137,6 +160,28 @@ export default function SupirTugasPengambilan() {
           </table></div>
         </div>
       )}
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <div style={{ padding: 16 }}>
+          <h3 style={{ fontSize: 14, marginBottom: 10 }}>Riwayat Tugas Pengambilan</h3>
+          {loading ? <Spinner /> : !riwayat.length ? <EmptyState title="Belum ada riwayat tugas pengambilan" /> : (
+            <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki Tujuan</th><th>Rencana</th><th>Status</th></tr></thead>
+              <tbody>{riwayat.map(t => (
+                <tr key={t.id}>
+                  <td className="mono"><button type="button" className="link-num" onClick={() => setDetailId(t.id)}>{t.nomor}</button></td>
+                  <td>{fmtDate(t.tanggal_tugas)}</td>
+                  <td>{t.supplier_nama}</td>
+                  <td>{t.jenis_solar_nama}</td>
+                  <td className="mono">{t.tangki_nama}</td>
+                  <td>{fmtNum(t.jumlah_rencana)} L</td>
+                  <td><StatusBadge status={t.status} /></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
+        </div>
+      </div>
       <DetailModal id={detailId} onClose={() => setDetailId(null)} onRefresh={refresh} />
     </div>
   );

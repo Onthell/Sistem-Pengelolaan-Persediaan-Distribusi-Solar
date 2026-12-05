@@ -52,6 +52,7 @@ INSERT INTO settings (key, value) VALUES
   ('alert_task_pending_hours','4'),
   ('nama_perusahaan','PT Jaya Bakti Solusi Mandiri'),
   ('notif_jadwal','1'),
+  ('notif_loading_baru','1'),
   ('notif_loading_terlambat','1'),
   ('notif_pengiriman_terlambat','1'),
   ('notif_permintaan','1'),

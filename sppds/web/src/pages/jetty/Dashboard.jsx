@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { useData, fmtNum, fmtDate } from '../../hooks/useData';
 import { PageHead, KpiCard, Spinner, EmptyState } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
+import { Icon } from '../../components/ui/Icon';
 
 export default function JettyDashboard() {
   const { data, loading } = useData('/api/dashboard/jetty');
+  const [detail, setDetail] = useState(null);
 
   if (loading) return <Spinner />;
   if (!data) return <EmptyState title="Gagal memuat dashboard" />;
@@ -30,7 +33,8 @@ export default function JettyDashboard() {
             <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tangki</th><th>Volume</th><th>Tanggal</th><th>Status</th></tr></thead>
             <tbody>{antrian.map((a) => (
               <tr key={a.id}>
-                <td><strong className="mono">{a.spj_nomor}</strong></td><td>{a.customer}</td>
+                <td><button type="button" className="link-num mono" onClick={() => setDetail(a)}>{a.spj_nomor}</button></td>
+                <td>{a.customer}</td>
                 <td className="mono">{a.tangki}</td><td>{fmtNum(a.volume_diminta)} L</td>
                 <td>{fmtDate(a.tanggal_pengiriman)}</td><td><StatusBadge status={a.status} /></td>
               </tr>
@@ -38,6 +42,28 @@ export default function JettyDashboard() {
           </table></div>
         )}
       </div>
+
+      {detail && (
+        <div className="modal-overlay open" onClick={() => setDetail(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+            <div className="modal-head">
+              <h4>Detail SPJ — {detail.spj_nomor}</h4>
+              <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+            </div>
+            <div className="modal-body">
+              <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
+                <div><div className="faint" style={{ fontSize: 11 }}>SPJ</div><div className="mono">{detail.spj_nomor || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{detail.customer || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tangki</div><div className="mono">{detail.tangki || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Volume</div><div>{fmtNum(detail.volume_diminta)} L</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Kirim</div><div>{fmtDate(detail.tanggal_pengiriman)}</div></div>
+              </div>
+            </div>
+            <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

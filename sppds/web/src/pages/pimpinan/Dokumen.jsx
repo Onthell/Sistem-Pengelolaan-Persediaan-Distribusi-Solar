@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { useData, fmtNum, fmtDate } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common';
 import { Icon } from '../../components/ui/Icon';
+import { StatusBadge } from '../../components/ui/Badge';
 import { exportCSV, exportXLSX } from '../../lib/export';
+import { api } from '../../api/client';
 
 const JENIS_LABEL = {
   bukti_loading: 'Bukti Loading',
@@ -18,6 +20,19 @@ export default function Dokumen() {
   const [awal, setAwal] = useState('');
   const [akhir, setAkhir] = useState('');
   const [search, setSearch] = useState('');
+  const [detail, setDetail] = useState(null);
+  const [detailRow, setDetailRow] = useState(null);
+
+  const openDetail = async (r) => {
+    setDetailRow(r);
+    setDetail(null);
+    if (r.ref_type === 'pengiriman') {
+      try {
+        const res = await api.get(`/api/pengiriman/${r.ref_id}`);
+        setDetail(res?.data || res);
+      } catch (_) { /* fallback ke data baris */ }
+    }
+  };
 
   const params = new URLSearchParams();
   if (jenis) params.set('jenis', jenis);
@@ -106,7 +121,9 @@ export default function Dokumen() {
                       <td className="faint" style={{ fontSize: 11 }}>{fmtDate(r.tgl)}</td>
                       <td><span className="badge badge-info" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{JENIS_LABEL[r.jenis_dokumen] || r.jenis_dokumen}</span></td>
                       <td className="faint" style={{ fontSize: 11 }}>{r.ref_type}</td>
-                      <td className="mono" style={{ fontSize: 11 }}>{r.ref_nomor || '—'}</td>
+                      <td className="mono" style={{ fontSize: 11 }}>
+                        {r.ref_nomor ? <button type="button" className="link-num" onClick={() => openDetail(r)}>{r.ref_nomor}</button> : '�'}
+                      </td>
                       <td className="faint" style={{ fontSize: 11 }}>{r.uploader || '—'}</td>
                       <td>
                         <a href={r.url} target="_blank" rel="noreferrer" className="text-primary" style={{ fontSize: 11, textDecoration: 'underline' }}>{r.url}</a>
@@ -118,6 +135,32 @@ export default function Dokumen() {
             </div>
           )}
         </>
+      )}
+
+      {detailRow && (
+        <div className="modal-overlay open" onClick={() => { setDetailRow(null); setDetail(null); }}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
+            <div className="modal-head">
+              <h4>Detail Dokumen � {detailRow.ref_nomor || '�'}</h4>
+              <button type="button" className="btn btn-ghost" onClick={() => { setDetailRow(null); setDetail(null); }} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+            </div>
+            <div className="modal-body">
+              {detail?.status && <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
+                <div><div className="faint" style={{ fontSize: 11 }}>No. SPJ</div><div className="mono">{(detail && (detail.spj_nomor || detail.nomor)) || detailRow.ref_nomor || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Sumber</div><div>{detailRow.ref_type || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Jenis Dokumen</div><div>{JENIS_LABEL[detailRow.jenis_dokumen] || detailRow.jenis_dokumen || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{fmtDate(detailRow.tgl)}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Uploader</div><div>{detailRow.uploader || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{detail?.customer || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tujuan</div><div>{detail?.lokasi || detail?.alamat || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Status</div><div>{detail?.status || '�'}</div></div>
+                <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>File/URL</div><div>{detailRow.url ? <a href={detailRow.url} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Lihat bukti</a> : '�'}</div></div>
+              </div>
+            </div>
+            <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => { setDetailRow(null); setDetail(null); }}>Tutup</button></div>
+          </div>
+        </div>
       )}
     </div>
   );

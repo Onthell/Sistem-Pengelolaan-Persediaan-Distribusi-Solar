@@ -6,6 +6,7 @@ import { PageHead, KpiCard, Spinner, EmptyState } from '../../components/ui/comm
 import { TankCard } from '../../components/ui/TankCard';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
+import { api } from '../../api/client';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from 'recharts';
@@ -15,6 +16,14 @@ export default function PimpinanDashboard() {
   const [range, setRange] = useState('day');
   const { data: chart } = useData(`/api/dashboard/chart?range=${range}`, [range]);
   const [chartRef, chartWidth] = useLebarElemen([loading]);
+  const [spjDetail, setSpjDetail] = useState(null);
+
+  const openSpj = async (id) => {
+    try {
+      const r = await api.get(`/api/spj/${id}`);
+      setSpjDetail(r?.data || r);
+    } catch (_) { /* abaikan */ }
+  };
 
   if (loading) return <Spinner />;
   if (!data) return <EmptyState title="Gagal memuat dashboard" />;
@@ -105,7 +114,7 @@ export default function PimpinanDashboard() {
                 <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Jumlah</th><th>Tgl Kirim</th><th>Status</th></tr></thead>
                 <tbody>{data.spjTerbaru.map((s) => (
                   <tr key={s.id}>
-                    <td><strong className="mono">{s.nomor}</strong></td><td>{s.customer}</td>
+                    <td><button type="button" className="link-num mono" onClick={() => openSpj(s.id)}>{s.nomor}</button></td><td>{s.customer}</td>
                     <td>{fmtNum(s.jumlah_perintah)} L</td><td>{fmtDate(s.tanggal_pengiriman)}</td>
                     <td><StatusBadge status={s.status} /></td>
                   </tr>
@@ -137,6 +146,29 @@ export default function PimpinanDashboard() {
           ))}
         </div>
       </div>
+
+      {spjDetail && (
+        <div className="modal-overlay open" onClick={() => setSpjDetail(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
+            <div className="modal-head">
+              <h4>Detail SPJ — {spjDetail.nomor}</h4>
+              <button type="button" className="btn btn-ghost" onClick={() => setSpjDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+            </div>
+            <div className="modal-body">
+              <div style={{ marginBottom: 12 }}><StatusBadge status={spjDetail.status} /></div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
+                <div><div className="faint" style={{ fontSize: 11 }}>Nomor SPJ</div><div className="mono">{spjDetail.nomor || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{spjDetail.customer || spjDetail.customer_nama || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tujuan</div><div>{spjDetail.lokasi || spjDetail.alamat || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Kirim</div><div>{fmtDate(spjDetail.tanggal_pengiriman)}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Volume</div><div>{fmtNum(spjDetail.jumlah_perintah)} L</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Status</div><div>{spjDetail.status || '—'}</div></div>
+              </div>
+            </div>
+            <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => setSpjDetail(null)}>Tutup</button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

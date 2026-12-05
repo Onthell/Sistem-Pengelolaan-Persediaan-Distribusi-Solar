@@ -4,18 +4,22 @@ import Combobox from '../../components/ui/Combobox';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
+import { useAuth } from '../../context/AuthContext';
 
 export default function JettyPenerimaanLangsung() {
   const { data: jenisData, refresh: jenisRefresh } = useData('/api/master/jenis-solar');
   const { data: tangkiData } = useData('/api/master/tangki');
-  const { data: histData, loading: histLoading } = useData('/api/penerimaan');
+  const { data: histData, loading: histLoading, refresh: refreshHist } = useData('/api/penerimaan');
   const { busy, run } = useMutate();
+  const { user } = useAuth();
   const jenis = Array.isArray(jenisData) ? jenisData : (jenisData?.data || []);
   const tangki = Array.isArray(tangkiData) ? tangkiData : (tangkiData?.data || []);
   const history = (histData?.data || []).filter((p) => p.sumber_penerimaan === 'sumber_tidak_resmi');
   const [form, setForm] = useState({ tanggal: new Date().toISOString().slice(0,10), asal_kapal: '', nama_pemilik_kapal: '', jenis_solar_id: '', tangki_id: '', jumlah: '', nomor_dokumen: '', keterangan: '' });
   const [jenisText, setJenisText] = useState('');
   const [alert, setAlert] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -32,6 +36,17 @@ export default function JettyPenerimaanLangsung() {
       setAlert({ type: 'success', msg: 'Penerimaan langsung tercatat, menunggu validasi Admin Kantor.' });
       setForm({ tanggal: new Date().toISOString().slice(0,10), asal_kapal: '', nama_pemilik_kapal: '', jenis_solar_id: '', tangki_id: '', jumlah: '', nomor_dokumen: '', keterangan: '' });
       setJenisText('');
+      refreshHist();
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+
+  const batalLangsung = async (p) => {
+    if (!confirm(`Batalkan penerimaan ${p.nomor}? Tindakan ini hanya bisa dilakukan sebelum divalidasi admin.`)) return;
+    const alasan = window.prompt('Alasan pembatalan (opsional):', '') || '';
+    try {
+      await run('put', `/api/penerimaan/${p.id}/batal-langsung`, { alasan: alasan.trim() || undefined });
+      setAlert({ type: 'success', msg: `Penerimaan ${p.nomor} dibatalkan.` });
+      refreshHist();
     } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
   };
 
@@ -86,22 +101,57 @@ export default function JettyPenerimaanLangsung() {
           <h3 style={{ fontSize: 14, marginBottom: 10 }}>Riwayat Penerimaan Langsung Saya</h3>
           {histLoading ? <Spinner /> : !history.length ? <EmptyState title="Belum ada riwayat penerimaan langsung" /> : (
             <div className="table-wrap"><table className="data-table">
-              <thead><tr><th>Nomor</th><th>Tanggal</th><th>Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Status</th></tr></thead>
-              <tbody>{history.map((p) => (
-                <tr key={p.id}>
-                  <td className="mono"><strong>{p.nomor}</strong></td>
-                  <td>{new Date(p.tanggal).toLocaleDateString('id-ID')}</td>
-                  <td>{p.asal_kapal}</td>
-                  <td>{p.jenis_solar}</td>
-                  <td className="mono">{p.tangki}</td>
-                  <td>{Number(p.jumlah).toLocaleString('id-ID')} L</td>
-                  <td><StatusBadge status={p.status} /></td>
-                </tr>
-              ))}</tbody>
+              <thead><tr><th>Nomor</th><th>Tanggal</th><th>Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Dicatat Oleh</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody>{history.map((p) => {
+                const canCancel = p.status === 'menunggu_validasi_admin' && String(p.dicatat_oleh_jetty_id) === String(user?.id);
+                return (
+                  <tr key={p.id}>
+                    <td className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); api.get(`/api/penerimaan/${p.id}`).then((r) => setDetail(r?.data || r)).catch((e) => setAlert({ type: 'danger', msg: e.message })); }}>{p.nomor}</button></td>
+                    <td>{new Date(p.tanggal).toLocaleDateString('id-ID')}</td>
+                    <td>{p.asal_kapal}</td>
+                    <td>{p.jenis_solar}</td>
+                    <td className="mono">{p.tangki}</td>
+                    <td>{Number(p.jumlah).toLocaleString('id-ID')} L</td>
+                    <td>{p.petugas_jetty_name || '—'}</td>
+                    <td><StatusBadge status={p.status} /></td>
+                    <td>
+                      {canCancel
+                        ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => batalLangsung(p)}>Batal</button>
+                        : <span className="faint">—</span>}
+                    </td>
+                  </tr>
+                );
+              })}</tbody>
             </table></div>
           )}
         </div>
       </div>
+
+      {detail && (
+        <div className="modal-overlay open" onClick={() => setDetail(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
+            <div className="modal-head">
+              <h4>Detail Penerimaan � {detail.nomor}</h4>
+              <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+            </div>
+            <div className="modal-body">
+              <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
+                <div><div className="faint" style={{ fontSize: 11 }}>Nomor</div><div className="mono">{detail.nomor || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{new Date(detail.tanggal).toLocaleDateString('id-ID')}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Asal Kapal</div><div>{detail.asal_kapal || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Pemilik Kapal</div><div>{detail.nama_pemilik_kapal || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{detail.jenis_solar || detail.jenis_solar_nama || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tangki</div><div className="mono">{detail.tangki || detail.tangki_nama || detail.tangki_kode || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div>{Number(detail.jumlah || 0).toLocaleString('id-ID')} L</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Dicatat Oleh</div><div>{detail.petugas_jetty_name || '�'}</div></div>
+                <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '�'}</div></div>
+              </div>
+            </div>
+            <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

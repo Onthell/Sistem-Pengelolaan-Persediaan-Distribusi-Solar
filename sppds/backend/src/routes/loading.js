@@ -101,6 +101,19 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
     await logAudit({ tipe: 'transaksi', aksi: 'tambah', target: `Loading — SPJ ${spj.rows[0].nomor || spj_id}`, req,
       refType: 'loading', refId: rows[0].id, statusTo: 'menunggu',
       meta: { spj_id, tangki_id, truk_id: truk_id || null, volume_diminta: volDiminta } });
+    try {
+      const settings = await getSettings();
+      if (notifOn(settings, 'loading_baru')) {
+        const nomorSpj = spj.rows[0].nomor || spj_id;
+        const trukLabel = truk_id ? (await db.query('SELECT nomor_polisi FROM truk WHERE id = $1', [truk_id])).rows[0]?.nomor_polisi : (selfPickup ? 'Ambil sendiri' : null);
+        const msg = `Antrian loading baru untuk SPJ ${nomorSpj} (Tangki ${tk.kode}, ${Number(volDiminta).toLocaleString('id-ID')} L${trukLabel ? `, ${trukLabel}` : ''}).`;
+        await notifyRole(db, 'jetty', 'Antrian loading baru', msg, '/jetty/antrian', {
+          type: 'loading_baru',
+          refType: 'loading',
+          refId: rows[0].id,
+        });
+      }
+    } catch (_) { /* notifikasi tidak boleh menggagalkan pembuatan antrian */ }
     res.status(201).json(rows[0]);
   } catch (e) { next(e); }
 });
@@ -156,6 +169,12 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
     if (ld.status !== 'proses') {
       await client.query('ROLLBACK');
       return res.status(409).json({ error: 'INVALID_STATE', message: 'Hanya loading berstatus "proses" yang bisa diselesaikan.' });
+    }
+    const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
+    const isOwner = !ld.jetty_user_id || String(ld.jetty_user_id) === String(req.user.id);
+    if (!isOwner && !isAdmin) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Loading ini sedang ditangani petugas lain. Hanya petugas yang memulai atau admin yang dapat menyelesaikannya.' });
     }
     // Untuk pengambilan sendiri (self-pickup), bukti serah terima wajib
     const spjRow = await client.query('SELECT is_self_pickup FROM spj WHERE id = $1', [ld.spj_id]);

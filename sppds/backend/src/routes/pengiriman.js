@@ -167,7 +167,7 @@ router.put('/:id/konfirmasi-tiba', requireRole('supir', 'admin'), async (req, re
         await notifyRoles(db, ['admin', 'pimpinan'], {
           judul: 'Selisih volume perlu penjelasan',
           pesan: `Pengiriman SPJ ${spjNomor} selisih ${selisihInfo.selisih > 0 ? '+' : ''}${selisihInfo.selisih} L. Acuan ${volumeAcuan} L, diterima ${jml} L.`,
-          link: '/admin/pengiriman',
+          linkByRole: { admin: '/admin/pengiriman', pimpinan: '/pimpinan/laporan?type=selisih' },
           type: 'selisih_volume',
           severity: 'warning',
           refType: 'pengiriman',

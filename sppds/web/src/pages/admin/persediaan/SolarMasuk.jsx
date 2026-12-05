@@ -129,7 +129,7 @@ export default function SolarMasuk() {
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada penerimaan" /></div> : (
         <div className="card">
           <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier / Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Status</th></tr></thead>
+            <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier / Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Petugas</th><th>Status</th></tr></thead>
             <tbody>{rows.map((p) => (
               <tr key={p.id}>
                 <td><strong className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setAlert(null); }}>{p.nomor}</button></strong></td>
@@ -137,6 +137,10 @@ export default function SolarMasuk() {
                 <td>{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '—') : (p.supplier || '—')}{p.sumber_penerimaan === 'sumber_tidak_resmi' && p.nama_pemilik_kapal ? <div className="faint" style={{ fontSize: 11 }}>{p.nama_pemilik_kapal}</div> : null}</td>
                 <td>{p.jenis_solar}</td>
                 <td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
+                <td style={{ fontSize: 11.5 }}>
+                  <div>{p.petugas_jetty_name || p.created_by || '—'}</div>
+                  {p.diverifikasi_oleh_nama ? <div className="faint">Validasi: {p.diverifikasi_oleh_nama}</div> : null}
+                </td>
                 <td><StatusBadge status={p.status} /></td>
               </tr>
             ))}</tbody>
@@ -227,6 +231,7 @@ export default function SolarMasuk() {
                 <div><div className="faint" style={{ fontSize: 11 }}>Tangki Tujuan</div><div className="mono">{detail.tangki || '—'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div><strong>{fmtNum(detail.jumlah)} L</strong></div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Dicatat Oleh</div><div>{detail.petugas_jetty_name || detail.created_by || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Divalidasi Oleh</div><div>{detail.diverifikasi_oleh_nama || '�'}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '—'}</div></div>
                 {detail.bukti_pembelian && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Bukti Pembelian</div><div><a href={detail.bukti_pembelian} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Lihat bukti</a></div></div>}
               </div>

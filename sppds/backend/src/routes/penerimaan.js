@@ -20,7 +20,8 @@ const BASE_SELECT = `
          u.nama AS created_by,
          COALESCE(k.nama, tk.nama) AS kapten_name,
          COALESCE(k.role, tk.role) AS kapten_role,
-         jt.nama AS petugas_jetty_name
+         jt.nama AS petugas_jetty_name,
+         va.nama AS diverifikasi_oleh_nama
     FROM penerimaan p
     LEFT JOIN suppliers s ON s.id = p.supplier_id
     LEFT JOIN jenis_solar js ON js.id = p.jenis_solar_id
@@ -29,6 +30,7 @@ const BASE_SELECT = `
     LEFT JOIN users u ON u.id = p.user_id
     LEFT JOIN users k ON k.id = p.kapten_id
     LEFT JOIN users jt ON jt.id = p.dicatat_oleh_jetty_id
+    LEFT JOIN users va ON va.id = p.diverifikasi_oleh_admin_id
     LEFT JOIN tugas_pengambilan tp ON tp.id = p.tugas_pengambilan_id
     LEFT JOIN users tk ON tk.id = tp.assigned_to_id
 `;
@@ -268,11 +270,12 @@ router.put('/:id/validasi', requireRole('admin', 'super_admin'), async (req, res
         WHERE $1::uuid IS NOT NULL`,
       [p.kapten_id || p.user_id, p.nomor]
     );
-    // Notifikasi stok minimum ke admin (bila stok turun di bawah batas minimum)
+    // Notifikasi stok minimum (bila stok turun di bawah batas minimum)
     const settings = await getSettings();
     if (saldoSesudah < Number(tk.batas_minimum) && notifOn(settings, 'stok_min')) {
-      await notifyRole(client, 'admin', 'Stok minimum',
-        `Stok Tangki ${tk.kode} sudah di bawah batas minimum (${saldoSesudah} L).`, '/admin/monitoring-stok');
+      const pesanStok = `Stok Tangki ${tk.kode} sudah di bawah batas minimum (${saldoSesudah} L).`;
+      await notifyRole(client, 'admin', 'Stok minimum', pesanStok, '/admin/monitoring-stok');
+      await notifyRole(client, 'pimpinan', 'Stok minimum', pesanStok, '/pimpinan/monitoring-stok');
     }
     await client.query('COMMIT');
     await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Penerimaan — ${p.nomor || p.id}`, req,

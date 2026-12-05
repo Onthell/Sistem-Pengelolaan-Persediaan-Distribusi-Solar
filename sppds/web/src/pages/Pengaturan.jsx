@@ -57,7 +57,7 @@ export default function Pengaturan() {
   const isSuperAdmin = user?.role === 'super_admin';
   const [alert, setAlert] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState('profil');
+  const [tab, setTab] = useState('perusahaan');
   const [profil, setProfil] = useState({ nama: user?.nama || '', telepon: user?.telepon || '' });
   const [pass, setPass] = useState({ password_lama: '', password_baru: '', konfirmasi: '' });
   const [sys, setSys] = useState(DEFAULT_SYS);
@@ -234,16 +234,12 @@ export default function Pengaturan() {
   };
 
   const TABS = [
-    { key: 'profil', label: 'Profil' },
-    { key: 'password', label: 'Ubah Password' },
-    ...(isSuperAdmin ? [
-      { key: 'perusahaan', label: 'Perusahaan' },
-      { key: 'keamanan', label: 'Keamanan' },
-      { key: 'nomor', label: 'Nomor Dokumen' },
-      { key: 'akses', label: 'Hak Akses' },
-      { key: 'notifikasi', label: 'Notifikasi' },
-      { key: 'backup', label: 'Backup' },
-    ] : []),
+    { key: 'perusahaan', label: 'Perusahaan' },
+    { key: 'keamanan', label: 'Keamanan' },
+    { key: 'nomor', label: 'Nomor Dokumen' },
+    { key: 'akses', label: 'Hak Akses' },
+    { key: 'notifikasi', label: 'Notifikasi' },
+    { key: 'backup', label: 'Backup' },
   ];
 
   const PERM_COLS = [

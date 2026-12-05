@@ -32,18 +32,17 @@ async function alertStokMin(s) {
   for (const t of rows) {
     const bucket = dayBucket();
     const severity = Number(t.stok_saat_ini) <= 0 ? 'critical' : 'warning';
-    await createNotification(db, {
-      role: 'admin',
+    const base = {
       type: 'stok_min',
       severity,
       judul: `Stok ${severity === 'critical' ? 'kosong' : 'minimum'}: ${t.kode}`,
       pesan: `Tangki ${t.kode} stok ${Number(t.stok_saat_ini)} L, batas minimum ${Number(t.batas_minimum)} L.`,
-      link: '/admin/monitoring-stok',
       refType: 'tangki',
       refId: t.id,
-      dedupeKey: `stok_min:${t.id}:${bucket}`,
       meta: { stok: Number(t.stok_saat_ini), batas: Number(t.batas_minimum) },
-    });
+    };
+    await createNotification(db, { ...base, role: 'admin', link: '/admin/monitoring-stok', dedupeKey: `stok_min:${t.id}:admin:${bucket}` });
+    await createNotification(db, { ...base, role: 'pimpinan', link: '/pimpinan/monitoring-stok', dedupeKey: `stok_min:${t.id}:pimpinan:${bucket}` });
   }
 }
 
@@ -60,18 +59,17 @@ async function alertSpjTerlambat(s) {
     [String(hours)]
   );
   for (const r of rows) {
-    await createNotification(db, {
-      role: 'admin',
+    const base = {
       type: 'spj_terlambat',
       severity: 'warning',
       judul: `SPJ terlambat: ${r.nomor}`,
       pesan: `SPJ ${r.nomor} (${r.customer || '-'}) melewati jadwal pengiriman ${r.tanggal_pengiriman}.`,
-      link: '/admin/spj',
       refType: 'spj',
       refId: r.id,
-      dedupeKey: `spj_terlambat:${r.id}:${dayBucket()}`,
       meta: { tanggal_pengiriman: r.tanggal_pengiriman, hours },
-    });
+    };
+    await createNotification(db, { ...base, role: 'admin', link: '/admin/spj', dedupeKey: `spj_terlambat:${r.id}:admin:${dayBucket()}` });
+    await createNotification(db, { ...base, role: 'pimpinan', link: '/pimpinan/monitoring-distribusi', dedupeKey: `spj_terlambat:${r.id}:pimpinan:${dayBucket()}` });
   }
 }
 
@@ -111,6 +109,18 @@ async function alertLoadingTerlambat(s) {
       dedupeKey: `loading_terlambat:${r.id}:admin:${dayBucket()}`,
       meta: { status: r.status, hours },
     });
+    await createNotification(db, {
+      role: 'pimpinan',
+      type: 'loading_terlambat',
+      severity: 'warning',
+      judul: `Loading terlambat: ${r.spj_nomor}`,
+      pesan: `Antrian loading SPJ ${r.spj_nomor} berstatus ${r.status} lebih dari ${hours} jam.`,
+      link: '/pimpinan/monitoring-distribusi',
+      refType: 'loading',
+      refId: r.id,
+      dedupeKey: `loading_terlambat:${r.id}:pimpinan:${dayBucket()}`,
+      meta: { status: r.status, hours },
+    });
   }
 }
 
@@ -142,6 +152,7 @@ async function alertPengirimanTerlambat(s) {
       meta: { status: r.status, hours },
     };
     await createNotification(db, { ...base, role: 'admin', link: '/admin/pengiriman', dedupeKey: `pengiriman_terlambat:${r.id}:admin:${dayBucket()}` });
+    await createNotification(db, { ...base, role: 'pimpinan', link: '/pimpinan/monitoring-distribusi', dedupeKey: `pengiriman_terlambat:${r.id}:pimpinan:${dayBucket()}` });
     if (r.supir_user_id) {
       await createNotification(db, { ...base, userId: r.supir_user_id, link: '/supir/tugas', dedupeKey: `pengiriman_terlambat:${r.id}:supir:${dayBucket()}` });
     }

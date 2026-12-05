@@ -55,6 +55,21 @@ async function createNotification(executor, opts = {}) {
     targets = [...new Set(targets)];
   }
 
+  // Per-user notification preference (default enabled when no row).
+  if (type && targets.length) {
+    const prefKey = String(type);
+    try {
+      const { rows } = await exec.query(
+        'SELECT user_id, enabled FROM user_notification_prefs WHERE notif_key = $1 AND user_id = ANY($2::uuid[])',
+        [prefKey, targets]
+      );
+      const disabled = new Set(rows.filter((r) => r.enabled === false).map((r) => String(r.user_id)));
+      targets = targets.filter((uid) => !disabled.has(String(uid)));
+    } catch (_) {
+      // fail-open: keep notifications working if prefs table/query unavailable
+    }
+  }
+
   let created = 0;
   for (const uid of targets) created += await insertOne(uid);
   return { created };
@@ -63,7 +78,8 @@ async function createNotification(executor, opts = {}) {
 async function notifyRoles(executor, roles, opts = {}) {
   let created = 0;
   for (const role of roles || []) {
-    const r = await createNotification(executor, { ...opts, role });
+    const link = opts.linkByRole?.[role] ?? opts.link ?? null;
+    const r = await createNotification(executor, { ...opts, role, link });
     created += r.created;
   }
   return { created };

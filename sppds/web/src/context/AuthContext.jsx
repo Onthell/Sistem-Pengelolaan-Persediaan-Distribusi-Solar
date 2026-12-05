@@ -29,10 +29,17 @@ export function AuthProvider({ children }) {
     window.location.href = '/login';
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const r = await api.get('/api/auth/me');
+      if (r?.user) setUser(r.user);
+    } catch (_) {}
+  }, []);
+
   const homePath = user ? `/${rolePath(user.role)}` : '/login';
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, homePath }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser, homePath }}>
       {children}
     </AuthContext.Provider>
   );

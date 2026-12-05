@@ -15,7 +15,7 @@ router.post('/login', async (req, res, next) => {
       return res.status(400).json({ error: 'VALIDATION', message: 'Username dan password wajib diisi.' });
     }
     const { rows } = await db.query(
-      `SELECT u.id, u.username, u.password_hash, u.nama, u.role, u.telepon, u.is_active,
+      `SELECT u.id, u.username, u.password_hash, u.nama, u.role, u.telepon, u.is_active, u.avatar_url, u.last_login_at, u.created_at,
               s.id AS supir_id
          FROM users u
          LEFT JOIN supir s ON s.user_id = u.id
@@ -30,10 +30,20 @@ router.post('/login', async (req, res, next) => {
       await logAudit({ tipe: 'login', aksi: 'login', target: username, detail: { alasan: 'Akun nonaktif' }, req, user: { id: user.id, username, nama: user.nama }, sukses: false });
       return res.status(403).json({ error: 'ACCOUNT_DISABLED', message: 'Akun Anda dinonaktifkan. Hubungi admin.' });
     }
-    const token = signToken(user);
+    await db.query('UPDATE users SET last_login_at = NOW() WHERE id = $1', [user.id]);
+    user.last_login_at = new Date().toISOString();
+    const jti = crypto.randomUUID();
+    try {
+      await db.query(
+        `INSERT INTO user_sessions (user_id, jti, ip_address, user_agent, last_seen_at)
+         VALUES ($1, $2, $3, $4, NOW())`,
+        [user.id, jti, req.ip || req.headers['x-forwarded-for'] || null, req.headers['user-agent'] || null]
+      );
+    } catch (_) { /* fail-open */ }
+    const token = signToken(user, jti);
     const { password_hash, ...safe } = user;
     await logAudit({ tipe: 'login', aksi: 'login', target: username, detail: { role: user.role }, req, user: { id: user.id, username, nama: user.nama }, sukses: true });
-    res.json({ token, user: safe });
+    res.json({ token, user: safe, session_jti: jti });
   } catch (e) { next(e); }
 });
 
@@ -41,7 +51,7 @@ router.post('/login', async (req, res, next) => {
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await db.query(
-      `SELECT u.id, u.username, u.nama, u.role, u.telepon, u.is_active, u.created_at,
+      `SELECT u.id, u.username, u.nama, u.role, u.telepon, u.is_active, u.created_at, u.avatar_url, u.last_login_at,
               s.id AS supir_id
          FROM users u LEFT JOIN supir s ON s.user_id = u.id
         WHERE u.id = $1`, [req.user.id]
@@ -51,19 +61,20 @@ router.get('/me', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-/** PUT /api/auth/profile — update nama & telepon sendiri */
+/** PUT /api/auth/profile � update nama, telepon, avatar sendiri */
 router.put('/profile', requireAuth, async (req, res, next) => {
   try {
-    const { nama, telepon } = req.body || {};
+    const { nama, telepon, avatar_url } = req.body || {};
     if (nama !== undefined && String(nama).trim().length === 0) {
       return res.status(400).json({ error: 'VALIDATION', message: 'Nama tidak boleh kosong.' });
     }
     const { rows } = await db.query(
-      `UPDATE users SET nama = COALESCE($2, nama), telepon = COALESCE($3, telepon), updated_at = NOW()
+      `UPDATE users SET nama = COALESCE($2, nama), telepon = COALESCE($3, telepon), avatar_url = COALESCE($4, avatar_url), updated_at = NOW()
         WHERE id = $1
-        RETURNING id, username, nama, role, telepon, is_active`, [req.user.id, nama, telepon]
+        RETURNING id, username, nama, role, telepon, is_active, created_at, avatar_url, last_login_at`,
+      [req.user.id, nama, telepon, avatar_url ?? null]
     );
-    await logAudit({ tipe: 'master', aksi: 'ubah', target: `Profil akun ${req.user.username}`, detail: { nama, telepon }, req });
+    await logAudit({ tipe: 'master', aksi: 'ubah', target: `Profil akun ${req.user.username}`, detail: { nama, telepon, avatar: !!avatar_url }, req });
     res.json({ user: rows[0], message: 'Profil diperbarui.' });
   } catch (e) { next(e); }
 });
@@ -85,6 +96,123 @@ router.put('/password', requireAuth, async (req, res, next) => {
     await db.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [hash, req.user.id]);
     await logAudit({ tipe: 'master', aksi: 'ubah', target: `Password akun ${req.user.username}`, req });
     res.json({ message: 'Password berhasil diubah.' });
+  } catch (e) { next(e); }
+});
+
+const NOTIF_PREF_KEYS = [
+  { key: 'tugas_pengambilan', label: 'Tugas pengambilan' },
+  { key: 'penerimaan', label: 'Penerimaan / validasi' },
+  { key: 'loading_baru', label: 'Loading baru' },
+  { key: 'loading_terlambat', label: 'Loading terlambat' },
+  { key: 'pengiriman_terlambat', label: 'Pengiriman terlambat' },
+  { key: 'spj_terlambat', label: 'SPJ terlambat' },
+  { key: 'stok_min', label: 'Stok minimum' },
+  { key: 'tugas_menunggu', label: 'Tugas menunggu' },
+  { key: 'selisih_volume', label: 'Selisih volume' },
+];
+
+/** GET /api/auth/notification-prefs � preferensi notifikasi pribadi */
+router.get('/notification-prefs', requireAuth, async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      'SELECT notif_key, enabled FROM user_notification_prefs WHERE user_id = $1',
+      [req.user.id]
+    );
+    const map = Object.fromEntries(rows.map((r) => [r.notif_key, r.enabled !== false]));
+    const data = NOTIF_PREF_KEYS.map((k) => ({ ...k, enabled: map[k.key] !== false }));
+    res.json({ data });
+  } catch (e) { next(e); }
+});
+
+/** PUT /api/auth/notification-prefs � simpan preferensi notifikasi pribadi */
+router.put('/notification-prefs', requireAuth, async (req, res, next) => {
+  try {
+    const items = Array.isArray(req.body?.items) ? req.body.items : [];
+    const allowed = new Set(NOTIF_PREF_KEYS.map((k) => k.key));
+    for (const it of items) {
+      if (!it || !allowed.has(it.key)) continue;
+      await db.query(
+        `INSERT INTO user_notification_prefs (user_id, notif_key, enabled, updated_at)
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (user_id, notif_key) DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = NOW()`,
+        [req.user.id, it.key, it.enabled !== false]
+      );
+    }
+    res.json({ message: 'Preferensi notifikasi disimpan.' });
+  } catch (e) { next(e); }
+});
+
+/** GET /api/auth/login-history � riwayat login akun sendiri */
+router.get('/login-history', requireAuth, async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT id, waktu AS created_at, ip AS ip_address, user_agent, sukses, detail
+         FROM audit_log
+        WHERE tipe = 'login' AND user_id = $1
+        ORDER BY waktu DESC
+        LIMIT 10`,
+      [req.user.id]
+    );
+    res.json({ data: rows });
+  } catch (e) { next(e); }
+});
+
+/** GET /api/auth/sessions � daftar sesi/perangkat aktif akun sendiri */
+router.get('/sessions', requireAuth, async (req, res, next) => {
+  try {
+    const currentJti = req.user.jti || null;
+    const { rows } = await db.query(
+      `SELECT id, jti, ip_address, user_agent, created_at, last_seen_at, revoked_at
+         FROM user_sessions
+        WHERE user_id = $1
+        ORDER BY (revoked_at IS NULL) DESC, last_seen_at DESC NULLS LAST, created_at DESC
+        LIMIT 20`,
+      [req.user.id]
+    );
+    const data = rows.map((r) => ({
+      ...r,
+      is_current: !!(currentJti && r.jti === currentJti),
+      is_active: !r.revoked_at,
+    }));
+    res.json({ data, current_jti: currentJti, legacy_session: !currentJti });
+  } catch (e) { next(e); }
+});
+
+/** POST /api/auth/sessions/logout-others � keluarkan perangkat lain */
+router.post('/sessions/logout-others', requireAuth, async (req, res, next) => {
+  try {
+    const currentJti = req.user.jti || null;
+    let result;
+    if (currentJti) {
+      result = await db.query(
+        `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'logout_others'
+          WHERE user_id = $1 AND revoked_at IS NULL AND jti <> $2`,
+        [req.user.id, currentJti]
+      );
+    } else {
+      // Token lama tanpa jti: cabut semua sesi tercatat (sesi lama ini sendiri tidak tercatat)
+      result = await db.query(
+        `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'logout_others'
+          WHERE user_id = $1 AND revoked_at IS NULL`,
+        [req.user.id]
+      );
+    }
+    await logAudit({ tipe: 'login', aksi: 'logout_others', target: req.user.username, detail: { revoked: result.rowCount || 0 }, req });
+    res.json({ message: 'Perangkat lain berhasil dikeluarkan.', revoked: result.rowCount || 0 });
+  } catch (e) { next(e); }
+});
+
+/** DELETE /api/auth/sessions/:id � cabut satu sesi */
+router.delete('/sessions/:id', requireAuth, async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'revoked_by_user'
+        WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+        RETURNING id`,
+      [req.params.id, req.user.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Sesi tidak ditemukan / sudah dicabut.' });
+    res.json({ message: 'Sesi perangkat dicabut.' });
   } catch (e) { next(e); }
 });
 

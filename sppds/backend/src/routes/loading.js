@@ -288,10 +288,11 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
          FROM spj WHERE id = $1 AND user_id IS NOT NULL`,
       [ld.spj_id]
     );
-    // Notifikasi stok minimum ke admin bila stok turun di bawah batas
+    // Notifikasi stok minimum bila stok turun di bawah batas
     if (saldoSesudah < Number(tk.batas_minimum) && notifOn(settings, 'stok_min')) {
-      await notifyRole(client, 'admin', 'Stok minimum',
-        `Stok Tangki ${tk.kode} sudah di bawah batas minimum (${saldoSesudah} L).`, '/admin/monitoring-stok');
+      const pesanStok = `Stok Tangki ${tk.kode} sudah di bawah batas minimum (${saldoSesudah} L).`;
+      await notifyRole(client, 'admin', 'Stok minimum', pesanStok, '/admin/monitoring-stok');
+      await notifyRole(client, 'pimpinan', 'Stok minimum', pesanStok, '/pimpinan/monitoring-stok');
     }
     await client.query('COMMIT');
     await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Loading — ${ld.id}`, req,
@@ -302,7 +303,7 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
         await notifyRoles(db, ['admin', 'pimpinan'], {
           judul: 'Selisih volume perlu penjelasan',
           pesan: `Loading SPJ ${spj.rows[0]?.nomor || ld.spj_id} (Tangki ${tk.kode}) selisih ${selisihInfo.selisih > 0 ? '+' : ''}${selisihInfo.selisih} L. Diminta ${Number(ld.volume_diminta)} L, aktual ${vol} L.`,
-          link: '/admin/loading',
+          linkByRole: { admin: '/admin/loading', pimpinan: '/pimpinan/laporan?type=selisih' },
           type: 'selisih_volume',
           severity: 'warning',
           refType: 'loading',

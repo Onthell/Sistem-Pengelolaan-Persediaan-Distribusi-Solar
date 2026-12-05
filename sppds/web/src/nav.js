@@ -11,7 +11,8 @@ export const NAV = {
     ]},
     { section: 'Sistem', items: [
       { key: 'audit', label: 'Log Aktivitas', path: '/superadmin/audit', icon: 'history' },
-      { key: 'pengaturan', label: 'Pengaturan', path: '/superadmin/pengaturan', icon: 'settings' },
+      { key: 'profil', label: 'Profil', path: '/superadmin/profil', icon: 'user' },
+        { key: 'pengaturan', label: 'Pengaturan Sistem', path: '/superadmin/pengaturan', icon: 'settings' },
     ] },
   ],
   admin: [
@@ -37,7 +38,7 @@ export const NAV = {
       { key: 'peta', label: 'Peta Truk', path: '/admin/peta', icon: 'map', disabled: true }, // dinonaktifkan sementara - dilanjutkan proyek mendatang
     ]},
     { section: 'Lainnya', items: [
-      { key: 'pengaturan', label: 'Pengaturan', path: '/admin/pengaturan', icon: 'settings' },
+      { key: 'profil', label: 'Profil', path: '/admin/profil', icon: 'user' },
     ] },
   ],
   pimpinan: [
@@ -46,10 +47,8 @@ export const NAV = {
       { key: 'reorder', label: 'Reorder Stok', path: '/pimpinan/reorder', icon: 'gauge' },
     ]},
     { section: 'Monitoring', items: [
-      { key: 'monitoring-stok', label: 'Monitoring Stok', path: '/pimpinan/monitoring-stok', icon: 'gauge' },
       { key: 'monitoring-distribusi', label: 'Monitoring Distribusi', path: '/pimpinan/monitoring-distribusi', icon: 'monitor' },
       { key: 'monitoring-armada', label: 'Monitoring Armada', path: '/pimpinan/monitoring-armada', icon: 'truck' },
-
     ]},
     { section: 'Laporan', items: [
       { key: 'laporan', label: 'Laporan', path: '/pimpinan/laporan', icon: 'report' },
@@ -58,7 +57,7 @@ export const NAV = {
     ]},
     { section: 'Lainnya', items: [
       { key: 'audit', label: 'Log Aktivitas', path: '/pimpinan/audit', icon: 'history' },
-      { key: 'pengaturan', label: 'Pengaturan', path: '/pimpinan/pengaturan', icon: 'settings' },
+      { key: 'profil', label: 'Profil', path: '/pimpinan/profil', icon: 'user' },
     ] },
   ],
   kapten: [
@@ -68,7 +67,7 @@ export const NAV = {
       { key: 'tugas', label: 'Penerimaan Tugas', path: '/kapten/tugas', icon: 'inbox' },
       { key: 'riwayat', label: 'Riwayat Penerimaan', path: '/kapten/riwayat', icon: 'history' },
     ]},
-    { section: 'Lainnya', items: [{ key: 'pengaturan', label: 'Pengaturan', path: '/kapten/pengaturan', icon: 'settings' }] },
+    { section: 'Lainnya', items: [{ key: 'profil', label: 'Profil', path: '/kapten/profil', icon: 'user' }] },
   ],
   jetty: [
     { section: null, items: [{ key: 'dashboard', label: 'Dashboard', path: '/jetty/dashboard', icon: 'dashboard' }] },
@@ -77,7 +76,7 @@ export const NAV = {
       { key: 'antrian', label: 'Antrian Loading', path: '/jetty/antrian', icon: 'loading' },
       { key: 'riwayat', label: 'Riwayat Loading', path: '/jetty/riwayat', icon: 'history' },
     ]},
-    { section: 'Lainnya', items: [{ key: 'pengaturan', label: 'Pengaturan', path: '/jetty/pengaturan', icon: 'settings' }] },
+    { section: 'Lainnya', items: [{ key: 'profil', label: 'Profil', path: '/jetty/profil', icon: 'user' }] },
   ],
   supir: [
     { section: null, items: [{ key: 'dashboard', label: 'Dashboard', path: '/supir/dashboard', icon: 'dashboard' }] },
@@ -86,7 +85,7 @@ export const NAV = {
       { key: 'tugas', label: 'Tugas Pengiriman', path: '/supir/tugas', icon: 'delivery' },
       { key: 'riwayat', label: 'Riwayat Pengiriman', path: '/supir/riwayat', icon: 'history' },
     ]},
-    { section: 'Lainnya', items: [{ key: 'pengaturan', label: 'Pengaturan', path: '/supir/pengaturan', icon: 'settings' }] },
+    { section: 'Lainnya', items: [{ key: 'profil', label: 'Profil', path: '/supir/profil', icon: 'user' }] },
   ],
 };
 

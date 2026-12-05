@@ -265,7 +265,7 @@ export default function Spj() {
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada SPJ" desc="Buat SPJ dari permintaan yang stoknya cukup." /></div> : (
         <div className="card">
           <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Nomor</th><th>Permintaan</th><th>Pelanggan</th><th>Truk</th><th>Supir</th><th>Kernet</th><th>Jumlah</th><th>Tgl Kirim</th><th>Status</th></tr></thead>
+            <thead><tr><th>Nomor</th><th>Permintaan</th><th>Pelanggan</th><th>Truk</th><th>Supir</th><th>Kernet</th><th>Jumlah</th><th>Tgl Kirim</th><th>Dibuat Oleh</th><th>Status</th></tr></thead>
             <tbody>{rows.map((s) => (
               <tr key={s.id}>
                 <td><strong className="mono"><button type="button" className="link-num" onClick={() => openDetail(s)}>{s.nomor}</button></strong></td>
@@ -276,6 +276,7 @@ export default function Spj() {
                 <td title={s.kernet || ''}>{s.kernet || '—'}</td>
                 <td>{fmtNum(s.jumlah_perintah)} L</td>
                 <td>{fmtDate(s.tanggal_pengiriman)}</td>
+                <td style={{ fontSize: 11.5 }}>{s.created_by || '—'}</td>
                 <td><StatusBadge status={s.status} /></td>
               </tr>
             ))}</tbody>

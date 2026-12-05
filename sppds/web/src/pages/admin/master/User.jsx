@@ -19,8 +19,10 @@ export default function MasterUser() {
   const [form, setForm] = useState({ username: '', nama: '', role: 'admin', telepon: '', password: '' });
   const [resetId, setResetId] = useState(null);
   const [resetPass, setResetPass] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
 
   const users = data?.data || [];
+  const filteredUsers = roleFilter ? users.filter((u) => u.role === roleFilter) : users;
 
   const save = async (e) => {
     e.preventDefault();
@@ -53,9 +55,17 @@ export default function MasterUser() {
 
       {loading ? <Spinner /> : !users.length ? <div className="card"><EmptyState title="Belum ada pengguna" /></div> : (
         <div className="card">
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <label className="faint" style={{ fontSize: 12 }}>Filter role</label>
+            <select className="select-filter" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} style={{ minWidth: 180 }}>
+              <option value="">Semua Role</option>
+              {ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+            </select>
+            <span className="faint" style={{ fontSize: 12 }}>{filteredUsers.length} pengguna</span>
+          </div>
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Telepon</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
-            <tbody>{users.map((u) => (
+            <tbody>{filteredUsers.map((u) => (
               <tr key={u.id}>
                 <td><strong className="mono">{u.username}</strong></td>
                 <td>{u.nama}</td>

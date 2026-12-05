@@ -833,3 +833,7 @@ table.data-table tbody tr:hover{background:var(--n-50);}
   .sidebar,.topbar,.no-print{display:none !important;}
   .page{padding:0;max-width:100%;}
 }
+
+/* profile preference */
+body.compact-table .data-table th, body.compact-table .data-table td { padding: 6px 8px; font-size: 12px; }
+body.compact-table .data-table .btn-sm { padding: 4px 8px; }

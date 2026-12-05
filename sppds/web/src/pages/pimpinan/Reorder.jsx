@@ -1,8 +1,5 @@
-import { useState } from 'react';
 import { useData, fmtNum } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common';
-import { Icon } from '../../components/ui/Icon';
-import { exportCSV, exportXLSX } from '../../lib/export';
 
 const STATUS_LABEL = {
   kritis: 'Kritis (kosong)',
@@ -20,34 +17,9 @@ export default function Reorder() {
   const rows = data?.data || [];
   const ringkasan = data?.ringkasan || {};
 
-  const cellText = (r, k) => (r[k] == null ? '' : r[k]);
-
-  const handleExport = async (fmt) => {
-    const headers = ['Kode Tangki', 'Jetty', 'Jenis Solar', 'Kapasitas (L)', 'Stok Saat Ini', 'Batas Minimum', 'Selisih', 'Qty Saran', 'Status'];
-    const dataRows = rows.map((r) => [
-      cellText(r, 'kode'), cellText(r, 'jetty'), cellText(r, 'jenis_solar'),
-      cellText(r, 'kapasitas'), cellText(r, 'stok_saat_ini'), cellText(r, 'batas_minimum'),
-      fmtNum(Number(r.kapasitas || 0) - Number(r.stok_saat_ini || 0)),
-      cellText(r, 'qty_saran'),
-      STATUS_LABEL[r.status_reorder] || r.status_reorder,
-    ]);
-    const base = 'reorder_saran';
-    if (fmt === 'csv') {
-      exportCSV(`${base}.csv`, headers, dataRows);
-    } else if (fmt === 'xlsx') {
-      const sumRows = Object.entries(ringkasan).map(([k, v]) => [k.replace(/_/g, ' '), Number(v) || 0]);
-      await exportXLSX(`${base}.xlsx`, headers, dataRows, sumRows.length ? { Ringkasan: [['Indikator', 'Nilai'], ...sumRows] } : {});
-    }
-  };
-
   return (
     <div>
       <PageHead title="Perencanaan Stok & Reorder Point" subtitle="Tangki yang stoknya di bawah batas minimum dan saran jumlah pemesanan" />
-      <div className="table-toolbar no-print">
-        <div className="grow" />
-        <button className="btn btn-secondary btn-sm" onClick={() => handleExport('xlsx')} title="Export ke Excel (.xlsx)"><Icon name="download" size={14} /> Excel</button>
-        <button className="btn btn-secondary btn-sm" onClick={() => handleExport('csv')} title="Export ke CSV (buka di Excel)"><Icon name="download" size={14} /> CSV</button>
-      </div>
       {error && <Alert type="danger">{error}</Alert>}
 
       {loading ? <Spinner /> : (
@@ -87,8 +59,8 @@ export default function Reorder() {
                     return (
                       <tr key={r.id} style={{ ...(warn && { backgroundColor: '#fef2f2' }) }}>
                         <td><strong className="mono">{r.kode}</strong></td>
-                        <td>{r.jetty || '—'}</td>
-                        <td>{r.jenis_solar || '—'}</td>
+                        <td>{r.jetty || '-'}</td>
+                        <td>{r.jenis_solar || '-'}</td>
                         <td className="num">{fmtNum(r.kapasitas)} L</td>
                         <td className="num">{fmtNum(r.stok_saat_ini)} L</td>
                         <td className="num">{fmtNum(r.batas_minimum)} L</td>

@@ -11,21 +11,21 @@ const BOTTOM_NAV = {
     { key: 'tugas-pengambilan', label: 'Ambil', path: '/kapten/tugas-pengambilan', icon: 'inbox' },
     { key: 'tugas', label: 'Tugas', path: '/kapten/tugas', icon: 'inbox' },
     { key: 'riwayat', label: 'Riwayat', path: '/kapten/riwayat', icon: 'history' },
-    { key: 'pengaturan', label: 'Profil', path: '/kapten/pengaturan', icon: 'settings' },
+    { key: 'profil', label: 'Profil', path: '/kapten/profil', icon: 'user' },
   ],
   jetty: [
     { key: 'dashboard', label: 'Beranda', path: '/jetty/dashboard', icon: 'dashboard' },
     { key: 'penerimaan-langsung', label: 'Terima', path: '/jetty/penerimaan-langsung', icon: 'inbox' },
     { key: 'antrian', label: 'Antrian', path: '/jetty/antrian', icon: 'loading' },
     { key: 'riwayat', label: 'Riwayat', path: '/jetty/riwayat', icon: 'history' },
-    { key: 'pengaturan', label: 'Profil', path: '/jetty/pengaturan', icon: 'settings' },
+    { key: 'profil', label: 'Profil', path: '/jetty/profil', icon: 'user' },
   ],
   supir: [
     { key: 'dashboard', label: 'Beranda', path: '/supir/dashboard', icon: 'dashboard' },
     { key: 'tugas-pengambilan', label: 'Ambil', path: '/supir/tugas-pengambilan', icon: 'inbox' },
     { key: 'tugas', label: 'Tugas', path: '/supir/tugas', icon: 'delivery' },
     { key: 'riwayat', label: 'Riwayat', path: '/supir/riwayat', icon: 'history' },
-    { key: 'pengaturan', label: 'Profil', path: '/supir/pengaturan', icon: 'settings' },
+    { key: 'profil', label: 'Profil', path: '/supir/profil', icon: 'user' },
   ],
 };
 

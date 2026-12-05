@@ -162,6 +162,49 @@ router.get('/laporan/penjualan', viewer, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+router.get('/laporan/penjualan-distribusi', viewer, async (req, res, next) => {
+  try {
+    const { tanggal_awal, tanggal_akhir } = req.query;
+    const { rows } = await db.query(`
+      SELECT sp.nomor AS spj_nomor, sp.tanggal_pengiriman AS tanggal, c.nama AS customer,
+             js.nama AS jenis_solar,
+             COALESCE(
+               (SELECT string_agg(x.nomor_polisi, ', ' ORDER BY x.nomor_polisi)
+                  FROM (SELECT DISTINCT tr2.nomor_polisi FROM spj_truk st JOIN truk tr2 ON tr2.id = st.truk_id WHERE st.spj_id = sp.id) x),
+               tr.nomor_polisi
+             ) AS truk,
+             COALESCE(
+               (SELECT string_agg(x.nama, ', ' ORDER BY x.nama)
+                  FROM (SELECT DISTINCT sup2.nama FROM spj_truk st JOIN supir sup2 ON sup2.id = st.supir_id WHERE st.spj_id = sp.id) x),
+               sup.nama
+             ) AS supir,
+             sp.jumlah_perintah,
+             COALESCE(pg.jumlah_diterima, lg.volume_terkirim, 0) AS jumlah_diterima,
+             sp.status
+        FROM spj sp
+        JOIN customers c ON c.id = sp.customer_id
+        LEFT JOIN jenis_solar js ON js.id = sp.jenis_solar_id
+        LEFT JOIN truk tr ON tr.id = sp.truk_id
+        LEFT JOIN supir sup ON sup.id = sp.supir_id
+        LEFT JOIN LATERAL (
+          SELECT SUM(COALESCE(d.jumlah_diterima,0)) AS jumlah_diterima
+            FROM pengiriman d WHERE d.spj_id = sp.id
+        ) pg ON true
+        LEFT JOIN LATERAL (
+          SELECT SUM(COALESCE(l.volume_aktual, 0)) AS volume_terkirim
+            FROM loading l WHERE l.spj_id = sp.id AND l.status = 'selesai'
+        ) lg ON true
+       WHERE sp.status <> 'draft'
+         AND ($1::date IS NULL OR sp.tanggal_pengiriman >= $1)
+         AND ($2::date IS NULL OR sp.tanggal_pengiriman <= $2)
+       ORDER BY sp.tanggal_pengiriman DESC LIMIT 500`, [tanggal_awal || null, tanggal_akhir || null]);
+    const selesai = rows.filter((r) => r.status === 'selesai').length;
+    const berjalan = rows.filter((r) => !['selesai', 'dibatalkan'].includes(r.status)).length;
+    const totalVolume = rows.reduce((a, r) => a + Number(r.jumlah_diterima || 0), 0);
+    res.json({ ringkasan: { selesai, berjalan, total_volume: totalVolume, jumlah_spj: rows.length }, data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+
 router.get('/laporan/distribusi', viewer, async (req, res, next) => {
   try {
     const { tanggal_awal, tanggal_akhir } = req.query;

@@ -52,19 +52,14 @@ const TYPES = [
     { key: 'jumlah', label: 'Jumlah', render: (r) => `${fmtNum(r.jumlah)} L`, export: (r) => Number(r.jumlah) || 0 },
     { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} />, export: (r) => STATUS_LABEL[r.status] || r.status },
   ] },
-  { key: 'penjualan', label: 'Laporan Penjualan', api: '/api/laporan/penjualan', cols: [
+  { key: 'penjualan-distribusi', label: 'Laporan Penjualan & Distribusi', api: '/api/laporan/penjualan-distribusi', cols: [
     { key: 'spj_nomor', label: 'No. SPJ', render: (r) => <span className="mono">{r.spj_nomor}</span> },
     { key: 'tanggal', label: 'Tanggal', render: (r) => fmtTgl(r.tanggal), export: (r) => isoLocal(r.tanggal) },
-    { key: 'customer', label: 'Pelanggan' }, { key: 'jenis_solar', label: 'Jenis' },
+    { key: 'customer', label: 'Pelanggan' },
+    { key: 'jenis_solar', label: 'Jenis' },
+    { key: 'truk', label: 'Truk' },
+    { key: 'supir', label: 'Supir' },
     { key: 'jumlah_perintah', label: 'Perintah', render: (r) => `${fmtNum(r.jumlah_perintah)} L`, export: (r) => Number(r.jumlah_perintah) || 0 },
-    { key: 'jumlah_terkirim', label: 'Terkirim', render: (r) => `${fmtNum(r.jumlah_terkirim)} L`, export: (r) => Number(r.jumlah_terkirim) || 0 },
-    { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} />, export: (r) => STATUS_LABEL[r.status] || r.status },
-  ] },
-  { key: 'distribusi', label: 'Laporan Distribusi', api: '/api/laporan/distribusi', cols: [
-    { key: 'spj_nomor', label: 'No. SPJ', render: (r) => <span className="mono">{r.spj_nomor}</span> },
-    { key: 'tanggal', label: 'Tanggal', render: (r) => fmtTgl(r.tanggal), export: (r) => isoLocal(r.tanggal) },
-    { key: 'customer', label: 'Pelanggan' }, { key: 'truk', label: 'Truk' },
-    { key: 'supir', label: 'Supir' }, { key: 'jumlah_perintah', label: 'Perintah', render: (r) => `${fmtNum(r.jumlah_perintah)} L`, export: (r) => Number(r.jumlah_perintah) || 0 },
     { key: 'jumlah_diterima', label: 'Diterima', render: (r) => `${fmtNum(r.jumlah_diterima)} L`, export: (r) => Number(r.jumlah_diterima) || 0 },
     { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} />, export: (r) => STATUS_LABEL[r.status] || r.status },
   ] },
@@ -163,11 +158,11 @@ export default function Laporan() {
 
       {loading ? <Spinner /> : (
         <>
-          <div className="grid grid-3" style={{ marginBottom: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 14 }}>
             {Object.entries(ringkasan).map(([k, v]) => (
-              <div key={k} className="card card-pad" style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: 24, fontWeight: 700 }} className="mono">{fmtNum(v)}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.04em' }}>{k.replace('_', ' ')}</div>
+              <div key={k} className="card" style={{ padding: '10px 14px', minWidth: 0 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '.04em', marginBottom: 4 }}>{k.replace(/_/g, ' ')}</div>
+                <div style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.2 }} className="mono">{fmtNum(v)}</div>
               </div>
             ))}
           </div>

@@ -97,7 +97,7 @@ export default function AppShell() {
           ))}
         </nav>
         <div className="sidebar-user">
-          <div className="avatar">{initials}</div>
+          <div className="avatar" style={{ overflow: 'hidden', padding: 0 }}>{user?.avatar_url ? <img src={user.avatar_url} alt="Profil" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : initials}</div>
           <div className="who">
             <strong>{user?.nama}</strong>
             <span>{ROLE_LABEL[user?.role] || user?.role}</span>
@@ -155,7 +155,9 @@ export default function AppShell() {
                 </div>
               </div>
             )}
-            <div className="topbar-avatar">{initials}</div>
+            <button type="button" className="topbar-avatar" title="Profil" onClick={() => navigate(`/${user?.role || ''}/profil`)} style={{ cursor: 'pointer', border: 'none', padding: 0, overflow: 'hidden' }}>
+              {user?.avatar_url ? <img src={user.avatar_url} alt="Profil" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : initials}
+            </button>
           </div>
         </header>
 

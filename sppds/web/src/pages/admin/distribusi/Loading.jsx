@@ -54,7 +54,7 @@ export default function MonitoringLoading() {
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada aktivitas loading" /></div> : (
         <div className="card">
           <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Truk</th><th>Tangki</th><th>Jenis</th><th>Vol Diminta</th><th>Vol Aktual</th><th>Status</th><th>Mulai</th></tr></thead>
+            <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Truk</th><th>Tangki</th><th>Jenis</th><th>Vol Diminta</th><th>Vol Aktual</th><th>Petugas</th><th>Status</th><th>Mulai</th></tr></thead>
             <tbody>{rows.map((l) => (
               <tr key={l.id}>
                 <td><strong className="mono"><button type="button" className="link-num" onClick={() => setDetail(l)}>{l.spj_nomor}</button></strong></td>
@@ -63,10 +63,10 @@ export default function MonitoringLoading() {
                 {(() => { const tk = fmtListPlus(l.tangki); return <td className="mono" title={tk.title}>{tk.text}</td>; })()}
                 <td title={l.jenis_solar || ''}>{l.jenis_solar || '—'}</td>
                 <td>{fmtNum(l.volume_diminta)} L</td>
-                <td>{l.volume_aktual ? `${fmtNum(l.volume_aktual)} L` : '—'}</td>
+                <td>{l.volume_aktual ? `${fmtNum(l.volume_aktual)} L` : '�'}</td>
+                <td style={{ fontSize: 11.5 }}>{l.jetty_user || '�'}</td>
                 <td><StatusBadge status={l.status} /></td>
-                <td>{l.started_at ? fmtDate(l.started_at) : '—'}</td>
-              </tr>
+                <td>{l.started_at ? fmtDate(l.started_at) : '�'}</td></tr>
             ))}</tbody>
           </table></div>
         </div>

@@ -35,7 +35,6 @@ import SuperAdminDashboard from './pages/superadmin/Dashboard';
 
 // Pimpinan
 import PimpinanDashboard from './pages/pimpinan/Dashboard';
-import PimpinanMonitoringStok from './pages/pimpinan/MonitoringStok';
 import PimpinanMonitoringDistribusi from './pages/pimpinan/MonitoringDistribusi';
 import PimpinanMonitoringArmada from './pages/pimpinan/MonitoringArmada';
 
@@ -63,6 +62,7 @@ import SupirTugasPengambilan from './pages/supir/TugasPengambilan';
 import SupirRiwayat from './pages/supir/Riwayat';
 
 import Pengaturan from './pages/Pengaturan';
+import Profil from './pages/Profil';
 
 /** Guard: redirect bukan role-nya */
 function Guard({ role, children }) {
@@ -119,14 +119,13 @@ export default function App() {
 
         <Route path="laporan" element={<Laporan />} />
         {/* <Route path="peta" element={<Peta />} /> dinonaktifkan sementara - dilanjutkan proyek mendatang */}
-        <Route path="pengaturan" element={<Pengaturan />} />
+        <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />
       </Route>
 
       <Route path="/pimpinan" element={<Guard role="pimpinan"><AppShell /></Guard>}>
         <Route index element={<Navigate to="/pimpinan/dashboard" replace />} />
         <Route path="dashboard" element={<PimpinanDashboard />} />
-        <Route path="monitoring-stok" element={<PimpinanMonitoringStok />} />
         <Route path="monitoring-distribusi" element={<PimpinanMonitoringDistribusi />} />
         <Route path="monitoring-armada" element={<PimpinanMonitoringArmada />} />
 
@@ -135,7 +134,7 @@ export default function App() {
         <Route path="dokumen" element={<PimpinanDokumen />} />
         {/* <Route path="peta" element={<PimpinanPeta />} /> dinonaktifkan sementara - dilanjutkan proyek mendatang */}
         <Route path="audit" element={<AuditTrail />} />
-        <Route path="pengaturan" element={<Pengaturan />} />
+        <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />
       </Route>
 
@@ -145,7 +144,7 @@ export default function App() {
         <Route path="tugas-pengambilan" element={<KaptenTugasPengambilan />} />
         <Route path="tugas" element={<KaptenTugas />} />
         <Route path="riwayat" element={<KaptenRiwayat />} />
-        <Route path="pengaturan" element={<Pengaturan />} />
+        <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />
       </Route>
 
@@ -155,7 +154,7 @@ export default function App() {
         <Route path="penerimaan-langsung" element={<JettyPenerimaanLangsung />} />
         <Route path="antrian" element={<JettyAntrian />} />
         <Route path="riwayat" element={<JettyRiwayat />} />
-        <Route path="pengaturan" element={<Pengaturan />} />
+        <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />
       </Route>
 
@@ -165,7 +164,7 @@ export default function App() {
         <Route path="tugas-pengambilan" element={<SupirTugasPengambilan />} />
         <Route path="tugas" element={<SupirTugas />} />
         <Route path="riwayat" element={<SupirRiwayat />} />
-        <Route path="pengaturan" element={<Pengaturan />} />
+        <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />
       </Route>
 

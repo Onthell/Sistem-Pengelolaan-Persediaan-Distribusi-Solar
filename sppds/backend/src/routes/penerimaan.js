@@ -466,8 +466,12 @@ router.put('/:id/bukti', requireRole('admin', 'kapten'), async (req, res, next) 
   try {
     const { bukti } = req.body || {};
     if (!bukti) return res.status(400).json({ error: 'VALIDATION', message: 'URL bukti wajib diisi.' });
+    const { rows } = await db.query('SELECT id, status FROM penerimaan WHERE id = $1', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Penerimaan tidak ditemukan.' });
+    if (['valid', 'tervalidasi', 'ditolak', 'dibatalkan'].includes(rows[0].status)) {
+      return res.status(400).json({ error: 'STATUS_LOCKED', message: 'Bukti tidak dapat diubah karena penerimaan sudah berstatus final.' });
+    }
     const updated = await db.query('UPDATE penerimaan SET bukti_pembelian = $1 WHERE id = $2 RETURNING *', [bukti, req.params.id]);
-    if (!updated.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Penerimaan tidak ditemukan.' });
     res.json(updated.rows[0]);
   } catch (e) { next(e); }
 });

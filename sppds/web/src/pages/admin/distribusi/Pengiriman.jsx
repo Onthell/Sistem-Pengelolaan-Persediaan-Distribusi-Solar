@@ -28,11 +28,11 @@ export function PengirimanDetailModal({ id, onClose }) {
         <div className="modal-body">
           {loading ? <Spinner /> : error ? <Alert type="danger">{error}</Alert> : !d ? <EmptyState title="Pengiriman tidak ditemukan" /> : (
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
                 <StatusBadge status={d.status} />
                 <span className="faint" style={{ fontSize: 12 }}>{d.is_self_pickup ? `Ambil sendiri · ${d.truk_plat || '—'}` : `${d.supir || '—'} · ${d.truk_plat || 'tanpa truk'}`}</span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', marginBottom: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px', marginBottom: 14 }}>
                 <DetailRow label="SPJ" value={d.spj_nomor ? <Link to={`/admin/spj/${d.spj_id}`} onClick={onClose} className="mono"><strong>{d.spj_nomor}</strong></Link> : '—'} />
                 <DetailRow label="Tanggal Kirim" value={fmtDate(d.tanggal_pengiriman)} />
                 <DetailRow label="Pelanggan" value={d.customer} />
@@ -89,23 +89,48 @@ export default function PengirimanBerjalan() {
 
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada pengiriman" /></div> : (
         <div className="card">
-          <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Lokasi</th><th>Supir</th><th>Truk</th><th>Jenis</th><th>Perintah</th><th>Diterima</th><th>Status</th><th>Tiba</th></tr></thead>
-            <tbody>{rows.map((d) => (
-              <tr key={d.id}>
-                <td><Link to={`/admin/pengiriman/${d.id}`}><strong className="mono">{d.spj_nomor}</strong></Link></td>
-                <td title={d.customer || ''}>{d.customer}</td>
-                <td title={d.lokasi || ''}>{d.lokasi || '—'}</td>
-                {(() => { const sp = fmtListPlus(d.is_self_pickup ? 'Ambil sendiri' : d.supir); return <td title={sp.title}>{sp.text}</td>; })()}
-                {(() => { const tp = fmtListPlus(d.truk_plat); return <td className="mono" title={tp.title}>{tp.text}</td>; })()}
-                <td title={d.jenis_solar || ''}>{d.jenis_solar || '—'}</td>
-                <td>{fmtNum(d.jumlah_perintah)} L</td>
-                <td>{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '—'}</td>
-                <td><StatusBadge status={d.status} /></td>
-                <td>{d.waktu_tiba ? fmtDateTime(d.waktu_tiba) : '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <div className="desktop-table">
+            <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Lokasi</th><th>Supir</th><th>Truk</th><th>Jenis</th><th>Perintah</th><th>Diterima</th><th>Status</th><th>Tiba</th></tr></thead>
+              <tbody>{rows.map((d) => (
+                <tr key={d.id}>
+                  <td><Link to={`/admin/pengiriman/${d.id}`}><strong className="mono">{d.spj_nomor}</strong></Link></td>
+                  <td title={d.customer || ''}>{d.customer}</td>
+                  <td title={d.lokasi || ''}>{d.lokasi || '�'}</td>
+                  {(() => { const sp = fmtListPlus(d.is_self_pickup ? 'Ambil sendiri' : d.supir); return <td title={sp.title}>{sp.text}</td>; })()}
+                  {(() => { const tp = fmtListPlus(d.truk_plat); return <td className="mono" title={tp.title}>{tp.text}</td>; })()}
+                  <td title={d.jenis_solar || ''}>{d.jenis_solar || '�'}</td>
+                  <td>{fmtNum(d.jumlah_perintah)} L</td>
+                  <td>{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '�'}</td>
+                  <td><StatusBadge status={d.status} /></td>
+                  <td>{d.waktu_tiba ? fmtDateTime(d.waktu_tiba) : '�'}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </div>
+          <div className="mobile-cards">
+            {rows.map((d) => {
+              const sp = fmtListPlus(d.is_self_pickup ? 'Ambil sendiri' : d.supir);
+              const tp = fmtListPlus(d.truk_plat);
+              return (
+                <div key={d.id} className="mobile-card">
+                  <div className="mobile-card-head">
+                    <div style={{ minWidth: 0 }}>
+                      <div className="mobile-card-title mono"><Link to={`/admin/pengiriman/${d.id}`} className="link-num" style={{ textDecoration:'underline' }}>{d.spj_nomor}</Link></div>
+                      <div className="mobile-card-meta">{d.customer || '�'} � {d.lokasi || '�'}</div>
+                    </div>
+                    <StatusBadge status={d.status} />
+                  </div>
+                  <div className="mobile-card-grid">
+                    <div><div className="k">Supir</div><div className="v" title={sp.title}>{sp.text || '�'}</div></div>
+                    <div><div className="k">Truk</div><div className="v mono" title={tp.title}>{tp.text || '�'}</div></div>
+                    <div><div className="k">Perintah</div><div className="v">{fmtNum(d.jumlah_perintah)} L</div></div>
+                    <div><div className="k">Diterima</div><div className="v">{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '�'}</div></div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 

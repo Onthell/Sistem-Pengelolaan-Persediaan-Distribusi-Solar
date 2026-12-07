@@ -171,12 +171,14 @@ export default function KaptenDashboard() {
                 <div className="span-2">
                   <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Bukti Pembelian</div>
                   {detail.bukti_pembelian ? <a href={detail.bukti_pembelian} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Lihat bukti</a> : <span className="faint">Belum ada</span>}
+                                    {!['valid', 'tervalidasi', 'ditolak', 'dibatalkan'].includes(detail?.status) && (
                   <div style={{ marginTop: 6 }}>
                     <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                      {uploadingBukti ? 'Mengunggah…' : (detail.bukti_pembelian ? 'Ganti Bukti' : 'Upload Bukti')}
+                      {uploadingBukti ? 'Mengunggah�' : (detail.bukti_pembelian ? 'Ganti Bukti' : 'Upload Bukti')}
                       <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }} disabled={uploadingBukti} onChange={(e) => uploadBukti(e.target.files?.[0])} />
                     </label>
                   </div>
+                  )}
                 </div>
               </div>
             </div>

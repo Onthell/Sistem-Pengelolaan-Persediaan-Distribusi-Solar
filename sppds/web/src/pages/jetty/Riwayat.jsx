@@ -14,18 +14,39 @@ export default function JettyRiwayat() {
       <PageHead title="Riwayat Loading" subtitle="Loading yang sudah selesai — stok keluar tercatat" />
       {loading ? <Spinner /> : !selesai.length ? <div className="card"><EmptyState title="Belum ada loading selesai" /></div> : (
         <div className="card">
-          <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tangki</th><th>Diminta</th><th>Aktual</th><th>Truk</th><th>Selesai</th><th>Status</th></tr></thead>
-            <tbody>{selesai.map((l) => (
-              <tr key={l.id}>
-                <td><button type="button" className="link-num mono" onClick={() => setDetail(l)}>{l.spj_nomor}</button></td>
-                <td>{l.customer}</td>
-                <td className="mono">{l.tangki}</td><td>{fmtNum(l.volume_diminta)} L</td>
-                <td>{fmtNum(l.volume_aktual)} L</td><td className="mono">{l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '—')}</td>
-                <td>{fmtDate(l.completed_at)}</td><td><StatusBadge status={l.status} /></td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <div className="desktop-table">
+            <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tangki</th><th>Diminta</th><th>Aktual</th><th>Truk</th><th>Selesai</th><th>Status</th></tr></thead>
+              <tbody>{selesai.map((l) => (
+                <tr key={l.id}>
+                  <td><button type="button" className="link-num mono" onClick={() => setDetail(l)}>{l.spj_nomor}</button></td>
+                  <td>{l.customer}</td>
+                  <td className="mono">{l.tangki}</td><td>{fmtNum(l.volume_diminta)} L</td>
+                  <td>{fmtNum(l.volume_aktual)} L</td><td className="mono">{l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '�')}</td>
+                  <td>{fmtDate(l.completed_at)}</td><td><StatusBadge status={l.status} /></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </div>
+          <div className="mobile-cards">
+            {selesai.map((l) => (
+              <div key={l.id} className="mobile-card">
+                <div className="mobile-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => setDetail(l)}>{l.spj_nomor}</button></div>
+                    <div className="mobile-card-meta">{l.customer || '�'} � {l.tangki || '�'}</div>
+                  </div>
+                  <StatusBadge status={l.status} />
+                </div>
+                <div className="mobile-card-grid">
+                  <div><div className="k">Diminta</div><div className="v">{fmtNum(l.volume_diminta)} L</div></div>
+                  <div><div className="k">Aktual</div><div className="v">{fmtNum(l.volume_aktual)} L</div></div>
+                  <div><div className="k">Truk</div><div className="v mono">{l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '�')}</div></div>
+                  <div><div className="k">Selesai</div><div className="v">{fmtDate(l.completed_at)}</div></div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -38,7 +59,7 @@ export default function JettyRiwayat() {
             </div>
             <div className="modal-body">
               <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px' }}>
                 <div><div className="faint" style={{ fontSize: 11 }}>SPJ</div><div className="mono">{detail.spj_nomor || '—'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{detail.customer || '—'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tangki</div><div className="mono">{detail.tangki || '—'} · {detail.jenis_solar || ''}</div></div>

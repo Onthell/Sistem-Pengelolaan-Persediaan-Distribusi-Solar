@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useData, useMutate, fmtNum } from '../../hooks/useData';
+import { api } from '../../api/client';
 import Combobox from '../../components/ui/Combobox';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -112,12 +113,12 @@ export default function JettyPenerimaanLangsung() {
                     <td>{p.jenis_solar}</td>
                     <td className="mono">{p.tangki}</td>
                     <td>{Number(p.jumlah).toLocaleString('id-ID')} L</td>
-                    <td>{p.petugas_jetty_name || '—'}</td>
+                    <td>{p.petugas_jetty_name || '�'}</td>
                     <td><StatusBadge status={p.status} /></td>
                     <td>
                       {canCancel
                         ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => batalLangsung(p)}>Batal</button>
-                        : <span className="faint">—</span>}
+                        : <span className="faint">�</span>}
                     </td>
                   </tr>
                 );
@@ -136,7 +137,7 @@ export default function JettyPenerimaanLangsung() {
             </div>
             <div className="modal-body">
               <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px' }}>
                 <div><div className="faint" style={{ fontSize: 11 }}>Nomor</div><div className="mono">{detail.nomor || '�'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{new Date(detail.tanggal).toLocaleDateString('id-ID')}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Asal Kapal</div><div>{detail.asal_kapal || '�'}</div></div>

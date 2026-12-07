@@ -126,28 +126,50 @@ export default function SolarMasuk() {
         actions={[<button key="add" className="btn btn-primary" onClick={() => { setShow(true); setAlert(null); setSupplierText(''); setSupplierOpen(false); setSupplierActive(0); }}><Icon name="plus" size={14} />Catat Penerimaan</button>]} />
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
 
-      {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada penerimaan" /></div> : (
-        <div className="card">
-          <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier / Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Petugas</th><th>Status</th></tr></thead>
-            <tbody>{rows.map((p) => (
-              <tr key={p.id}>
-                <td><strong className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setAlert(null); }}>{p.nomor}</button></strong></td>
-                <td>{fmtDate(p.tanggal)}</td>
-                <td>{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '—') : (p.supplier || '—')}{p.sumber_penerimaan === 'sumber_tidak_resmi' && p.nama_pemilik_kapal ? <div className="faint" style={{ fontSize: 11 }}>{p.nama_pemilik_kapal}</div> : null}</td>
-                <td>{p.jenis_solar}</td>
-                <td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
-                <td style={{ fontSize: 11.5 }}>
-                  <div>{p.petugas_jetty_name || p.created_by || '—'}</div>
-                  {p.diverifikasi_oleh_nama ? <div className="faint">Validasi: {p.diverifikasi_oleh_nama}</div> : null}
-                </td>
-                <td><StatusBadge status={p.status} /></td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        </div>
-      )}
 
+      {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada penerimaan" /></div> : (
+        <>
+          <div className="card desktop-table">
+            <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier / Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Petugas</th><th>Status</th></tr></thead>
+              <tbody>{rows.map((p) => (
+                <tr key={p.id}>
+                  <td><strong className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setAlert(null); }}>{p.nomor}</button></strong></td>
+                  <td>{fmtDate(p.tanggal)}</td>
+                  <td>{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '�') : (p.supplier || '�')}{p.sumber_penerimaan === 'sumber_tidak_resmi' && p.nama_pemilik_kapal ? <div className="faint" style={{ fontSize: 11 }}>{p.nama_pemilik_kapal}</div> : null}</td>
+                  <td>{p.jenis_solar}</td>
+                  <td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
+                  <td style={{ fontSize: 11.5 }}>
+                    <div>{p.petugas_jetty_name || p.created_by || '�'}</div>
+                    {p.diverifikasi_oleh_nama ? <div className="faint">Validasi: {p.diverifikasi_oleh_nama}</div> : null}
+                  </td>
+                  <td><StatusBadge status={p.status} /></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </div>
+
+          <div className="mobile-cards">
+            {rows.map((p) => (
+              <div key={p.id} className="mobile-card">
+                <div className="mobile-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setAlert(null); }}>{p.nomor}</button></div>
+                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} � {p.jenis_solar || '�'}</div>
+                  </div>
+                  <StatusBadge status={p.status} />
+                </div>
+                <div className="mobile-card-grid">
+                  <div><div className="k">Supplier / Asal</div><div className="v">{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '�') : (p.supplier || '�')}</div></div>
+                  <div><div className="k">Jumlah</div><div className="v">{fmtNum(p.jumlah)} L</div></div>
+                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '�'}</div></div>
+                  <div><div className="k">Petugas</div><div className="v">{p.petugas_jetty_name || p.created_by || '�'}{p.diverifikasi_oleh_nama ? <div className="faint" style={{ fontSize: 11 }}>Validasi: {p.diverifikasi_oleh_nama}</div> : null}</div></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       {show && (
         <div className="modal-overlay open" onClick={() => setShow(false)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 600 }}>
@@ -218,11 +240,11 @@ export default function SolarMasuk() {
               <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
             </div>
             <div className="modal-body">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                 <StatusBadge status={detail.status} />
                 {detail.sumber_penerimaan === 'sumber_tidak_resmi' && <span className="badge badge-info">Jalur B — Langsung</span>}
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px' }}>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{fmtDate(detail.tanggal)}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Nomor Dokumen</div><div>{detail.nomor_dokumen || '—'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>{detail.sumber_penerimaan === 'sumber_tidak_resmi' ? 'Asal Kapal' : 'Supplier'}</div><div>{detail.sumber_penerimaan === 'sumber_tidak_resmi' ? (detail.asal_kapal || '—') : (detail.supplier || '—')}</div></div>
@@ -252,7 +274,7 @@ export default function SolarMasuk() {
             </div>
             <div className="modal-foot" style={{ justifyContent: 'space-between' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {detail.status === 'menunggu_validasi_admin' && detail.sumber_penerimaan === 'sumber_tidak_resmi' && (
                   <>
                     <button type="button" className="btn btn-danger" disabled={busy} onClick={() => tolakLangsung(detail)}><Icon name="x" size={14} />Tolak</button>

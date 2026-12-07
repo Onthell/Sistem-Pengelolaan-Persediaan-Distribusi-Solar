@@ -38,17 +38,38 @@ export default function KaptenRiwayat() {
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
       {loading ? <Spinner /> : !riwayat.length ? <div className="card"><EmptyState title="Belum ada riwayat" /></div> : (
         <div className="card">
-          <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Status</th><th>Keterangan</th></tr></thead>
-            <tbody>{riwayat.map((p) => (
-              <tr key={p.id}>
-                <td><button type="button" className="link-num mono" onClick={() => openDetail(p)}>{p.nomor}</button></td><td>{fmtDate(p.tanggal)}</td><td>{p.supplier}</td>
-                <td>{p.jenis_solar}</td><td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
-                <td><StatusBadge status={p.status} /></td>
-                <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>{p.keterangan || '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <div className="desktop-table">
+            <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Status</th><th>Keterangan</th></tr></thead>
+              <tbody>{riwayat.map((p) => (
+                <tr key={p.id}>
+                  <td><button type="button" className="link-num mono" onClick={() => openDetail(p)}>{p.nomor}</button></td><td>{fmtDate(p.tanggal)}</td><td>{p.supplier}</td>
+                  <td>{p.jenis_solar}</td><td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
+                  <td><StatusBadge status={p.status} /></td>
+                  <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>{p.keterangan || '�'}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </div>
+          <div className="mobile-cards">
+            {riwayat.map((p) => (
+              <div key={p.id} className="mobile-card">
+                <div className="mobile-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => openDetail(p)}>{p.nomor}</button></div>
+                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} � {p.supplier || '�'}</div>
+                  </div>
+                  <StatusBadge status={p.status} />
+                </div>
+                <div className="mobile-card-grid">
+                  <div><div className="k">Jenis</div><div className="v">{p.jenis_solar || '�'}</div></div>
+                  <div><div className="k">Jumlah</div><div className="v">{fmtNum(p.jumlah)} L</div></div>
+                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '�'}</div></div>
+                  <div><div className="k">Keterangan</div><div className="v">{p.keterangan || '�'}</div></div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -74,12 +95,14 @@ export default function KaptenRiwayat() {
                 <div className="span-2">
                   <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Bukti Pembelian</div>
                   {detail.bukti_pembelian ? <a href={detail.bukti_pembelian} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Lihat bukti</a> : <span className="faint">Belum ada</span>}
+                                    {!['valid', 'tervalidasi', 'ditolak', 'dibatalkan'].includes(detail?.status) && (
                   <div style={{ marginTop: 6 }}>
                     <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                      {uploadingBukti ? 'Mengunggah…' : (detail.bukti_pembelian ? 'Ganti Bukti' : 'Upload Bukti')}
+                      {uploadingBukti ? 'Mengunggah�' : (detail.bukti_pembelian ? 'Ganti Bukti' : 'Upload Bukti')}
                       <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }} disabled={uploadingBukti} onChange={(e) => uploadBukti(e.target.files?.[0])} />
                     </label>
                   </div>
+                  )}
                 </div>
               </div>
             </div>

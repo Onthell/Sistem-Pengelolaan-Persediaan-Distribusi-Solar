@@ -99,7 +99,7 @@ router.put('/password', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-const NOTIF_PREF_KEYS = [
+const NOTIF_PREF_ALL = [
   { key: 'tugas_pengambilan', label: 'Tugas pengambilan' },
   { key: 'penerimaan', label: 'Penerimaan / validasi' },
   { key: 'loading_baru', label: 'Loading baru' },
@@ -111,6 +111,19 @@ const NOTIF_PREF_KEYS = [
   { key: 'selisih_volume', label: 'Selisih volume' },
 ];
 
+function notifKeysForRole(role) {
+  const map = {
+    super_admin: ['tugas_pengambilan','penerimaan','loading_baru','loading_terlambat','pengiriman_terlambat','spj_terlambat','stok_min','tugas_menunggu','selisih_volume'],
+    admin:       ['tugas_pengambilan','penerimaan','loading_baru','loading_terlambat','pengiriman_terlambat','spj_terlambat','stok_min','tugas_menunggu','selisih_volume'],
+    pimpinan:    ['loading_terlambat','pengiriman_terlambat','spj_terlambat','stok_min','tugas_menunggu','selisih_volume'],
+    kapten:      ['tugas_pengambilan','penerimaan'],
+    jetty:       ['tugas_pengambilan','loading_baru','penerimaan'],
+    supir:       ['tugas_pengambilan','selisih_volume','pengiriman_terlambat'],
+  };
+  const allowed = new Set(map[role] || map.admin);
+  return NOTIF_PREF_ALL.filter((k) => allowed.has(k.key));
+}
+
 /** GET /api/auth/notification-prefs � preferensi notifikasi pribadi */
 router.get('/notification-prefs', requireAuth, async (req, res, next) => {
   try {
@@ -119,7 +132,8 @@ router.get('/notification-prefs', requireAuth, async (req, res, next) => {
       [req.user.id]
     );
     const map = Object.fromEntries(rows.map((r) => [r.notif_key, r.enabled !== false]));
-    const data = NOTIF_PREF_KEYS.map((k) => ({ ...k, enabled: map[k.key] !== false }));
+    const keys = notifKeysForRole(req.user.role);
+    const data = keys.map((k) => ({ ...k, enabled: map[k.key] !== false }));
     res.json({ data });
   } catch (e) { next(e); }
 });
@@ -128,7 +142,7 @@ router.get('/notification-prefs', requireAuth, async (req, res, next) => {
 router.put('/notification-prefs', requireAuth, async (req, res, next) => {
   try {
     const items = Array.isArray(req.body?.items) ? req.body.items : [];
-    const allowed = new Set(NOTIF_PREF_KEYS.map((k) => k.key));
+    const allowed = new Set(notifKeysForRole(req.user.role).map((k) => k.key));
     for (const it of items) {
       if (!it || !allowed.has(it.key)) continue;
       await db.query(
@@ -146,7 +160,7 @@ router.put('/notification-prefs', requireAuth, async (req, res, next) => {
 router.get('/login-history', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await db.query(
-      `SELECT id, waktu AS created_at, ip AS ip_address, user_agent, sukses, detail
+      `SELECT id, waktu AS created_at, ip AS ip_address, NULL::text AS user_agent, sukses, detail
          FROM audit_log
         WHERE tipe = 'login' AND user_id = $1
         ORDER BY waktu DESC

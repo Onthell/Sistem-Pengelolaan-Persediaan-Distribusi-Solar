@@ -45,7 +45,7 @@ function uaLabel(ua) {
 }
 
 export default function Profil() {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logout } = useAuth();
   const [alert, setAlert] = useState(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('akun');
@@ -172,15 +172,17 @@ export default function Profil() {
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 18, fontWeight: 700 }}>{me?.nama || me?.username || '-'}</div>
-            <div className="faint" style={{ marginTop: 2 }}>@{me?.username || '-'} · {ROLE_LABEL[me?.role] || me?.role || '-'}</div>
-            <div style={{ marginTop: 8 }}>
+            <div className="faint" style={{ marginTop: 2 }}>@{me?.username || '-'} � {ROLE_LABEL[me?.role] || me?.role || '-'}</div>
+            <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                {avatarBusy ? 'Mengunggah…' : (me?.avatar_url ? 'Ganti Foto' : 'Upload Foto')}
+                {avatarBusy ? 'Mengunggah�' : (me?.avatar_url ? 'Ganti Foto' : 'Upload Foto')}
                 <input type="file" accept="image/*" style={{ display: 'none' }} disabled={avatarBusy} onChange={(e) => uploadAvatar(e.target.files?.[0])} />
               </label>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={logout} style={{ color: 'var(--danger)' }}>
+                <Icon name="logout" size={14} /> Keluar
+              </button>
             </div>
-          </div>
-        </div>
+          </div>        </div>
         <div className="detail-tabs" style={{ paddingLeft: 18, paddingRight: 18 }}>
           {[
             { key: 'akun', label: 'Info Akun' },

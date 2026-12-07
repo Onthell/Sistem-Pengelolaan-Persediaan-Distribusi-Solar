@@ -121,23 +121,50 @@ export default function Permintaan() {
 
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada permintaan" /></div> : (
         <div className="card">
-          <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Jenis</th><th>Jumlah</th><th>Butuh</th><th>Status</th><th>SPJ</th><th>Aksi</th></tr></thead>
-            <tbody>{rows.map((p) => (
-              <tr key={p.id}>
-                <td><strong className="mono"><button type="button" className="link-num" onClick={() => setDetail(p)}>{p.nomor}</button></strong></td>
-                <td title={`${p.customer || ''}${p.lokasi ? ` · ${p.lokasi}` : ''}`}>{p.customer}{p.lokasi ? ` · ${p.lokasi}` : ''}</td>
-                <td>{p.jenis_solar}</td><td>{fmtNum(p.jumlah)} L</td>
-                <td>{fmtDate(p.tanggal_dibutuhkan)}</td>
-                <td><StatusBadge status={p.status} /></td>
-                <td>{p.spj && p.spj !== null && p.spj.status !== 'draft' ? <a href={`/admin/spj?id=${p.spj.id}`} className="mono">{p.spj.nomor}</a> : '—'}</td>
-                <td><div className="td-actions">
-                  {(p.status === 'baru' || p.status === 'stok_kurang') && <button className="btn btn-secondary btn-sm" onClick={() => cekStok(p)}><Icon name="gauge" size={12} />Cek Stok</button>}
-                  {(p.status === 'stok_cukup' || p.status === 'diproses') && <button className="btn btn-primary btn-sm" onClick={() => { setSpjForm(p); setAlert(null); }}><Icon name="list" size={12} />Buat SPJ</button>}
-                </div></td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <div className="desktop-table">
+            <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Jenis</th><th>Jumlah</th><th>Butuh</th><th>Status</th><th>SPJ</th><th>Aksi</th></tr></thead>
+              <tbody>{rows.map((p) => (
+                <tr key={p.id}>
+                  <td><strong className="mono"><button type="button" className="link-num" onClick={() => setDetail(p)}>{p.nomor}</button></strong></td>
+                  <td title={`${p.customer || ''}${p.lokasi ? ` � ${p.lokasi}` : ''}`}>{p.customer}{p.lokasi ? ` � ${p.lokasi}` : ''}</td>
+                  <td>{p.jenis_solar}</td><td>{fmtNum(p.jumlah)} L</td>
+                  <td>{fmtDate(p.tanggal_dibutuhkan)}</td>
+                  <td><StatusBadge status={p.status} /></td>
+                  <td>{p.spj && p.spj !== null && p.spj.status !== 'draft' ? <a href={`/admin/spj?id=${p.spj.id}`} className="mono">{p.spj.nomor}</a> : '�'}</td>
+                  <td><div className="td-actions">
+                    {(p.status === 'baru' || p.status === 'stok_kurang') && <button className="btn btn-secondary btn-sm" onClick={() => cekStok(p)}><Icon name="gauge" size={12} />Cek Stok</button>}
+                    {(p.status === 'stok_cukup' || p.status === 'diproses') && <button className="btn btn-primary btn-sm" onClick={() => { setSpjForm(p); setAlert(null); }}><Icon name="list" size={12} />Buat SPJ</button>}
+                  </div></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </div>
+          <div className="mobile-cards">
+            {rows.map((p) => (
+              <div key={p.id} className="mobile-card">
+                <div className="mobile-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => setDetail(p)}>{p.nomor}</button></div>
+                    <div className="mobile-card-meta">{p.customer || '�'}{p.lokasi ? ` � ${p.lokasi}` : ''}</div>
+                  </div>
+                  <StatusBadge status={p.status} />
+                </div>
+                <div className="mobile-card-grid">
+                  <div><div className="k">Jenis</div><div className="v">{p.jenis_solar || '�'}</div></div>
+                  <div><div className="k">Jumlah</div><div className="v">{fmtNum(p.jumlah)} L</div></div>
+                  <div><div className="k">Butuh</div><div className="v">{fmtDate(p.tanggal_dibutuhkan)}</div></div>
+                  <div><div className="k">SPJ</div><div className="v">{p.spj && p.spj.status !== 'draft' ? <a href={`/admin/spj?id=${p.spj.id}`} className="mono">{p.spj.nomor}</a> : '�'}</div></div>
+                </div>
+                {(p.status === 'baru' || p.status === 'stok_kurang' || p.status === 'stok_cukup' || p.status === 'diproses') && (
+                  <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {(p.status === 'baru' || p.status === 'stok_kurang') && <button className="btn btn-secondary btn-sm" onClick={() => cekStok(p)}><Icon name="gauge" size={12} />Cek Stok</button>}
+                    {(p.status === 'stok_cukup' || p.status === 'diproses') && <button className="btn btn-primary btn-sm" onClick={() => { setSpjForm(p); setAlert(null); }}><Icon name="list" size={12} />Buat SPJ</button>}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

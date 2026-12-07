@@ -11,8 +11,7 @@ export const NAV = {
     ]},
     { section: 'Sistem', items: [
       { key: 'audit', label: 'Log Aktivitas', path: '/superadmin/audit', icon: 'history' },
-      { key: 'profil', label: 'Profil', path: '/superadmin/profil', icon: 'user' },
-        { key: 'pengaturan', label: 'Pengaturan Sistem', path: '/superadmin/pengaturan', icon: 'settings' },
+      { key: 'pengaturan', label: 'Pengaturan Sistem', path: '/superadmin/pengaturan', icon: 'settings' },
     ] },
   ],
   admin: [
@@ -38,7 +37,6 @@ export const NAV = {
       { key: 'peta', label: 'Peta Truk', path: '/admin/peta', icon: 'map', disabled: true }, // dinonaktifkan sementara - dilanjutkan proyek mendatang
     ]},
     { section: 'Lainnya', items: [
-      { key: 'profil', label: 'Profil', path: '/admin/profil', icon: 'user' },
     ] },
   ],
   pimpinan: [
@@ -57,7 +55,6 @@ export const NAV = {
     ]},
     { section: 'Lainnya', items: [
       { key: 'audit', label: 'Log Aktivitas', path: '/pimpinan/audit', icon: 'history' },
-      { key: 'profil', label: 'Profil', path: '/pimpinan/profil', icon: 'user' },
     ] },
   ],
   kapten: [

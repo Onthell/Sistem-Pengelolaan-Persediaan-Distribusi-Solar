@@ -14,22 +14,43 @@ export default function SupirRiwayat() {
       <PageHead title="Riwayat Pengiriman" subtitle="Pengiriman selesai atau dibatalkan" />
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada riwayat pengiriman" /></div> : (
         <div className="card">
-          <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tujuan</th><th>Perintah</th><th>Diterima</th><th>Selisih</th><th>Selesai</th><th>Status</th><th>Bukti</th></tr></thead>
-            <tbody>{rows.map((d) => (
-              <tr key={d.id}>
-                <td><button type="button" className="link-num mono" onClick={() => setDetail(d)}>{d.spj_nomor}</button></td>
-                <td>{d.customer}</td>
-                <td title={d.lokasi || ''}>{d.lokasi || '—'}</td>
-                <td>{fmtNum(d.volume_dibawa ?? d.jumlah_perintah)} L</td>
-                <td>{d.jumlah_diterima != null ? `${fmtNum(d.jumlah_diterima)} L` : '—'}</td>
-                <td>{d.selisih_volume != null && Number(d.selisih_volume) !== 0 ? `${Number(d.selisih_volume) > 0 ? '+' : ''}${fmtNum(d.selisih_volume)} L` : '—'}</td>
-                <td>{fmtDateTime(d.completed_at)}</td>
-                <td><StatusBadge status={d.status} /></td>
-                <td>{d.bukti_tanda_terima ? <a className="badge badge-success" href={d.bukti_tanda_terima} target="_blank" rel="noreferrer">TT</a> : '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
+          <div className="desktop-table">
+            <div className="table-wrap"><table className="data-table">
+              <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tujuan</th><th>Perintah</th><th>Diterima</th><th>Selisih</th><th>Selesai</th><th>Status</th><th>Bukti</th></tr></thead>
+              <tbody>{rows.map((d) => (
+                <tr key={d.id}>
+                  <td><button type="button" className="link-num mono" onClick={() => setDetail(d)}>{d.spj_nomor}</button></td>
+                  <td>{d.customer}</td>
+                  <td title={d.lokasi || ''}>{d.lokasi || '�'}</td>
+                  <td>{fmtNum(d.volume_dibawa ?? d.jumlah_perintah)} L</td>
+                  <td>{d.jumlah_diterima != null ? `${fmtNum(d.jumlah_diterima)} L` : '�'}</td>
+                  <td>{d.selisih_volume != null && Number(d.selisih_volume) !== 0 ? `${Number(d.selisih_volume) > 0 ? '+' : ''}${fmtNum(d.selisih_volume)} L` : '�'}</td>
+                  <td>{fmtDateTime(d.completed_at)}</td>
+                  <td><StatusBadge status={d.status} /></td>
+                  <td>{d.bukti_tanda_terima ? <a className="badge badge-success" href={d.bukti_tanda_terima} target="_blank" rel="noreferrer">TT</a> : '�'}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </div>
+          <div className="mobile-cards">
+            {rows.map((d) => (
+              <div key={d.id} className="mobile-card">
+                <div className="mobile-card-head">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => setDetail(d)}>{d.spj_nomor}</button></div>
+                    <div className="mobile-card-meta">{d.customer || '�'} � {d.lokasi || '�'}</div>
+                  </div>
+                  <StatusBadge status={d.status} />
+                </div>
+                <div className="mobile-card-grid">
+                  <div><div className="k">Perintah</div><div className="v">{fmtNum(d.volume_dibawa ?? d.jumlah_perintah)} L</div></div>
+                  <div><div className="k">Diterima</div><div className="v">{d.jumlah_diterima != null ? `${fmtNum(d.jumlah_diterima)} L` : '�'}</div></div>
+                  <div><div className="k">Selisih</div><div className="v">{d.selisih_volume != null && Number(d.selisih_volume) !== 0 ? `${Number(d.selisih_volume) > 0 ? '+' : ''}${fmtNum(d.selisih_volume)} L` : '�'}</div></div>
+                  <div><div className="k">Selesai</div><div className="v">{fmtDateTime(d.completed_at)}</div></div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

@@ -61,6 +61,7 @@ CREATE TABLE users (
   nama          VARCHAR(100) NOT NULL,
   role          user_role    NOT NULL,
   telepon       VARCHAR(20),
+  email         VARCHAR(100),
   is_active     BOOLEAN DEFAULT TRUE,
   created_at    TIMESTAMPTZ DEFAULT NOW(),
   updated_at    TIMESTAMPTZ DEFAULT NOW()
@@ -316,6 +317,7 @@ CREATE TABLE spj (
   flashpoint          NUMERIC(6,2),
   water_content       NUMERIC(6,4),
   keterangan          TEXT,
+  penanggung_jawab    VARCHAR(100),
   user_id             UUID REFERENCES users(id),
   created_at          TIMESTAMPTZ DEFAULT NOW(),
   updated_at          TIMESTAMPTZ DEFAULT NOW()
@@ -454,6 +456,27 @@ CREATE TABLE role_permissions (
 );
 
 -- ============================================================
+-- ACCOUNT REQUESTS (self-request akun)
+-- ============================================================
+CREATE TABLE account_requests (
+  id                UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  nama              VARCHAR(100) NOT NULL,
+  username_requested VARCHAR(50) NOT NULL,
+  password_hash     VARCHAR(255) NOT NULL,
+  role_requested    user_role NOT NULL,
+  telepon           VARCHAR(20),
+  email             VARCHAR(100) NOT NULL,
+  catatan           TEXT,
+  status            VARCHAR(20) NOT NULL DEFAULT 'pending', -- pending | approved | rejected
+  catatan_admin     TEXT,
+  reviewed_by       UUID REFERENCES users(id) ON DELETE SET NULL,
+  reviewed_at       TIMESTAMPTZ,
+  approved_user_id  UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at        TIMESTAMPTZ DEFAULT NOW(),
+  updated_at        TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ============================================================
 -- INDEXES
 -- ============================================================
 CREATE INDEX idx_tangki_jetty ON tangki(jetty_id);
@@ -478,5 +501,11 @@ CREATE INDEX idx_notifications_unread ON notifications(user_id) WHERE is_read = 
 CREATE INDEX idx_audit_tipe ON audit_log(tipe);
 CREATE INDEX idx_audit_waktu ON audit_log(waktu);
 CREATE INDEX idx_audit_user ON audit_log(user_id);
+CREATE INDEX idx_account_requests_status ON account_requests(status);
+CREATE INDEX idx_account_requests_username ON account_requests(username_requested);
+CREATE UNIQUE INDEX idx_account_requests_pending_username ON account_requests(username_requested) WHERE status = 'pending';
+CREATE UNIQUE INDEX idx_account_requests_pending_email ON account_requests(email) WHERE status = 'pending';
+-- Catatan: indeks unik users.email tidak dipasang otomatis karena data existing bisa duplikat.
+-- Kebijakan "1 email = 1 akun" ditegakkan di level aplikasi (submit/approve).
 
 COMMIT;

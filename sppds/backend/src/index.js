@@ -23,6 +23,7 @@ const accessRoutes = require('./routes/access');
 const auditRoutes = require('./routes/audit');
 const backupRoutes = require('./routes/backup');
 const tugasPengambilanRoutes = require('./routes/tugasPengambilan');
+const accountRequestsRoutes = require('./routes/accountRequests');
 const { startAlertScheduler } = require('./jobs/alertScheduler');
 const { notFound, errorHandler } = require('./middleware/error');
 
@@ -93,6 +94,7 @@ app.use('/api/access', accessRoutes);
 app.use('/api/audit', auditRoutes);
 app.use('/api/backup', backupRoutes);
 app.use('/api/tugas-pengambilan', tugasPengambilanRoutes);
+app.use('/api/account-requests', accountRequestsRoutes);
 
 // Sajikan frontend produksi. Middleware biasa (bukan `app.get('*')`) karena
 // Express 5 tidak lagi mendukung sintaks wildcard polos itu.

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { dashboardPath } from '../nav';
 import { Icon } from '../components/ui/Icon';
@@ -60,6 +60,10 @@ export default function Login() {
           <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy}>
             {busy ? 'Memproses…' : 'Masuk'}
           </button>
+          <div style={{ marginTop: 14, textAlign: 'center', fontSize: 13 }}>
+            <span className="faint">Belum punya akun? </span>
+            <Link to="/minta-akun">Minta akun</Link>
+          </div>
         </form>
       </div>
     </div>

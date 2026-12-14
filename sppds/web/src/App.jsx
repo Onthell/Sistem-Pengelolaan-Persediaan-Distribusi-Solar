@@ -4,6 +4,7 @@ import { dashboardPath } from './nav';
 import AppShell from './components/layout/AppShell';
 import FieldShell from './components/layout/FieldShell';
 import Login from './pages/Login';
+import RequestAccount from './pages/RequestAccount';
 
 // Admin pages
 import AdminDashboard from './pages/admin/Dashboard';
@@ -32,6 +33,7 @@ import AuditTrail from './pages/admin/AuditTrail';
 
 // Super admin
 import SuperAdminDashboard from './pages/superadmin/Dashboard';
+import AccountRequests from './pages/superadmin/AccountRequests';
 
 // Pimpinan
 import PimpinanDashboard from './pages/pimpinan/Dashboard';
@@ -81,6 +83,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      <Route path="/minta-akun" element={<RequestAccount />} />
 
       <Route path="/superadmin" element={<Guard role="super_admin"><AppShell /></Guard>}>
         <Route index element={<Navigate to="/superadmin/dashboard" replace />} />
@@ -91,6 +94,7 @@ export default function App() {
         <Route path="customer" element={<MasterCustomer />} />
         <Route path="armada" element={<MasterArmada />} />
         <Route path="users" element={<MasterUser />} />
+        <Route path="permintaan-akun" element={<AccountRequests />} />
         <Route path="audit" element={<AuditTrail />} />
         <Route path="pengaturan" element={<Pengaturan />} />
         <Route path="*" element={<HomeRedirect />} />

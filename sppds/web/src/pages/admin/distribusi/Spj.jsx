@@ -214,6 +214,7 @@ export default function Spj() {
   const [pick, setPick] = useState(false);
   const [spjForm, setSpjForm] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [detailAlert, setDetailAlert] = useState(null);
   const [operasionalSigner, setOperasionalSigner] = useState('');
   const [reqDetail, setReqDetail] = useState(null);
   const [printing, setPrinting] = useState(false);
@@ -223,16 +224,42 @@ export default function Spj() {
 
   const openDetail = (spj) => {
     setDetail(spj);
-    setOperasionalSigner(spj?.operasional_nama || spj?.created_by || user?.nama || '');
+    const signer = spj?.penanggung_jawab || spj?.operasional_nama || '';
+    setOperasionalSigner(signer);
+    if (!signer.trim()) {
+      setDetailAlert({ type: 'danger', msg: 'Penanggung Jawab / TTD Operasional wajib diisi sebelum mencetak.' });
+    } else {
+      setDetailAlert(null);
+    }
+  };
+
+  const closeDetail = () => {
+    setDetail(null);
+    setDetailAlert(null);
   };
 
   const handlePrint = async (spj) => {
+    const signer = operasionalSigner.trim();
+    if (!signer) {
+      setDetailAlert({ type: 'danger', msg: 'Penanggung Jawab / TTD Operasional wajib diisi sebelum mencetak.' });
+      return;
+    }
     setPrinting(true);
     try {
-      const doc = await buildSpjDocument({ ...spj, operasional_nama: operasionalSigner.trim() || spj.created_by || user?.nama || '' }, settings || {});
+      // Simpan ke data SPJ agar tidak perlu isi ulang
+      try {
+        const saved = await api.put(`/api/spj/${spj.id}/detail`, { penanggung_jawab: signer });
+        if (saved?.id) setDetail((d) => d && d.id === spj.id ? { ...d, penanggung_jawab: saved.penanggung_jawab || signer } : d);
+        setDetailAlert(null);
+      } catch (saveErr) {
+        setDetailAlert({ type: 'danger', msg: saveErr.message || 'Gagal menyimpan penanggung jawab.' });
+        return;
+      }
+
+      const doc = await buildSpjDocument({ ...spj, operasional_nama: signer, penanggung_jawab: signer }, settings || {});
       setPrintDoc(doc);
       api.post('/api/audit/laporan', {
-        nama: `SPJ ${spj.nomor || spj.id} — Cetak Surat Jalan/Tanda Terima`,
+        nama: `SPJ ${spj.nomor || spj.id} - Cetak Surat Jalan/Tanda Terima`,
         filter: { spj_id: spj.id, nomor: spj.nomor, jenis: 'surat_jalan_tanda_terima', aksi: 'cetak' },
       }).catch(() => {});
       const cleanup = () => {
@@ -248,7 +275,7 @@ export default function Spj() {
         });
       });
     } catch (err) {
-      setAlert({ type: 'danger', msg: err.message || 'Gagal mencetak SPJ.' });
+      setDetailAlert({ type: 'danger', msg: err.message || 'Gagal mencetak SPJ.' });
       document.body.classList.remove('print-spj-active');
       setPrintDoc(null);
     } finally {
@@ -314,13 +341,14 @@ export default function Spj() {
       {spjForm && <SpjModal permintaan={spjForm} onClose={(r) => { setSpjForm(null); if (r?.ok) { setAlert({ type: 'success', msg: 'SPJ berhasil dibuat.' }); refresh(); } }} />}
 
       {detail && (
-        <div className="modal-overlay open" onClick={() => setDetail(null)}>
+        <div className="modal-overlay open" onClick={closeDetail}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 680 }}>
             <div className="modal-head">
               <h4>Detail SPJ — {detail.nomor}</h4>
-              <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+              <button type="button" className="btn btn-ghost" onClick={closeDetail} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
             </div>
             <div className="modal-body">
+              {detailAlert && <Alert type={detailAlert.type}>{detailAlert.msg}</Alert>}
               <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px' }}>
                 <div><div className="faint" style={{ fontSize: 11 }}>Permintaan</div><div className="mono">{detail.permintaan_nomor || '—'}</div></div>
@@ -356,7 +384,7 @@ export default function Spj() {
               </div>
             </div>
             <div className="modal-foot" style={{ justifyContent: 'space-between' }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button>
+              <button type="button" className="btn btn-secondary" onClick={closeDetail}>Tutup</button>
               <button type="button" className="btn btn-primary" onClick={() => handlePrint(detail)} disabled={printing}>
                 <Icon name="print" size={14} /> {printing ? 'Menyiapkan…' : 'Cetak'}
               </button>

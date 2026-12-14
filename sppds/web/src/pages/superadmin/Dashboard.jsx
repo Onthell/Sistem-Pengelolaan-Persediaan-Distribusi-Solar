@@ -19,6 +19,7 @@ const AKSES = [
   { to: '/superadmin/customer', label: 'Pelanggan & Lokasi', icon: 'customer', desc: 'Tujuan pengiriman' },
   { to: '/superadmin/armada', label: 'Truk, Supir & Kernet', icon: 'truck', desc: 'Armada distribusi' },
   { to: '/superadmin/users', label: 'Pengguna', icon: 'user', desc: 'Akun dan peran login' },
+  { to: '/superadmin/permintaan-akun', label: 'Permintaan Akun', icon: 'user', desc: 'Tinjau self-request akun baru' },
   { to: '/superadmin/pengaturan', label: 'Hak Akses & Sistem', icon: 'settings', desc: 'Matriks izin, kop, backup' },
   { to: '/superadmin/audit', label: 'Log Aktivitas', icon: 'history', desc: 'Jejak audit sistem' },
 ];

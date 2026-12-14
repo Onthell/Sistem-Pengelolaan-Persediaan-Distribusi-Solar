@@ -8,6 +8,7 @@ export const NAV = {
       { key: 'customer', label: 'Pelanggan & Lokasi', path: '/superadmin/customer', icon: 'customer' },
       { key: 'armada', label: 'Truk, Supir & Kernet', path: '/superadmin/armada', icon: 'truck' },
       { key: 'users', label: 'Pengguna', path: '/superadmin/users', icon: 'user' },
+      { key: 'account-requests', label: 'Permintaan Akun', path: '/superadmin/permintaan-akun', icon: 'user' },
     ]},
     { section: 'Sistem', items: [
       { key: 'audit', label: 'Log Aktivitas', path: '/superadmin/audit', icon: 'history' },

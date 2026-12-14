@@ -47,6 +47,120 @@ router.post('/login', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+const SELF_REQUEST_ROLES = new Set(['admin', 'pimpinan', 'kapten', 'jetty', 'supir']);
+const ROLE_LABEL = {
+  super_admin: 'Super Admin',
+  admin: 'Admin Kantor',
+  pimpinan: 'Pimpinan / Manajer',
+  kapten: 'Kapten Kapal',
+  jetty: 'Petugas Jetty',
+  supir: 'Supir Truk',
+};
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+}
+
+/** POST /api/auth/account-requests — self-request akun (publik, tanpa login) */
+router.post('/account-requests', async (req, res, next) => {
+  try {
+    const nama = String(req.body?.nama || '').trim();
+    const username = String(req.body?.username || '').trim();
+    const password = String(req.body?.password || '');
+    const role = String(req.body?.role || '').trim();
+    const telepon = String(req.body?.telepon || '').trim() || null;
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const catatan = String(req.body?.catatan || '').trim() || null;
+
+    if (!nama || !username || !password || !role || !email) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Nama, username, password, role, dan email wajib diisi.' });
+    }
+    if (username.length < 3 || username.length > 50 || !/^[a-zA-Z0-9._-]+$/.test(username)) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Username harus 3-50 karakter (huruf/angka/titik/underscore/strip).' });
+    }
+    if (!SELF_REQUEST_ROLES.has(role)) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Role yang diminta tidak valid.' });
+    }
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Format email tidak valid.' });
+    }
+    const min = Number((await getSettings()).panjang_password_min) || 6;
+    if (password.length < min) {
+      return res.status(400).json({ error: 'VALIDATION', message: `Password minimal ${min} karakter.` });
+    }
+
+    const existingUser = await db.query('SELECT 1 FROM users WHERE username = $1', [username]);
+    if (existingUser.rowCount > 0) {
+      return res.status(409).json({ error: 'USERNAME_TAKEN', message: 'Username sudah digunakan. Silakan pilih username lain.' });
+    }
+    const existingEmailUser = await db.query('SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1', [email]);
+    if (existingEmailUser.rowCount > 0) {
+      return res.status(409).json({ error: 'EMAIL_TAKEN', message: 'Email ini sudah terdaftar pada akun lain. Gunakan email lain atau hubungi admin.' });
+    }
+    const existingPending = await db.query(
+      `SELECT 1 FROM account_requests WHERE username_requested = $1 AND status = 'pending'`,
+      [username]
+    );
+    if (existingPending.rowCount > 0) {
+      return res.status(409).json({ error: 'REQUEST_EXISTS', message: 'Sudah ada permintaan akun pending untuk username ini. Tunggu peninjauan admin.' });
+    }
+    const existingPendingEmail = await db.query(
+      `SELECT 1 FROM account_requests WHERE LOWER(email) = LOWER($1) AND status = 'pending' LIMIT 1`,
+      [email]
+    );
+    if (existingPendingEmail.rowCount > 0) {
+      return res.status(409).json({ error: 'EMAIL_REQUEST_EXISTS', message: 'Sudah ada permintaan akun pending dengan email ini. Tunggu peninjauan admin.' });
+    }
+
+    const password_hash = bcrypt.hashSync(password, 10);
+    const { rows } = await db.query(
+      `INSERT INTO account_requests (nama, username_requested, password_hash, role_requested, telepon, email, catatan)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       RETURNING id, nama, username_requested, role_requested, telepon, email, status, created_at`,
+      [nama, username, password_hash, role, telepon, email, catatan]
+    );
+    const reqRow = rows[0];
+
+    await logAudit({
+      tipe: 'master',
+      aksi: 'tambah',
+      target: `Permintaan akun ${username}`,
+      detail: { nama, username, role, email, telepon },
+      req,
+      user: { username, nama },
+      sukses: true,
+    });
+
+    // Notifikasi ke super_admin (best-effort)
+    try {
+      const { notifyRoles } = require('../services/notifications');
+      await notifyRoles(db, ['super_admin'], {
+        type: 'account_request',
+        severity: 'info',
+        judul: 'Permintaan akun baru',
+        pesan: `${nama} (@${username}) mengajukan akun ${ROLE_LABEL[role] || role}.`,
+        link: '/superadmin/permintaan-akun',
+        refType: 'account_request',
+        refId: reqRow.id,
+        dedupeKey: `account_request:${reqRow.id}:submitted`,
+        meta: { username, role, email },
+      });
+    } catch (notifErr) {
+      console.error('[account-request] Gagal membuat notifikasi:', notifErr.message);
+    }
+
+    res.status(201).json({
+      message: 'Permintaan akun berhasil dikirim. Tunggu peninjauan Super Admin. Notifikasi persetujuan/penolakan akan dikirim ke email Anda.',
+      request: { id: reqRow.id, username: reqRow.username_requested, status: reqRow.status },
+    });
+  } catch (e) {
+    if (e && e.code === '23505') {
+      return res.status(409).json({ error: 'REQUEST_EXISTS', message: 'Permintaan akun untuk username ini sudah ada.' });
+    }
+    next(e);
+  }
+});
+
 /** GET /api/auth/me */
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
@@ -99,6 +213,65 @@ router.put('/password', requireAuth, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+
+/** POST /api/auth/deactivate-account ? nonaktifkan akun sendiri */
+router.post('/deactivate-account', requireAuth, async (req, res, next) => {
+  try {
+    const password = String(req.body?.password || '');
+    if (!password) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Password wajib diisi untuk konfirmasi.' });
+    }
+
+    const { rows } = await db.query(
+      'SELECT id, username, nama, role, is_active, password_hash FROM users WHERE id = $1',
+      [req.user.id]
+    );
+    const user = rows[0];
+    if (!user) return res.status(404).json({ error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
+    if (!user.is_active) return res.status(400).json({ error: 'ALREADY_INACTIVE', message: 'Akun sudah nonaktif.' });
+
+    if (!bcrypt.compareSync(password, user.password_hash)) {
+      return res.status(400).json({ error: 'WRONG_PASSWORD', message: 'Password salah.' });
+    }
+
+    if (user.role === 'super_admin') {
+      const activeAdmins = await db.query(
+        `SELECT COUNT(*)::int AS total FROM users WHERE role = 'super_admin' AND is_active = TRUE`
+      );
+      if ((activeAdmins.rows[0]?.total || 0) <= 1) {
+        return res.status(400).json({
+          error: 'LAST_SUPER_ADMIN',
+          message: 'Tidak bisa menonaktifkan akun sendiri karena Anda adalah super admin aktif terakhir.',
+        });
+      }
+    }
+
+    await db.query('UPDATE users SET is_active = FALSE, updated_at = NOW() WHERE id = $1', [user.id]);
+
+    try {
+      await db.query(
+        `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'self_deactivate'
+          WHERE user_id = $1 AND revoked_at IS NULL`,
+        [user.id]
+      );
+    } catch (_) { /* fail-open */ }
+
+    await logAudit({
+      tipe: 'master',
+      aksi: 'ubah',
+      target: `Akun ${user.username} (dinonaktifkan sendiri)`,
+      detail: { user_id: user.id, username: user.username, role: user.role },
+      req,
+      refType: 'user',
+      refId: user.id,
+      statusFrom: 'active',
+      statusTo: 'inactive',
+    });
+
+    res.json({ message: 'Akun Anda berhasil dinonaktifkan.' });
+  } catch (e) { next(e); }
+});
+
 const NOTIF_PREF_ALL = [
   { key: 'tugas_pengambilan', label: 'Tugas pengambilan' },
   { key: 'penerimaan', label: 'Penerimaan / validasi' },
@@ -109,11 +282,12 @@ const NOTIF_PREF_ALL = [
   { key: 'stok_min', label: 'Stok minimum' },
   { key: 'tugas_menunggu', label: 'Tugas menunggu' },
   { key: 'selisih_volume', label: 'Selisih volume' },
+  { key: 'account_request', label: 'Permintaan akun baru' },
 ];
 
 function notifKeysForRole(role) {
   const map = {
-    super_admin: ['tugas_pengambilan','penerimaan','loading_baru','loading_terlambat','pengiriman_terlambat','spj_terlambat','stok_min','tugas_menunggu','selisih_volume'],
+    super_admin: ['tugas_pengambilan','penerimaan','loading_baru','loading_terlambat','pengiriman_terlambat','spj_terlambat','stok_min','tugas_menunggu','selisih_volume','account_request'],
     admin:       ['tugas_pengambilan','penerimaan','loading_baru','loading_terlambat','pengiriman_terlambat','spj_terlambat','stok_min','tugas_menunggu','selisih_volume'],
     pimpinan:    ['loading_terlambat','pengiriman_terlambat','spj_terlambat','stok_min','tugas_menunggu','selisih_volume'],
     kapten:      ['tugas_pengambilan','penerimaan'],

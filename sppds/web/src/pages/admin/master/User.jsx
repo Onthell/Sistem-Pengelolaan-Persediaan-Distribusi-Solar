@@ -47,6 +47,30 @@ export default function MasterUser() {
     try { await run('del', `/api/master/users/${u.id}`); refresh(); } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
   };
 
+  const activate = async (u) => {
+    try {
+      const res = await run('put', `/api/master/users/${u.id}/activate`, {});
+      setAlert({ type: 'success', msg: res?.message || `Akun ${u.username} diaktifkan.` });
+      refresh();
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+
+  const deletePermanent = async (u) => {
+    const ok = confirm(
+      `Hapus permanen akun ${u.username}?\n\n` +
+      `Aksi ini tidak bisa dibatalkan. ` +
+      `Jika akun sudah memiliki riwayat data, penghapusan akan ditolak dan Anda bisa gunakan Nonaktifkan.`
+    );
+    if (!ok) return;
+    try {
+      const res = await run('del', `/api/master/users/${u.id}/permanent`);
+      setAlert({ type: 'success', msg: res?.message || `Akun ${u.username} dihapus permanen.` });
+      refresh();
+    } catch (err) {
+      setAlert({ type: 'danger', msg: err.message });
+    }
+  };
+
   return (
     <div>
       <PageHead title="Pengguna" subtitle="Akun login seluruh role di sistem SPPDS"
@@ -75,7 +99,12 @@ export default function MasterUser() {
                 <td><div className="td-actions">
                   <button className="btn btn-secondary btn-sm" onClick={() => { setForm({ ...u, password: '' }); setModal('edit'); }}><Icon name="eye" size={12} />Edit</button>
                   <button className="btn btn-secondary btn-sm" onClick={() => { setResetId(u.id); setModal('reset'); }}><Icon name="key" size={12} />Reset Pass</button>
-                  <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deactivate(u)}><Icon name="x" size={12} /></button>
+                  {u.is_active ? (
+                    <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deactivate(u)} title="Nonaktifkan akun"><Icon name="x" size={12} />Nonaktifkan</button>
+                  ) : (
+                    <button className="btn btn-secondary btn-sm" style={{ color: 'var(--success, #16a34a)' }} onClick={() => activate(u)} title="Aktifkan akun"><Icon name="check" size={12} />Aktifkan</button>
+                  )}
+                  <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deletePermanent(u)} title="Hapus permanen akun"><Icon name="trash" size={12} />Hapus</button>
                 </div></td>
               </tr>
             ))}</tbody>

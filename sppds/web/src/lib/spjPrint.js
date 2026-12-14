@@ -183,9 +183,8 @@ export async function buildSpjDocument(spj, settings = {}) {
       ? spj.supir
       : "";
   const operasionalName =
-    spj.operasional_nama ||
     spj.penanggung_jawab ||
-    spj.created_by ||
+    spj.operasional_nama ||
     settings.nama_operasional ||
     "";
 

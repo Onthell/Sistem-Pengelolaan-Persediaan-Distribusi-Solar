@@ -137,7 +137,7 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    const { permintaan_id, truk_id, truk_ids, supir_id, supir_ids, kernet_id, kernet_ids, tanggal_pengiriman, jam_mulai, keterangan, is_self_pickup, customer_vessel, estimasi_hari, estimasi_jam } = req.body || {};
+    const { permintaan_id, truk_id, truk_ids, supir_id, supir_ids, kernet_id, kernet_ids, tanggal_pengiriman, jam_mulai, keterangan, is_self_pickup, customer_vessel, estimasi_hari, estimasi_jam, penanggung_jawab } = req.body || {};
     const selfPickup = !!is_self_pickup;
     if (!permintaan_id || !tanggal_pengiriman) {
       await client.query('ROLLBACK');
@@ -222,11 +222,11 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
     const { rows } = await client.query(
       `INSERT INTO spj (nomor, tanggal, permintaan_id, customer_id, lokasi_id, alamat, jenis_solar_id, jumlah_perintah,
                         truk_id, supir_id, kernet_id, tanggal_pengiriman, jam_mulai, jam_selesai, keterangan, user_id, status,
-                        is_self_pickup, customer_vessel, estimasi_hari, estimasi_jam)
-        VALUES ($1,NOW()::date,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'dijadwalkan',$16,$17,$18,$19) RETURNING *`,
+                        is_self_pickup, customer_vessel, estimasi_hari, estimasi_jam, penanggung_jawab)
+        VALUES ($1,NOW()::date,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'dijadwalkan',$16,$17,$18,$19,$20) RETURNING *`,
       [nomor, permintaan_id, perm.customer_id, perm.lokasi_id, perm.alamat || null, perm.jenis_solar_id, perm.jumlah,
        first.truk_id || null, first.supir_id || null, first.kernet_id || null, tanggal_pengiriman, jam_mulai || null, null, keterangan, req.user.id,
-       selfPickup, selfPickup ? (customer_vessel || null) : null, estHari, estJam]
+       selfPickup, selfPickup ? (customer_vessel || null) : null, estHari, estJam, (penanggung_jawab ? String(penanggung_jawab).trim() : null)]
     );
     // Simpan semua truk ke pivot spj_truk (hanya jika bukan self-pickup)
     if (!selfPickup) {
@@ -429,12 +429,14 @@ router.put('/:id/detail', requireRole('admin', 'jetty', 'supir'), async (req, re
     const density = num(body.density);
     const flashpoint = num(body.flashpoint);
     const water_content = num(body.water_content);
+    const penanggung_jawab = body.penanggung_jawab !== undefined ? (String(body.penanggung_jawab).trim() || null) : undefined;
     const { rows } = await db.query(
       `UPDATE spj SET nomor_segel_atas = COALESCE($1, nomor_segel_atas), nomor_segel_bawah = COALESCE($2, nomor_segel_bawah),
          temperatur = COALESCE($3, temperatur), density = COALESCE($4, density),
-         flashpoint = COALESCE($5, flashpoint), water_content = COALESCE($6, water_content), updated_at = NOW()
-       WHERE id = $7 RETURNING *`,
-      [nomor_segel_atas, nomor_segel_bawah, temperatur, density, flashpoint, water_content, req.params.id]
+         flashpoint = COALESCE($5, flashpoint), water_content = COALESCE($6, water_content),
+         penanggung_jawab = COALESCE($7, penanggung_jawab), updated_at = NOW()
+       WHERE id = $8 RETURNING *`,
+      [nomor_segel_atas, nomor_segel_bawah, temperatur, density, flashpoint, water_content, penanggung_jawab, req.params.id]
     );
     if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
     res.json(rows[0]);

@@ -59,6 +59,9 @@ export default function Profil() {
   const [sessionMeta, setSessionMeta] = useState({ legacy_session: false });
   const [notifPrefs, setNotifPrefs] = useState([]);
   const [notifBusy, setNotifBusy] = useState(false);
+  const [deactOpen, setDeactOpen] = useState(false);
+  const [deactPass, setDeactPass] = useState('');
+  const [deactBusy, setDeactBusy] = useState(false);
 
   useEffect(() => { applyPrefs(prefs); }, [prefs]);
   useEffect(() => {
@@ -151,6 +154,23 @@ export default function Profil() {
       setSessions(s?.data || []); setSessionMeta({ legacy_session: !!s?.legacy_session });
     } catch (err) {
       setAlert({ type: 'danger', msg: err.message });
+    }
+  };
+
+  const deactivateSelf = async (e) => {
+    e.preventDefault();
+    if (!deactPass) { setAlert({ type: 'danger', msg: 'Password wajib diisi untuk konfirmasi.' }); return; }
+    const ok = window.confirm('Yakin nonaktifkan akun Anda sendiri? Setelah ini Anda tidak bisa login sampai admin mengaktifkan kembali.');
+    if (!ok) return;
+    setDeactBusy(true);
+    try {
+      await api.post('/api/auth/deactivate-account', { password: deactPass });
+      // Sesi sudah tidak valid; bersihkan lokal dan arahkan ke login.
+      localStorage.removeItem('sppds_token');
+      window.location.assign('/login');
+    } catch (err) {
+      setAlert({ type: 'danger', msg: err.message || 'Gagal menonaktifkan akun.' });
+      setDeactBusy(false);
     }
   };
 
@@ -247,6 +267,38 @@ export default function Profil() {
                   </tr>
                 ))}</tbody>
               </table></div>
+            )}
+          </div>
+
+          <div className="card card-pad" style={{ borderColor: 'rgba(220,38,38,0.25)' }}>
+            <div className="card-head">
+              <div>
+                <h3 style={{ color: 'var(--danger)' }}>Nonaktifkan Akun Saya</h3>
+                <div className="desc">Akun akan dinonaktifkan sehingga Anda tidak bisa login lagi. Riwayat data tetap aman. Hubungi admin untuk mengaktifkan kembali.</div>
+              </div>
+            </div>
+
+            {!deactOpen ? (
+              <button className="btn btn-secondary" style={{ color: 'var(--danger)', borderColor: 'rgba(220,38,38,0.35)' }} onClick={() => { setDeactOpen(true); setDeactPass(''); setAlert(null); }}>
+                <Icon name="x" size={14} /> Nonaktifkan Akun Saya
+              </button>
+            ) : (
+              <form onSubmit={deactivateSelf} style={{ maxWidth: 420 }}>
+                <div className="alert alert-danger" style={{ marginBottom: 12 }}>
+                  <Icon name="alert" size={16} />
+                  <span>Aksi ini akan menonaktifkan akun Anda sendiri. Anda akan langsung keluar dari sistem.</span>
+                </div>
+                <div className="field">
+                  <label>Masukkan Password untuk Konfirmasi *</label>
+                  <input type="password" value={deactPass} onChange={(e) => setDeactPass(e.target.value)} placeholder="Password akun Anda" required autoComplete="current-password" />
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => { setDeactOpen(false); setDeactPass(''); }} disabled={deactBusy}>Batal</button>
+                  <button type="submit" className="btn btn-primary" style={{ background: 'var(--danger)', borderColor: 'var(--danger)' }} disabled={deactBusy}>
+                    {deactBusy ? 'Memproses...' : 'Ya, Nonaktifkan Akun Saya'}
+                  </button>
+                </div>
+              </form>
             )}
           </div>
         </div>

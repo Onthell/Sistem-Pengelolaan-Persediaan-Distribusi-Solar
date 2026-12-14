@@ -171,7 +171,7 @@ crud('kernet', 'kernet', KERNET_COLS);
 
 router.get('/users', async (req, res, next) => {
   try {
-    const { rows } = await db.query('SELECT id, username, nama, role, telepon, is_active, created_at FROM users ORDER BY nama');
+    const { rows } = await db.query('SELECT id, username, nama, role, telepon, email, is_active, created_at FROM users ORDER BY nama');
     res.json({ data: rows });
   } catch (e) { next(e); }
 });
@@ -182,9 +182,9 @@ router.post('/users', async (req, res, next) => {
     const bcrypt = require('bcryptjs');
     const password_hash = await bcrypt.hash(body.password || 'password123', 10);
     const { rows } = await db.query(
-      `INSERT INTO users (username, password_hash, nama, role, telepon, is_active)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, username, nama, role, telepon, is_active, created_at`,
-      [body.username, password_hash, body.nama, body.role, body.telepon || null, body.is_active !== false]
+      `INSERT INTO users (username, password_hash, nama, role, telepon, email, is_active)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, username, nama, role, telepon, email, is_active, created_at`,
+      [body.username, password_hash, body.nama, body.role, body.telepon || null, body.email || null, body.is_active !== false]
     );
     res.status(201).json(rows[0]);
   } catch (e) { next(e); }
@@ -196,15 +196,15 @@ router.put('/users/:id', async (req, res, next) => {
     const fields = [];
     const values = [];
     let idx = 1;
-    for (const k of ['username','nama','role','telepon','is_active']) {
+    for (const k of ['username','nama','role','telepon','email','is_active']) {
       if (body[k] !== undefined) { fields.push(`${k} = $${idx++}`); values.push(body[k]); }
     }
     if (!fields.length) {
-      const { rows } = await db.query('SELECT id, username, nama, role, telepon, is_active, created_at FROM users WHERE id=$1', [req.params.id]);
+      const { rows } = await db.query('SELECT id, username, nama, role, telepon, email, is_active, created_at FROM users WHERE id=$1', [req.params.id]);
       return res.json(rows[0]);
     }
     values.push(req.params.id);
-    const { rows } = await db.query(`UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${values.length} RETURNING id, username, nama, role, telepon, is_active, created_at`, values);
+    const { rows } = await db.query(`UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${values.length} RETURNING id, username, nama, role, telepon, email, is_active, created_at`, values);
     if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
     res.json(rows[0]);
   } catch (e) {
@@ -233,9 +233,44 @@ router.put('/users/:id/password', async (req, res, next) => {
 
 router.delete('/users/:id', async (req, res, next) => {
   try {
-    const { rows } = await db.query('UPDATE users SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING id', [req.params.id]);
+    const { rows } = await db.query('UPDATE users SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING id, is_active', [req.params.id]);
     res.json(rows[0]);
   } catch (e) { next(e); }
+});
+
+router.put('/users/:id/activate', async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      'UPDATE users SET is_active = TRUE, updated_at = NOW() WHERE id = $1 RETURNING id, username, nama, is_active',
+      [req.params.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
+    res.json({ ok: true, message: `Akun ${rows[0].username} berhasil diaktifkan.`, user: rows[0] });
+  } catch (e) { next(e); }
+});
+
+router.delete('/users/:id/permanent', async (req, res, next) => {
+  try {
+    if (String(req.params.id) === String(req.user.id)) {
+      return res.status(400).json({ error: 'SELF_DELETE', message: 'Tidak bisa menghapus akun sendiri.' });
+    }
+
+    const target = await db.query('SELECT id, username, nama, role FROM users WHERE id = $1', [req.params.id]);
+    if (!target.rows[0]) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
+    }
+
+    await db.query('DELETE FROM users WHERE id = $1', [req.params.id]);
+    res.json({ ok: true, message: `Akun ${target.rows[0].username} berhasil dihapus permanen.` });
+  } catch (e) {
+    if (e && e.code === '23503') {
+      return res.status(409).json({
+        error: 'FK_CONSTRAINT',
+        message: 'Akun tidak bisa dihapus permanen karena sudah memiliki riwayat data. Gunakan Nonaktifkan.',
+      });
+    }
+    next(e);
+  }
 });
 
 router.post('/:resource/import', async (req, res, next) => {

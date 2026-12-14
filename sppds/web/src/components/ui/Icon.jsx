@@ -46,4 +46,5 @@ const PATHS = {
   key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="M11 12l9-9M17 6l3 3M14 9l3 3"/>',
   filter: '<path d="M4 5h16l-6 7v5l-4 2v-7z"/>',
   play: '<path d="M7 4l13 8-13 8z"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14a1 1 0 01-1 1H7a1 1 0 01-1-1L5 6"/><path d="M10 11v6M14 11v6"/>',
 };

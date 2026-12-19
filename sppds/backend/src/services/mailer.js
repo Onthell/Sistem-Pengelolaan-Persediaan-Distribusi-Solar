@@ -131,4 +131,34 @@ function buildAccountRequestEmail({ nama, username, roleLabel, status, catatanAd
   return { subject, text, html };
 }
 
-module.exports = { sendMail, isMailConfigured, buildAccountRequestEmail };
+async function sendPasswordResetEmail({ to, nama, resetUrl, expiresMinutes }) {
+  const safeName = escapeHtml(nama || 'Pengguna');
+  const minutes = expiresMinutes || 60;
+  const subject = 'Reset Password Akun SPPDS';
+  const text = [
+    `Halo ${nama || 'Pengguna'},`,
+    '',
+    'Kami menerima permintaan reset password akun SPPDS Anda.',
+    'Gunakan tautan berikut untuk membuat password baru:',
+    resetUrl,
+    '',
+    `Tautan ini berlaku ${minutes} menit dan hanya bisa dipakai sekali.`,
+    'Jika Anda tidak meminta reset password, abaikan email ini.',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2937">
+      <h2 style="margin-bottom:8px">Reset Password Akun SPPDS</h2>
+      <p>Halo <strong>${safeName}</strong>,</p>
+      <p>Kami menerima permintaan reset password akun SPPDS Anda.</p>
+      <p style="margin:16px 0">
+        <a href="${escapeHtml(resetUrl)}" style="display:inline-block;background:#0f766e;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">Reset Password</a>
+      </p>
+      <p style="font-size:13px;color:#4b5563">Atau salin tautan ini:<br><a href="${escapeHtml(resetUrl)}">${escapeHtml(resetUrl)}</a></p>
+      <p style="font-size:13px;color:#4b5563">Tautan ini berlaku <strong>${minutes} menit</strong> dan hanya bisa dipakai sekali.</p>
+      <p style="color:#6b7280;font-size:12px">Jika Anda tidak meminta reset password, abaikan email ini.</p>
+    </div>`;
+  return sendMail({ to, subject, text, html });
+}
+
+module.exports = { sendMail, isMailConfigured, buildAccountRequestEmail, sendPasswordResetEmail };

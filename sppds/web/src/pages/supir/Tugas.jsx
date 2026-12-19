@@ -4,6 +4,8 @@ import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
 import { api } from '../../api/client';
+import BuktiUpload from '../../components/ui/BuktiUpload';
+import BuktiPreview from '../../components/ui/BuktiPreview';
 
 export default function SupirTugas() {
   const { data, loading, refresh } = useData('/api/pengiriman');
@@ -74,7 +76,7 @@ export default function SupirTugas() {
               <div className="stat-row"><span className="k">Perintah</span><strong>{fmtNum(d.volume_dibawa ?? d.jumlah_perintah)} L</strong></div>
               <div className="stat-row"><span className="k">Diterima</span><strong>{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '—'}</strong></div>
               <div className="stat-row"><span className="k">Truk</span><strong className="mono">{d.truk_plat}</strong></div>
-              {d.bukti_tanda_terima && <div className="stat-row"><span className="k">Bukti Tanda Terima</span><a href={d.bukti_tanda_terima} target="_blank" rel="noreferrer">✓ Terlampir</a></div>}
+              {d.bukti_tanda_terima && <div className="stat-row"><span className="k">Bukti Tanda Terima</span><BuktiPreview url={d.bukti_tanda_terima} label="Bukti Tanda Terima" /></div>}
               <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
                 {d.status === 'belum_berangkat' && <button className="btn btn-primary" disabled={busy} onClick={() => berangkat(d)}><Icon name="play" size={14} />Konfirmasi Berangkat</button>}
                 {d.status === 'dalam_perjalanan' && <button className="btn btn-primary" onClick={() => { setDetail(d); setTibaForm({ jumlah_diterima: d.volume_dibawa ?? d.jumlah_perintah, selisih_alasan: '', selisih_bukti_url: '' }); setAlert(null); }}><Icon name="check" size={14} />Konfirmasi Tiba</button>}
@@ -110,9 +112,14 @@ export default function SupirTugas() {
                     {perlu && (
                       <>
                         <div className="field"><label>Alasan Selisih</label><textarea value={tibaForm.selisih_alasan} onChange={(e) => setTibaForm({ ...tibaForm, selisih_alasan: e.target.value })} placeholder="Jelaskan penyebab selisih volume" /></div>
-                        <div className="field"><label>{String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? 'Bukti Selisih (wajib oleh pengaturan)' : 'Bukti Selisih (opsional)'}</label>
-                          <input type="file" accept="image/*,.pdf" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const r = await api.upload('/api/upload', f); setTibaForm((p) => ({ ...p, selisih_bukti_url: r.url })); } catch (err) { setAlert({ type: 'danger', msg: err.message }); } }} />
-                          {tibaForm.selisih_bukti_url && <div style={{ marginTop: 4 }}><a href={tibaForm.selisih_bukti_url} target="_blank" rel="noreferrer">✓ Bukti terlampir</a></div>}
+                        <div className="field">
+                          <BuktiUpload
+                            label={String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? 'Bukti Selisih (wajib oleh pengaturan)' : 'Bukti Selisih (opsional)'}
+                            value={tibaForm.selisih_bukti_url || ''}
+                            accept="image/*,.pdf,application/pdf"
+                            allowClear={true}
+                            onChange={(url) => setTibaForm((p) => ({ ...p, selisih_bukti_url: url }))}
+                          />
                         </div>
                       </>
                     )}
@@ -137,14 +144,21 @@ export default function SupirTugas() {
                 <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
               </div>
               <div className="card" style={{ padding: 12 }}>
-                <strong style={{ fontSize: 12.5 }}>Tanda Terima</strong>
-                {detail.bukti_tanda_terima ? (
-                  <div style={{ marginTop: 6 }}><a className="badge badge-success" href={detail.bukti_tanda_terima} target="_blank" rel="noreferrer">✓ Terlampir — lihat</a></div>
-                ) : (
-                  <label className="btn btn-secondary btn-sm" style={{ marginTop: 8, cursor: 'pointer' }}>
-                    {uploading ? 'Mengunggah…' : 'Pilih File'} <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={(e) => uploadBukti('bukti_tanda_terima', e.target.files[0])} />
-                  </label>
-                )}
+                <BuktiUpload
+                  label="Tanda Terima"
+                  value={detail.bukti_tanda_terima || ''}
+                  accept="image/*,.pdf,application/pdf"
+                  disabled={!!detail.bukti_tanda_terima}
+                  onChange={async (url) => {
+                    if (!url) return;
+                    try {
+                      await api.put(`/api/pengiriman/${detail.id}/bukti`, { bukti_tanda_terima: url });
+                      const r = await api.get(`/api/pengiriman/${detail.id}`);
+                      setDetail(r);
+                      refresh();
+                    } catch (e) { alert(e.message || 'Gagal menyimpan bukti.'); }
+                  }}
+                />
               </div>
               <div className="alert alert-info" style={{ marginTop: 12 }}>Jumlah diterima: <strong>{fmtNum(detail.jumlah_diterima)} L</strong>. Upload bukti tanda terima untuk menyelesaikan pengiriman.</div>
               {detail.selisih_volume != null && Number(detail.selisih_volume) !== 0 && (

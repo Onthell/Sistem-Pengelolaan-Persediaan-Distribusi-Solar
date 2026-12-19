@@ -1,4 +1,5 @@
 const db = require('../db');
+const { sendPushToUsers } = require('./push');
 
 function dayBucket(date = new Date()) {
   return date.toISOString().slice(0, 10);
@@ -71,7 +72,15 @@ async function createNotification(executor, opts = {}) {
   }
 
   let created = 0;
-  for (const uid of targets) created += await insertOne(uid);
+  const createdUserIds = [];
+  for (const uid of targets) {
+    const c = await insertOne(uid);
+    created += c;
+    if (c > 0) createdUserIds.push(uid);
+  }
+  if (createdUserIds.length) {
+    sendPushToUsers(createdUserIds, { title: judul, body: pesan || '', link: link || '/', type: type || null, severity: sev }).catch(() => {});
+  }
   return { created };
 }
 

@@ -4,6 +4,8 @@ import { PageHead, KpiCard, Spinner, EmptyState, Alert } from '../../components/
 import { StatusBadge } from '../../components/ui/Badge';
 import { useMutate } from '../../hooks/useData';
 import { Icon } from '../../components/ui/Icon';
+import BuktiPreview from '../../components/ui/BuktiPreview';
+import BuktiUpload from '../../components/ui/BuktiUpload';
 import { api } from '../../api/client';
 
 export default function KaptenDashboard() {
@@ -169,16 +171,18 @@ export default function KaptenDashboard() {
                 <div><div className="faint" style={{ fontSize: 11 }}>Status</div><div>{detail.status || '—'}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '—'}</div></div>
                 <div className="span-2">
-                  <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Bukti Pembelian</div>
-                  {detail.bukti_pembelian ? <a href={detail.bukti_pembelian} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Lihat bukti</a> : <span className="faint">Belum ada</span>}
-                                    {!['valid', 'tervalidasi', 'ditolak', 'dibatalkan'].includes(detail?.status) && (
-                  <div style={{ marginTop: 6 }}>
-                    <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                      {uploadingBukti ? 'Mengunggah�' : (detail.bukti_pembelian ? 'Ganti Bukti' : 'Upload Bukti')}
-                      <input type="file" accept="image/*,application/pdf" style={{ display: 'none' }} disabled={uploadingBukti} onChange={(e) => uploadBukti(e.target.files?.[0])} />
-                    </label>
-                  </div>
-                  )}
+                  <BuktiUpload
+                    label="Bukti Pembelian"
+                    value={detail.bukti_pembelian || ''}
+                    disabled={['valid', 'tervalidasi', 'ditolak', 'dibatalkan'].includes(detail?.status)}
+                    onChange={async (url) => {
+                      try {
+                        await api.put(`/api/penerimaan/${detail.id}/bukti`, { bukti: url });
+                        setDetail((d) => ({ ...(d || {}), bukti_pembelian: url || null }));
+                        refresh();
+                      } catch (e) { alert(e.message || 'Gagal menyimpan bukti.'); }
+                    }}
+                  />
                 </div>
               </div>
             </div>

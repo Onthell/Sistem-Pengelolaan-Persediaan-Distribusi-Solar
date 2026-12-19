@@ -5,6 +5,7 @@ const { menuGate } = require('../middleware/permission');
 const { nextNomor, getSettings, notifOn, notifyRole } = require('../helpers');
 const { createNotification } = require('../services/notifications');
 const { transaksiAudit, logAudit } = require('../audit');
+const { assertTransition } = require('../helpers/statusTransitions');
 
 const router = Router();
 router.use(requireAuth);
@@ -192,9 +193,8 @@ router.put('/:id/konfirmasi', requireRole('admin', 'kapten'), async (req, res, n
     if (req.user.role === 'kapten' && rows[0].kapten_id !== req.user.id) {
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Bukan tugas Anda.' });
     }
-    if (rows[0].status !== 'menunggu') {
-      return res.status(409).json({ error: 'INVALID_STATE', message: `Status saat ini "${rows[0].status}", hanya bisa konfirmasi dari "menunggu".` });
-    }
+    const tr = assertTransition('penerimaan', rows[0].status, 'dikonfirmasi');
+    if (tr) return res.status(409).json(tr);
     const bukti = req.body?.bukti || req.body?.bukti_pembelian || rows[0].bukti_pembelian;
     if (!bukti) {
       return res.status(400).json({ error: 'VALIDATION', message: 'Bukti penerimaan/pembelian wajib diupload saat konfirmasi.' });
@@ -439,9 +439,8 @@ router.put('/:id/batal-langsung', requireRole('jetty'), async (req, res, next) =
     );
     const p = rows[0];
     if (!p) return res.status(404).json({ error: 'NOT_FOUND', message: 'Penerimaan tidak ditemukan.' });
-    if (p.status !== 'menunggu_validasi_admin') {
-      return res.status(409).json({ error: 'INVALID_STATE', message: 'Hanya penerimaan yang masih menunggu validasi admin yang bisa dibatalkan.' });
-    }
+    const tr = assertTransition('penerimaan', p.status, 'dibatalkan');
+    if (tr) return res.status(409).json({ error: 'INVALID_STATE', message: 'Hanya penerimaan yang masih menunggu validasi admin yang bisa dibatalkan.' });
     if (String(p.dicatat_oleh_jetty_id) !== String(req.user.id)) {
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Anda hanya dapat membatalkan penerimaan yang Anda catat sendiri.' });
     }
@@ -504,4 +503,73 @@ router.put('/:id/tolak', requireRole('admin', 'super_admin'), async (req, res, n
   } catch (e) { next(e); }
 });
 
+
+/** Batalkan/reversal penerimaan yang sudah tervalidasi (admin). Stok dikembalikan via mutasi koreksi. */
+router.put('/:id/batal-validasi', requireRole('admin', 'super_admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    const alasan = String(req.body?.alasan || '').trim();
+    if (alasan.length < 5) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Alasan pembatalan/koreksi wajib diisi (minimal 5 karakter).' });
+    }
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM penerimaan WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const p = rows[0];
+    if (!p) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Penerimaan tidak ditemukan.' }); }
+    const tr = assertTransition('penerimaan', p.status, 'dibatalkan');
+    if (tr) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: `Hanya penerimaan berstatus "tervalidasi" yang bisa dibatalkan dengan reversal stok. Status saat ini: "${p.status}".` });
+    }
+    if (p.tugas_pengambilan_id) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'LINKED_TASK', message: 'Penerimaan ini terkait tugas pengambilan yang sudah diverifikasi. Gunakan koreksi stok manual bila diperlukan.' });
+    }
+
+    const tank = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [p.tangki_id]);
+    if (!tank.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki tidak ditemukan.' }); }
+    const tk = tank.rows[0];
+    const saldoSebelum = Number(tk.stok_saat_ini || 0);
+    const jumlah = Number(p.jumlah || 0);
+    const saldoSesudah = saldoSebelum - jumlah;
+    if (saldoSesudah < 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INSUFFICIENT_STOCK', message: `Stok tangki ${tk.kode} saat ini (${saldoSebelum} L) tidak cukup untuk membalik penerimaan ${jumlah} L. Gunakan koreksi stok manual.` });
+    }
+
+    await client.query(
+      `UPDATE tangki SET stok_saat_ini = $1::numeric,
+         status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
+                       WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+                       WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
+                       ELSE 'normal'::stok_status END,
+         jenis_solar_id = CASE WHEN $1::numeric <= 0 THEN NULL ELSE jenis_solar_id END,
+         updated_at = NOW() WHERE id = $2`,
+      [saldoSesudah, tk.id]
+    );
+
+    await client.query(
+      `INSERT INTO stok_mutasi (tangki_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, referensi_tipe, referensi_id, keterangan)
+       VALUES ($1,'keluar',$2,$3,$4,'reversal_penerimaan',$5,$6)`,
+      [tk.id, jumlah, saldoSebelum, saldoSesudah, p.id, `Reversal pembatalan penerimaan ${p.nomor || ''}: ${alasan}`.trim()]
+    );
+
+    const updated = await client.query(
+      `UPDATE penerimaan SET status = 'dibatalkan', keterangan = $2, updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [p.id, `Dibatalkan/reversal: ${alasan}`]
+    );
+
+    await client.query('COMMIT');
+    await logAudit({
+      tipe: 'transaksi', aksi: 'koreksi', target: `Penerimaan - ${p.nomor || p.id}`,
+      detail: { nomor: p.nomor, tangki_id: p.tangki_id, jumlah, saldo_sebelum: saldoSebelum, saldo_sesudah: saldoSesudah, alasan },
+      req, refType: 'penerimaan', refId: p.id, statusFrom: p.status, statusTo: 'dibatalkan',
+      meta: { nomor: p.nomor, jumlah, alasan },
+    });
+    res.json({ message: 'Penerimaan tervalidasi dibatalkan dan stok dikembalikan.', data: updated.rows[0] });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
 module.exports = router;

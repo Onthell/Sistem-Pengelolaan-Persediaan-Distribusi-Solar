@@ -12,7 +12,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  if (user) return <Navigate to={dashboardPath(user.role)} replace />;
+  if (user) return <Navigate to={user.must_change_password ? '/wajib-ganti-password' : dashboardPath(user.role)} replace />;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -22,7 +22,7 @@ export default function Login() {
       const u = await login(username.trim(), password);
       // Muat ulang penuh (bukan navigasi SPA) agar browser mengambil bundle
       // terbaru. Ini mencegah tab lama menjalankan versi usang setelah deploy.
-      window.location.assign(dashboardPath(u.role));
+      window.location.assign(u.must_change_password ? '/wajib-ganti-password' : dashboardPath(u.role));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -56,6 +56,9 @@ export default function Login() {
                 <Icon name={showPassword ? 'eye-off' : 'eye'} size={15} />
               </button>
             </div>
+          <div style={{ marginTop: 8, textAlign: 'right', fontSize: 13 }}>
+            <Link to="/lupa-password">Lupa password?</Link>
+          </div>
           </div>
           <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy}>
             {busy ? 'Memproses…' : 'Masuk'}

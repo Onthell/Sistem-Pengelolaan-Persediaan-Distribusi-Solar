@@ -8,18 +8,46 @@ router.use(requireAuth);
 
 /** GET /api/audit — daftar log aktivitas (read-only). Filter: tipe, tanggal, pencarian.
  *  Hanya super_admin dan pimpinan. Admin operasional TIDAK boleh membaca log. */
+/** GET /api/audit ? daftar log aktivitas (read-only). Hanya super_admin dan pimpinan. */
 router.get('/', requireRole('super_admin', 'pimpinan'), async (req, res, next) => {
   try {
-    const { tipe, tanggal_awal, tanggal_akhir, search } = req.query;
+    const tipe = String(req.query.tipe || '').trim();
+    const aksi = String(req.query.aksi || '').trim();
+    const tanggal_awal = String(req.query.tanggal_awal || req.query.dari || '').trim();
+    const tanggal_akhir = String(req.query.tanggal_akhir || req.query.sampai || '').trim();
+    const search = String(req.query.search || req.query.q || '').trim();
+    const user = String(req.query.user || req.query.username || '').trim();
+    const sukses = String(req.query.sukses || '').trim();
+    const sensitive = String(req.query.sensitive || '').trim();
+
     const params = [];
     const conds = [];
     if (tipe) { params.push(tipe); conds.push(`a.tipe = $${params.length}`); }
-    if (tanggal_awal) { params.push(tanggal_awal); conds.push(`a.waktu::date >= $${params.length}`); }
-    if (tanggal_akhir) { params.push(tanggal_akhir); conds.push(`a.waktu::date <= $${params.length}`); }
+    if (aksi) { params.push(aksi); conds.push(`a.aksi = $${params.length}`); }
+    if (tanggal_awal) { params.push(tanggal_awal); conds.push(`a.waktu::date >= $${params.length}::date`); }
+    if (tanggal_akhir) { params.push(tanggal_akhir); conds.push(`a.waktu::date <= $${params.length}::date`); }
+    if (user) {
+      params.push(`%${user}%`);
+      const i = params.length;
+      conds.push(`(COALESCE(u.username,'') ILIKE $${i} OR COALESCE(u.nama,'') ILIKE $${i} OR COALESCE(a.user_nama,'') ILIKE $${i})`);
+    }
+    if (sukses === '1' || sukses === 'true') { conds.push('a.sukses = true'); }
+    if (sukses === '0' || sukses === 'false') { conds.push('a.sukses = false'); }
+    if (sensitive === '1' || sensitive === 'true') {
+      conds.push(`(
+        a.aksi IN ('forgot_password','reset_password','restore')
+        OR a.tipe = 'sistem'
+        OR (a.tipe='master' AND a.aksi IN ('hapus'))
+        OR COALESCE(a.target,'') ILIKE '%sesi%'
+        OR COALESCE(a.target,'') ILIKE '%password%'
+        OR COALESCE(a.target,'') ILIKE '%permintaan akun%'
+        OR COALESCE(a.target,'') ILIKE '%restore%'
+      )`);
+    }
     if (search) {
       params.push(`%${search}%`);
       const i = params.length;
-      conds.push(`(a.target ILIKE $${i} OR a.user_nama ILIKE $${i} OR u.nama ILIKE $${i} OR a.detail::text ILIKE $${i})`);
+      conds.push(`(a.target ILIKE $${i} OR a.user_nama ILIKE $${i} OR u.nama ILIKE $${i} OR u.username ILIKE $${i} OR a.detail::text ILIKE $${i} OR a.aksi ILIKE $${i} OR a.tipe ILIKE $${i})`);
     }
     const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
     const { rows } = await db.query(
@@ -79,6 +107,30 @@ router.get('/timeline', async (req, res, next) => {
       [refType, refId]
     );
     res.json({ data: rows, total: rows.length });
+  } catch (e) { next(e); }
+});
+
+/** POST /api/audit/cleanup ? hapus log audit lama (manual, konfirmasi, super_admin). */
+router.post('/cleanup', requireRole('super_admin'), async (req, res, next) => {
+  try {
+    const olderThanDays = Math.max(30, Math.min(3650, Number(req.body?.older_than_days ?? 90) || 90));
+    const confirm = String(req.body?.confirm || '').trim();
+    if (confirm !== 'CLEANUP_AUDIT') {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Ketik CLEANUP_AUDIT untuk konfirmasi pembersihan log audit.' });
+    }
+    const cutoff = new Date(Date.now() - olderThanDays * 86400000).toISOString();
+    const countRes = await db.query(`SELECT COUNT(*)::int AS total FROM audit_log WHERE waktu < $1::timestamptz`, [cutoff]);
+    const total = countRes.rows[0]?.total || 0;
+    if (total === 0) return res.json({ ok: true, deleted_count: 0, cutoff, message: 'Tidak ada log audit yang lebih lama dari batas retensi.' });
+
+    const del = await db.query(`DELETE FROM audit_log WHERE waktu < $1::timestamptz`, [cutoff]);
+    const deleted = del.rowCount || 0;
+    await logAudit({
+      tipe: 'sistem', aksi: 'hapus', target: 'Cleanup log audit lama',
+      detail: { older_than_days: olderThanDays, cutoff, deleted_count: deleted },
+      req,
+    });
+    res.json({ ok: true, deleted_count: deleted, cutoff, older_than_days: olderThanDays, message: `${deleted} log audit lebih lama dari ${olderThanDays} hari dihapus.` });
   } catch (e) { next(e); }
 });
 

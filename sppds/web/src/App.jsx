@@ -5,6 +5,9 @@ import AppShell from './components/layout/AppShell';
 import FieldShell from './components/layout/FieldShell';
 import Login from './pages/Login';
 import RequestAccount from './pages/RequestAccount';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
+import WajibGantiPassword from './pages/WajibGantiPassword';
 
 // Admin pages
 import AdminDashboard from './pages/admin/Dashboard';
@@ -71,6 +74,7 @@ function Guard({ role, children }) {
   const { user, loading } = useAuth();
   if (loading) return <Splash />;
   if (!user) return <Navigate to="/login" replace />;
+  if (user.must_change_password) return <Navigate to="/wajib-ganti-password" replace />;
   if (user.role !== role) return <Navigate to={dashboardPath(user.role)} replace />;
   return children;
 }
@@ -84,6 +88,9 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/minta-akun" element={<RequestAccount />} />
+      <Route path="/lupa-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/wajib-ganti-password" element={<WajibGantiPassword />} />
 
       <Route path="/superadmin" element={<Guard role="super_admin"><AppShell /></Guard>}>
         <Route index element={<Navigate to="/superadmin/dashboard" replace />} />

@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { menuGate } = require('../middleware/permission');
-const { listTable, insertRow, updateRow, softDelete, nextKode, getSettings } = require('../helpers');
+const { listTable, insertRow, updateRow, softDelete, nextKode, getSettings, getPasswordMinLength, validatePasswordPolicy } = require('../helpers');
 const { masterAudit } = require('../audit');
 
 const router = Router();
@@ -171,7 +171,19 @@ crud('kernet', 'kernet', KERNET_COLS);
 
 router.get('/users', async (req, res, next) => {
   try {
-    const { rows } = await db.query('SELECT id, username, nama, role, telepon, email, is_active, created_at FROM users ORDER BY nama');
+    const { rows } = await db.query(`
+      SELECT u.id, u.username, u.nama, u.role, u.telepon, u.email, u.is_active, u.created_at,
+             COALESCE(s.active_sessions, 0)::int AS active_sessions,
+             s.last_seen_at
+        FROM users u
+        LEFT JOIN (
+          SELECT user_id,
+                 COUNT(*) FILTER (WHERE revoked_at IS NULL)::int AS active_sessions,
+                 MAX(last_seen_at) FILTER (WHERE revoked_at IS NULL) AS last_seen_at
+            FROM user_sessions
+           GROUP BY user_id
+        ) s ON s.user_id = u.id
+       ORDER BY u.nama`);
     res.json({ data: rows });
   } catch (e) { next(e); }
 });
@@ -179,12 +191,17 @@ router.get('/users', async (req, res, next) => {
 router.post('/users', async (req, res, next) => {
   try {
     const body = req.body || {};
-    const bcrypt = require('bcryptjs');
-    const password_hash = await bcrypt.hash(body.password || 'password123', 10);
+    const username = String(body.username || '').trim();
+    if (!username) return res.status(400).json({ error: 'VALIDATION', message: 'Username wajib diisi.' });
+    const rawPassword = String(body.password ?? 'Password123').trim();
+    const settings = await getSettings();
+    const pwCheck = validatePasswordPolicy(rawPassword, { username, minLength: getPasswordMinLength(settings) });
+    if (!pwCheck.ok) return res.status(400).json({ error: 'VALIDATION', message: pwCheck.message });
+    const password_hash = await bcrypt.hash(pwCheck.value, 10);
     const { rows } = await db.query(
-      `INSERT INTO users (username, password_hash, nama, role, telepon, email, is_active)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, username, nama, role, telepon, email, is_active, created_at`,
-      [body.username, password_hash, body.nama, body.role, body.telepon || null, body.email || null, body.is_active !== false]
+      `INSERT INTO users (username, password_hash, nama, role, telepon, email, is_active, must_change_password)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, username, nama, role, telepon, email, is_active, must_change_password, created_at`,
+      [username, password_hash, body.nama, body.role, body.telepon || null, body.email || null, body.is_active !== false, true]
     );
     res.status(201).json(rows[0]);
   } catch (e) { next(e); }
@@ -206,6 +223,15 @@ router.put('/users/:id', async (req, res, next) => {
     values.push(req.params.id);
     const { rows } = await db.query(`UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${values.length} RETURNING id, username, nama, role, telepon, email, is_active, created_at`, values);
     if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
+    if (rows[0].is_active === false) {
+      try {
+        await db.query(
+          `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'admin_deactivate'
+            WHERE user_id = $1 AND revoked_at IS NULL`,
+          [rows[0].id]
+        );
+      } catch (_) { /* fail-open */ }
+    }
     res.json(rows[0]);
   } catch (e) {
     if (e && e.code === '23505') return res.status(409).json({ error: 'DUPLICATE', message: 'Username sudah dipakai.' });
@@ -221,19 +247,38 @@ router.put('/users/:id/password', async (req, res, next) => {
     if (!nextPassword) {
       return res.status(400).json({ error: 'VALIDATION', message: 'Password baru wajib diisi.' });
     }
-    const min = Math.max(4, Number((await getSettings()).panjang_password_min) || 6);
-    if (nextPassword.length < min) {
-      return res.status(400).json({ error: 'VALIDATION', message: `Password baru minimal ${min} karakter.` });
+    const { rows: users } = await db.query('SELECT id, username FROM users WHERE id = $1', [req.params.id]);
+    if (!users[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
+    const settings = await getSettings();
+    const pwCheck = validatePasswordPolicy(nextPassword, { username: users[0].username, minLength: getPasswordMinLength(settings) });
+    if (!pwCheck.ok) {
+      return res.status(400).json({ error: 'VALIDATION', message: pwCheck.message });
     }
-    const password_hash = await bcrypt.hash(nextPassword, 10);
-    await db.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [password_hash, req.params.id]);
-    res.json({ ok: true, message: 'Password berhasil direset.' });
+    const password_hash = await bcrypt.hash(pwCheck.value, 10);
+    await db.query('UPDATE users SET password_hash = $1, must_change_password = TRUE, updated_at = NOW() WHERE id = $2', [password_hash, req.params.id]);
+    try {
+      await db.query(
+        `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'admin_password_reset'
+          WHERE user_id = $1 AND revoked_at IS NULL`,
+        [req.params.id]
+      );
+    } catch (_) { /* fail-open */ }
+    res.json({ ok: true, message: 'Password berhasil direset. Pengguna wajib ganti password saat login berikutnya. Sesi aktif dicabut.' });
   } catch (e) { next(e); }
 });
 
 router.delete('/users/:id', async (req, res, next) => {
   try {
-    const { rows } = await db.query('UPDATE users SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING id, is_active', [req.params.id]);
+    const { rows } = await db.query('UPDATE users SET is_active = FALSE, updated_at = NOW() WHERE id = $1 RETURNING id, username, is_active', [req.params.id]);
+    if (rows[0]) {
+      try {
+        await db.query(
+          `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'admin_deactivate'
+            WHERE user_id = $1 AND revoked_at IS NULL`,
+          [rows[0].id]
+        );
+      } catch (_) { /* fail-open */ }
+    }
     res.json(rows[0]);
   } catch (e) { next(e); }
 });
@@ -276,7 +321,9 @@ router.delete('/users/:id/permanent', async (req, res, next) => {
 router.post('/:resource/import', async (req, res, next) => {
   try {
     const resource = req.params.resource;
-    const rawRows = Array.isArray(req.body) ? req.body : (req.body.records || req.body.rows || []);
+    const body = Array.isArray(req.body) ? { records: req.body } : (req.body || {});
+    const rawRows = Array.isArray(req.body) ? req.body : (body.records || body.rows || []);
+    const dryRun = !!(body.dryRun || body.dry_run || body.validate_only);
     const rows = rawRows.map((r) => {
       const out = {};
       for (const k of Object.keys(r || {})) out[String(k).trim().toLowerCase().replace(/\s+/g, '_')] = r[k];
@@ -284,9 +331,55 @@ router.post('/:resource/import', async (req, res, next) => {
     });
     let inserted = 0, updated = 0, failed = 0;
     const errors = [];
+
+    if (!['truk','supir','kernet','suppliers','jenis-solar','customers','tangki','lokasi-customer'].includes(resource)) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Resource import tidak didukung: ' + resource });
+    }
+
+    const seenKeys = new Set();
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i] || {};
       try {
+        if (dryRun) {
+          let dupKey = '';
+          if (resource === 'truk') dupKey = 'nopol:' + String(row.nomor_polisi || row.nopol || row.plat || row.no_polisi || row.nomor || row.no || '').trim().toLowerCase();
+          if (resource === 'jenis-solar') dupKey = 'kode:' + String(row.kode || row.nama || row.name || '').trim().toLowerCase();
+          if (resource === 'suppliers' || resource === 'supir' || resource === 'kernet') dupKey = 'nama:' + String(row.nama || row.name || '').trim().toLowerCase();
+          if (resource === 'customers') dupKey = 'nama:' + String(row.nama || row.name || row.customer || row.pelanggan || '').trim().toLowerCase();
+          if (resource === 'tangki') dupKey = 'kode:' + String(row.kode || '').trim().toLowerCase();
+          if (resource === 'lokasi-customer') dupKey = 'custnama:' + String(row.customer_id || '').trim().toLowerCase() + '|' + String(row.nama || row.name || '').trim().toLowerCase();
+          const keyVal = dupKey.split(':').slice(1).join(':').replace(/\|/g,'').trim();
+          if (dupKey && keyVal) {
+            if (seenKeys.has(dupKey)) throw new Error('Duplikat data dalam file: ' + keyVal);
+            seenKeys.add(dupKey);
+          }
+          const has = (keys) => keys.some((k) => row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '');
+          if (resource === 'truk') {
+            const nopol = row.nomor_polisi || row.nopol || row.plat || row.no_polisi || row.nomor || row.no;
+            if (!nopol && !Object.keys(row).some((k) => /polisi|nopol|plat|mobil|kendaraan/i.test(k) && String(row[k]).trim())) throw new Error('nomor_polisi wajib');
+          } else if (resource === 'supir' || resource === 'kernet' || resource === 'suppliers' || resource === 'lokasi-customer') {
+            if (!has(['nama','name'])) throw new Error('nama wajib');
+            if (resource === 'lokasi-customer' && !has(['customer_id'])) throw new Error('customer_id wajib (UUID customer)');
+            if (resource === 'lokasi-customer' && row.customer_id) {
+              const c = await db.query('SELECT id FROM customers WHERE id = $1', [row.customer_id]);
+              if (!c.rows[0]) throw new Error('customer_id tidak ditemukan');
+            }
+          } else if (resource === 'jenis-solar') {
+            if (!has(['nama','name']) && !has(['kode'])) throw new Error('nama/kode wajib');
+          } else if (resource === 'customers') {
+            if (!has(['nama','name','customer','pelanggan'])) throw new Error('nama wajib');
+          } else if (resource === 'tangki') {
+            if (!has(['kode'])) throw new Error('kode wajib');
+            if (!has(['jetty_id'])) throw new Error('jetty_id wajib (UUID jetty)');
+            if (row.kapasitas !== undefined && row.kapasitas !== '' && !Number.isFinite(Number(row.kapasitas))) throw new Error('kapasitas harus angka');
+            if (row.jetty_id) {
+              const j = await db.query('SELECT id FROM jetties WHERE id = $1', [row.jetty_id]);
+              if (!j.rows[0]) throw new Error('jetty_id tidak ditemukan');
+            }
+          }
+          inserted++;
+          continue;
+        }
         if (i === 0) console.log('DEBUG_TRUK_KEYS:', JSON.stringify(Object.keys(row)));
         if (resource === 'truk') {
           // extract nomor_polisi from various possible column names
@@ -459,7 +552,52 @@ router.post('/:resource/import', async (req, res, next) => {
         errors.push({ row: i + 1, message: err.message });
       }
     }
-    res.json({ inserted, updated, failed, total: rows.length, errors });
+    res.json({ inserted, updated, failed, total: rows.length, errors, dryRun });
+  } catch (e) { next(e); }
+});
+
+
+// Admin: daftar sesi perangkat user
+router.get('/users/:id/sessions', requireRole('super_admin','admin'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT id, jti, ip_address, user_agent, created_at, last_seen_at, revoked_at, revoked_reason
+         FROM user_sessions
+        WHERE user_id = $1
+        ORDER BY (revoked_at IS NULL) DESC, last_seen_at DESC NULLS LAST, created_at DESC
+        LIMIT 50`,
+      [req.params.id]
+    );
+    res.json({ data: rows });
+  } catch (e) { next(e); }
+});
+
+// Admin: cabut semua sesi user
+router.post('/users/:id/sessions/revoke-all', requireRole('super_admin','admin'), async (req, res, next) => {
+  try {
+    const alasan = String(req.body?.alasan || 'admin_revoke_all').trim() || 'admin_revoke_all';
+    const result = await db.query(
+      `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = $2
+        WHERE user_id = $1 AND revoked_at IS NULL`,
+      [req.params.id, alasan]
+    );
+    await logAudit({ tipe: 'login', aksi: 'logout_others', target: `user:${req.params.id}`, detail: { revoked: result.rowCount || 0, by_admin: true, alasan }, req });
+    res.json({ message: 'Semua sesi user dicabut.', revoked: result.rowCount || 0 });
+  } catch (e) { next(e); }
+});
+
+// Admin: cabut satu sesi user
+router.delete('/users/:id/sessions/:sessionId', requireRole('super_admin','admin'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'admin_revoke'
+        WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+        RETURNING id`,
+      [req.params.sessionId, req.params.id]
+    );
+    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Sesi tidak ditemukan / sudah dicabut.' });
+    await logAudit({ tipe: 'login', aksi: 'logout_others', target: `user:${req.params.id}`, detail: { session_id: req.params.sessionId, by_admin: true }, req });
+    res.json({ message: 'Sesi dicabut.' });
   } catch (e) { next(e); }
 });
 

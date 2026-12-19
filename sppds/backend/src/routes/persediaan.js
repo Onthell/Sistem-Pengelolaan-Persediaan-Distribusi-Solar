@@ -2,7 +2,7 @@ const { Router } = require('express');
 const db = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { menuGate } = require('../middleware/permission');
-const { transaksiAudit } = require('../audit');
+const { transaksiAudit, logAudit } = require('../audit');
 
 const router = Router();
 router.use(requireAuth);
@@ -75,4 +75,62 @@ router.get('/mutasi-stok', requireRole('admin', 'pimpinan'), async (req, res, ne
   } catch (e) { next(e); }
 });
 
+
+/** Koreksi stok manual (admin). Membuat mutasi koreksi, tidak menghapus mutasi lama. */
+router.post('/koreksi-stok', requireRole('admin', 'super_admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    const { tangki_id, jenis, jumlah, alasan } = req.body || {};
+    const jml = Number(jumlah);
+    if (!tangki_id) return res.status(400).json({ error: 'VALIDATION', message: 'Tangki wajib dipilih.' });
+    if (!['masuk', 'keluar'].includes(jenis)) return res.status(400).json({ error: 'VALIDATION', message: 'Jenis koreksi harus masuk atau keluar.' });
+    if (!Number.isFinite(jml) || jml <= 0) return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah koreksi harus lebih besar dari 0.' });
+    const alasanText = String(alasan || '').trim();
+    if (alasanText.length < 5) return res.status(400).json({ error: 'VALIDATION', message: 'Alasan koreksi wajib diisi (minimal 5 karakter).' });
+
+    await client.query('BEGIN');
+    const t = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [tangki_id]);
+    if (!t.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki tidak ditemukan.' }); }
+    const tk = t.rows[0];
+    const saldoSebelum = Number(tk.stok_saat_ini || 0);
+    const saldoSesudah = jenis === 'masuk' ? saldoSebelum + jml : saldoSebelum - jml;
+    if (saldoSesudah < 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INSUFFICIENT_STOCK', message: `Stok tangki ${tk.kode} tidak cukup untuk koreksi keluar. Stok saat ini ${saldoSebelum} L.` });
+    }
+    if (saldoSesudah > Number(tk.kapasitas)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'KAPASITAS_TANGKI', message: `Koreksi masuk melebihi kapasitas tangki ${tk.kode}.` });
+    }
+
+    await client.query(
+      `UPDATE tangki SET stok_saat_ini = $1::numeric,
+         status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
+                       WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+                       WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
+                       ELSE 'normal'::stok_status END,
+         jenis_solar_id = CASE WHEN $1::numeric <= 0 THEN NULL ELSE jenis_solar_id END,
+         updated_at = NOW() WHERE id = $2`,
+      [saldoSesudah, tk.id]
+    );
+
+    const { rows } = await client.query(
+      `INSERT INTO stok_mutasi (tangki_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, referensi_tipe, referensi_id, keterangan)
+       VALUES ($1,$2,$3,$4,$5,'koreksi_stok',$6,$7) RETURNING *`,
+      [tk.id, jenis, jml, saldoSebelum, saldoSesudah, req.user.id, `Koreksi stok (${jenis}) oleh admin: ${alasanText}`]
+    );
+
+    await client.query('COMMIT');
+    await logAudit({
+      tipe: 'transaksi', aksi: 'koreksi', target: `Stok Tangki - ${tk.kode}`,
+      detail: { tangki_id: tk.id, tangki: tk.kode, jenis, jumlah: jml, saldo_sebelum: saldoSebelum, saldo_sesudah: saldoSesudah, alasan: alasanText },
+      req, refType: 'tangki', refId: tk.id, statusFrom: String(saldoSebelum), statusTo: String(saldoSesudah),
+      meta: { jenis, jumlah: jml, alasan: alasanText },
+    });
+    res.status(201).json({ message: 'Koreksi stok berhasil dicatat.', mutasi: rows[0], tangki: { id: tk.id, kode: tk.kode, stok_saat_ini: saldoSesudah } });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
 module.exports = router;

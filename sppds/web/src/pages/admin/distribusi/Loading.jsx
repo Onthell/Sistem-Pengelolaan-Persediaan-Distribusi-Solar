@@ -32,6 +32,18 @@ export default function MonitoringLoading() {
   const trukList = Array.isArray(selectedSpj?.truk_list) ? selectedSpj.truk_list : [];
   const isMultiTruck = trukList.length > 1;
   const loadedTrukIds = new Set(rows.filter((l) => l.spj_id === form.spj_id && ['menunggu', 'proses', 'selesai'].includes(l.status)).map((l) => l.truk_id).filter(Boolean));
+
+  const batalLoading = async (l) => {
+    const alasan = prompt('Alasan pembatalan/reversal loading (wajib, min 5 karakter):');
+    if (!alasan || alasan.trim().length < 5) return;
+    if (!confirm('Batalkan loading ini? Stok tangki akan dikembalikan dan pengiriman (jika belum berangkat) dibatalkan.')) return;
+    try {
+      await run('put', `/api/loading/${l.id}/batal`, { alasan: alasan.trim() });
+      setAlert({ type: 'success', msg: 'Loading dibatalkan dan stok direversal.' });
+      setDetail(null);
+      refresh();
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
   const availableTruks = trukList.filter((t) => !loadedTrukIds.has(t.truk_id));
 
   const save = async (e) => {
@@ -182,6 +194,7 @@ export default function MonitoringLoading() {
               </div>
             </div>
             <div className="modal-foot">
+              {detail.status === 'selesai' && <button type="button" className="btn btn-danger" disabled={busy} onClick={() => batalLoading(detail)}>Batalkan / Reversal</button>}
               <button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button>
             </div>
           </div>

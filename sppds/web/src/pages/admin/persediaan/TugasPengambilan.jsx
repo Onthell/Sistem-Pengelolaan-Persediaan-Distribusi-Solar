@@ -36,6 +36,18 @@ function DetailModal({ id, onClose, onRefresh }) {
     } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
   };
 
+  const batalVerifikasi = async () => {
+    const alasanB = prompt('Alasan reversal pembatalan tugas terverifikasi (wajib, min 5 karakter):');
+    if (!alasanB || alasanB.trim().length < 5) return;
+    if (!confirm('Batalkan tugas terverifikasi ini? Penerimaan terkait akan dibatalkan dan stok tangki akan direversal.')) return;
+    try {
+      const r = await run('put', `/api/tugas-pengambilan/${id}/batal-verifikasi`, { alasan: alasanB.trim() });
+      setAlert({ type: 'success', msg: r?.message || 'Tugas dibatalkan dan stok direversal.' });
+      await refresh();
+      onRefresh?.();
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+
   if (!id) return null;
   return (
     <div className="modal-overlay open" onClick={onClose}>
@@ -99,7 +111,8 @@ function DetailModal({ id, onClose, onRefresh }) {
           
         </div>
         <div className="modal-foot">
-          {t && ['menunggu_berangkat','berangkat','tiba_supplier'].includes(t.status) && <button className="btn btn-danger" onClick={batal}>Batalkan Tugas</button>}
+          {t && canBatalTugas(t.status) && <button className="btn btn-danger" onClick={batal}>Batalkan Tugas</button>}
+          {t && canReversalVerifikasiTugas(t.status) && <button className="btn btn-danger" onClick={batalVerifikasi}>Batalkan / Reversal Verifikasi</button>}
           <button className="btn btn-secondary" onClick={onClose}>Tutup</button>
         </div>
       </div>
@@ -483,31 +496,13 @@ export default function TugasPengambilanAdmin() {
               </div>
                  {form.langsung_verifikasi && (
                    <div style={{ marginTop: 8, padding: 10, border: '1px dashed var(--border)', borderRadius: 6 }}>
-                     <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Bukti Pengambilan (opsional)</div>
-                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 8 }}>
-                       Wajib upload nota/serah terima dari supplier untuk langsung verifikasi.
-                     </div>
-                     {buktiUrl ? (
-                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                         <a className="btn btn-secondary btn-sm" href={buktiUrl} target="_blank" rel="noreferrer">Lihat Bukti</a>
-                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setBuktiUrl('')}>Hapus</button>
-                       </div>
-                     ) : (
-                       <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                         {uploadingBukti ? 'Mengunggah...' : 'Pilih File Bukti'}
-                         <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} disabled={uploadingBukti}
-                           onChange={async (e) => {
-                             const file = e.target.files?.[0];
-                             if (!file) return;
-                             setUploadingBukti(true);
-                             try {
-                               const r = await api.upload('/api/upload', file);
-                               setBuktiUrl(r.url);
-                             } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
-                             finally { setUploadingBukti(false); e.target.value = ''; }
-                           }} />
-                       </label>
-                     )}
+                     <BuktiUpload
+                       label="Bukti Pengambilan (Nota/Serah Terima) *"
+                       value={buktiUrl || ''}
+                       onChange={(url) => setBuktiUrl(url)}
+                       allowClear={true}
+                       hint="Wajib upload nota/serah terima dari supplier untuk langsung verifikasi."
+                     />
                    </div>
                  )}
             </div>

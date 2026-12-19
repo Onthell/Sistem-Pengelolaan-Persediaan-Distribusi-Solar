@@ -31,16 +31,26 @@ export function exportCSV(filename, headers, rows) {
  * Unduh tabel sebagai Excel .xlsx (2 sheet maks.: Data + Ringkasan).
  * SheetJS di-import dinamis supaya tidak membebani bundle utama.
  */
-export async function exportXLSX(filename, headers, rows, extraSheets = {}) {
+export async function exportXLSX(filename, headers, rows, extraSheets = {}, options = {}) {
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
   const aoa = [headers, ...rows.map((r) => r.map((v) => (v === '' ? null : v)))];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = headers.map((h, i) => ({
-    wch: Math.min(40, Math.max(8, String(h).length + 2, ...rows.map((r) => String(r[i] ?? '').length + 2))),
+    wch: Math.min(42, Math.max(10, String(h).length + 2, ...rows.map((r) => String(r[i] ?? '').length + 2))),
   }));
+  if (rows.length > 0) {
+    ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: Math.max(0, headers.length - 1) } }) };
+  }
   XLSX.utils.book_append_sheet(wb, ws, 'Data');
+
+  if (options.metadata) {
+    const metaRows = Object.entries(options.metadata).map(([k,v]) => [k, v ?? '']);
+    const wsMeta = XLSX.utils.aoa_to_sheet([['Field','Value'], ...metaRows]);
+    wsMeta['!cols'] = [{wch:24},{wch:50}];
+    XLSX.utils.book_append_sheet(wb, wsMeta, 'Metadata');
+  }
 
   Object.entries(extraSheets).forEach(([name, rows2]) => {
     const ws2 = XLSX.utils.aoa_to_sheet(rows2.map((r) => r.map((v) => (v === '' ? null : v))));

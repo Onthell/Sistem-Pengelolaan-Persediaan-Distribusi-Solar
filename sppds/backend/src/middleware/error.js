@@ -2,12 +2,12 @@ const { MulterError } = require('multer');
 
 /** Central error handler — consistent { error, message, details? } shape */
 function notFound(req, res) {
-  res.status(404).json({ error: 'NOT_FOUND', message: `Endpoint ${req.method} ${req.originalUrl} tidak ditemukan.` });
+  res.status(404).json({ error: 'NOT_FOUND', message: `Endpoint ${req.method} ${req.originalUrl} tidak ditemukan.`, requestId: req.requestId || undefined });
 }
 
 function errorHandler(err, req, res, next) {
   // eslint-disable-next-line no-console
-  console.error('[ERROR]', err);
+  console.error('[ERROR]', { requestId: req.requestId, method: req.method, path: req.originalUrl, message: err?.message, code: err?.code, stack: err?.stack });
   if (res.headersSent) return next(err);
 
   if (err.type === 'entity.parse.failed') {
@@ -28,6 +28,7 @@ function errorHandler(err, req, res, next) {
     error: err.error || 'INTERNAL_ERROR',
     message: err.message || 'Terjadi kesalahan pada server.',
     details: err.details || undefined,
+    requestId: req.requestId || undefined,
   });
 }
 

@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { NAV, ROLE_LABEL } from '../../nav';
 import { Icon } from '../ui/Icon';
 import { api } from '../../api/client';
+import { ensurePushSubscription, askAndSubscribePush } from '../../lib/push';
 
 const BOTTOM_NAV = {
   kapten: [
@@ -37,6 +38,8 @@ export default function MobileShell() {
   const location = useLocation();
   const [notif, setNotif] = useState({ data: [], unread: 0 });
   const [openNotif, setOpenNotif] = useState(false);
+  const [pushPerm, setPushPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+  const [online, setOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
 
   const role = user?.role;
   const bottomNav = BOTTOM_NAV[role] || [];
@@ -49,11 +52,20 @@ export default function MobileShell() {
     let t;
     const load = () => { api.get('/api/notifications').then(setNotif).catch(() => {}); };
     load();
+    ensurePushSubscription().catch(() => {});
     t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, [user]);
 
   useEffect(() => { setOpenNotif(false); }, [location.pathname]);
+
+  useEffect(() => {
+    const up = () => setOnline(true);
+    const down = () => setOnline(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
+  }, []);
 
   const initials = (user?.nama || '??').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
@@ -72,9 +84,9 @@ export default function MobileShell() {
           <span>{ROLE_LABEL[role] || role}</span>
         </div>
         <div className="m-appbar-spacer" />
-        <button className="m-appbar-icon" onClick={() => setOpenNotif((v) => !v)} aria-label="Notifikasi" style={{ background: 'none', border: 'none' }}>
+        <button className="m-appbar-icon" onClick={() => setOpenNotif((v) => !v)} aria-label="Notifikasi" style={{ background: 'none', border: 'none', position: 'relative' }}>
           <Icon name="bell" size={17} />
-          {notif.unread > 0 && <span className="dot" />}
+          {notif.unread > 0 && <span style={{ position:'absolute', top:-2, right:-2, minWidth:16, height:16, borderRadius:999, background:'#dc2626', color:'#fff', fontSize:9, lineHeight:'16px', textAlign:'center', padding:'0 3px', fontWeight:700 }}>{notif.unread > 99 ? '99+' : notif.unread}</span>}
         </button>
         <button type="button" className="m-appbar-icon" onClick={() => navigate('/' + role + '/profil')} aria-label="Buka profil" title="Profil" style={{ background: 'none', border: 'none', padding: 0 }}>
           <div style={{ width: 28, height: 28, borderRadius: '50%', overflow: 'hidden', background: 'rgba(255,255,255,0.18)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, border: '1px solid rgba(255,255,255,0.28)' }}>
@@ -83,6 +95,11 @@ export default function MobileShell() {
         </button>
 
       </header>
+      {!online && (
+        <div style={{ background:'#b45309', color:'#fff', fontSize:12, padding:'8px 12px', textAlign:'center', fontWeight:600 }}>
+          Mode offline ? koneksi terputus. Beberapa data mungkin tidak terbaru.
+        </div>
+      )}
 
       {openNotif && (
         <>
@@ -91,11 +108,14 @@ export default function MobileShell() {
             <div className="notif-head" style={{ gap: 8 }}>
               <strong>Notifikasi</strong>
               <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+                {('Notification' in window && pushPerm === 'default') && <button onClick={async () => { const r = await askAndSubscribePush().catch(e=>({ok:false,reason:e.message})); setPushPerm(typeof Notification!=='undefined'?Notification.permission:'unsupported'); if(!r?.ok && r?.reason==='denied') alert('Izin notifikasi diblokir browser. Aktifkan dari pengaturan browser situs ini.'); else if(!r?.ok && r?.reason==='no_key') alert('Push server belum dikonfigurasi (VAPID).'); }} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: 11, fontWeight: 600, padding: '4px 0' }}>Aktifkan Push</button>}
+                {('Notification' in window && pushPerm === 'denied') && <span style={{ fontSize: 11, color: '#b45309' }}>Push diblokir browser</span>}
                 <button onClick={() => api.put('/api/notifications/read-all').then(() => api.get('/api/notifications').then(setNotif).catch(() => {}))} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: 11, fontWeight: 600, padding: '4px 0' }}>Tandai dibaca</button>
                 <button onClick={() => setOpenNotif(false)} aria-label="Tutup notifikasi" style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 18, lineHeight: 1, padding: '2px 4px', cursor: 'pointer' }}>�</button>
               </div>
             </div>
             <div style={{ overflowY: 'auto', minHeight: 0, WebkitOverflowScrolling: 'touch' }}>
+              {notif.data.length > 0 && <div style={{ padding: '6px 12px', fontSize: 11, color: 'var(--text-faint)', borderBottom: '1px solid var(--line)' }}>{notif.unread} belum dibaca</div>}
               {notif.data.length === 0 && <div style={{ padding: 14, fontSize: 12, color: 'var(--text-faint)' }}>Tidak ada notifikasi.</div>}
               {notif.data.map((n) => {
                 const refreshNotif = () => api.get('/api/notifications').then(setNotif).catch(() => {});

@@ -4,6 +4,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { menuGate } = require('../middleware/permission');
 const { nextNomor, getSettings, notifOn, notifyRole } = require('../helpers');
 const { transaksiAudit, logAudit } = require('../audit');
+const { assertTransition } = require('../helpers/statusTransitions');
 
 const router = Router();
 router.use(requireAuth);
@@ -267,6 +268,7 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
 });
 
 /** PUT /:id/status — transisi jalur utamanya dari dashboard kapten/loading; di sini terbatas */
+/** PUT /:id/status - transisi manual terbatas (jalur utama tetap via loading/pengiriman). */
 router.put('/:id/status', requireRole('admin', 'supir'), async (req, res, next) => {
   try {
     const { status } = req.body || {};
@@ -291,24 +293,17 @@ router.put('/:id/status', requireRole('admin', 'supir'), async (req, res, next) 
     }
     const old = await db.query('SELECT status, nomor FROM spj WHERE id = $1', [req.params.id]);
     if (!old.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
+    const err = assertTransition('spj', old.rows[0].status, status);
+    if (err) return res.status(409).json(err);
+    if (old.rows[0].status === status) return res.json({ ...old.rows[0], id: req.params.id });
     const { rows } = await db.query('UPDATE spj SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [status, req.params.id]);
-    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `SPJ — ${rows[0].nomor || old.rows[0].nomor}`, req,
+    await logAudit({ tipe: 'transaksi', aksi: 'status', target: `SPJ - ${rows[0].nomor || old.rows[0].nomor}`, req,
       refType: 'spj', refId: req.params.id, statusFrom: old.rows[0].status, statusTo: status,
       meta: { nomor: rows[0].nomor } });
     res.json(rows[0]);
   } catch (e) { next(e); }
 });
 
-/** PUT /:id/batal — batalkan SPJ.
- *
- *  Dua jalur:
- *  1. Sebelum truk berangkat (belum ada stok keluar): antrean loading dihapus.
- *  2. Setelah loading selesai tetapi truk BELUM berangkat: stok yang sudah keluar
- *     dikembalikan penuh ke tangki asal lewat mutasi 'pengembalian', lalu baris
- *     loading dihapus agar antrean Jetty tidak menyisakan data.
- *
- *  Setelah truk berangkat / tiba / selesai, pembatalan ditolak karena isi tangki
- *  truk tidak lagi dapat dipastikan sama dengan saat loading. */
 router.put('/:id/batal', requireRole('admin'), async (req, res, next) => {
   const client = await db.connect();
   try {
@@ -410,6 +405,12 @@ router.put('/:id/batal', requireRole('admin'), async (req, res, next) => {
 /** Detail fills: segel & kualitas (dipakai supir/kapten saat serah terima) */
 router.put('/:id/detail', requireRole('admin', 'jetty', 'supir'), async (req, res, next) => {
   try {
+    const cur = await db.query('SELECT id, status, supir_id FROM spj WHERE id = $1', [req.params.id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
+    const spjCur = cur.rows[0];
+    if (spjCur.status === 'dibatalkan') {
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'SPJ yang sudah dibatalkan tidak bisa diubah.' });
+    }
     if (req.user.role === 'supir') {
       const own = await db.query(
         `SELECT 1 FROM spj s
@@ -422,6 +423,10 @@ router.put('/:id/detail', requireRole('admin', 'jetty', 'supir'), async (req, re
       if (!own.rows[0]) return res.status(403).json({ error: 'FORBIDDEN', message: 'SPJ ini bukan milik Anda.' });
     }
     const body = req.body || {};
+    const onlySigner = Object.keys(body).every((k) => ['penanggung_jawab'].includes(k));
+    if (spjCur.status === 'selesai' && !onlySigner) {
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'SPJ yang sudah selesai tidak bisa diubah (kecuali penanggung jawab cetak).' });
+    }
     const num = (v) => { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
     const nomor_segel_atas = body.nomor_segel_atas;
     const nomor_segel_bawah = body.nomor_segel_bawah;

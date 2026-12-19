@@ -32,6 +32,10 @@ function redact(obj) {
 async function logAudit({ tipe, aksi, target, detail, req, user, sukses = true, refType, refId, statusFrom, statusTo, actorRole, meta }) {
   try {
     const u = user || req?.user || {};
+    const requestId = req?.requestId || req?.headers?.['x-request-id'] || null;
+    const metaOut = (meta && typeof meta === 'object' && !Array.isArray(meta)) ? { ...meta } : (meta != null ? { value: meta } : {});
+    if (requestId && !metaOut.requestId) metaOut.requestId = String(requestId).slice(0, 100);
+    const metaJson = Object.keys(metaOut).length ? JSON.stringify(metaOut) : null;
     await db.query(
       `INSERT INTO audit_log (tipe, aksi, target, detail, user_id, user_nama, ip, sukses, ref_type, ref_id, status_from, status_to, actor_role, meta)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)`,
@@ -40,12 +44,12 @@ async function logAudit({ tipe, aksi, target, detail, req, user, sukses = true, 
         detail != null ? JSON.stringify(detail) : null,
         u.id || null, u.nama || u.username || null, clientIp(req), sukses,
         refType || null, refId || null, statusFrom || null, statusTo || null,
-        actorRole || u.role || null, meta != null ? JSON.stringify(meta) : null,
+        actorRole || u.role || null, metaJson,
       ]
     );
   } catch (e) {
     // eslint-disable-next-line no-console
-    console.error('audit log error:', e.message);
+    console.error('audit log error:', e.message, { requestId: req?.requestId });
   }
 }
 

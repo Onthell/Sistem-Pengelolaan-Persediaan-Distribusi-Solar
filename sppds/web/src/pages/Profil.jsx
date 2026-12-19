@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
 import { PageHead, Alert } from '../components/ui/common';
 import { Icon } from '../components/ui/Icon';
+import { askAndSubscribePush, ensurePushSubscription } from '../lib/push';
 
 const ROLE_LABEL = {
   super_admin: 'Super Admin',
@@ -58,6 +59,9 @@ export default function Profil() {
   const [sessions, setSessions] = useState([]);
   const [sessionMeta, setSessionMeta] = useState({ legacy_session: false });
   const [notifPrefs, setNotifPrefs] = useState([]);
+  const [pushSubs, setPushSubs] = useState([]);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushPerm, setPushPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const [notifBusy, setNotifBusy] = useState(false);
   const [deactOpen, setDeactOpen] = useState(false);
   const [deactPass, setDeactPass] = useState('');
@@ -72,6 +76,7 @@ export default function Profil() {
     api.get('/api/auth/login-history').then((r) => setLoginHistory(r?.data || [])).catch(() => {});
     api.get('/api/auth/sessions').then((r) => { setSessions(r?.data || []); setSessionMeta({ legacy_session: !!r?.legacy_session }); }).catch(() => {});
     api.get('/api/auth/notification-prefs').then((r) => setNotifPrefs(r?.data || [])).catch(() => {});
+    api.get('/api/notifications/push/subscriptions').then((r) => setPushSubs(r?.data || [])).catch(() => {});
   }, []);
 
   const switchTab = (t) => { setTab(t); setAlert(null); };
@@ -305,6 +310,7 @@ export default function Profil() {
       )}
 
       {tab === 'notifikasi' && (
+        <>
         <div className="card card-pad">
           <div className="card-head"><div><h3>Notifikasi Pribadi</h3><div className="desc">Atur notifikasi yang ingin Anda terima di akun ini (server-side)</div></div></div>
           {!notifPrefs.length ? <div className="faint" style={{ fontSize: 12 }}>Preferensi notifikasi tidak tersedia.</div> : (
@@ -324,6 +330,42 @@ export default function Profil() {
             <button className="btn btn-primary" disabled={notifBusy} onClick={saveNotifPrefs}><Icon name="check" size={14} />{notifBusy ? 'Menyimpan...' : 'Simpan Preferensi Notifikasi'}</button>
           </div>
         </div>
+
+        <div className="card" style={{ marginTop: 14 }}>
+          <div className="card-head" style={{ alignItems:'flex-start', gap:10, flexWrap:'wrap' }}>
+            <div>
+              <h3>Perangkat Push Notifikasi</h3>
+              <div className="desc">Daftar perangkat/browser yang terdaftar menerima push notifikasi. Push berguna untuk petugas lapangan saat aplikasi tidak dibuka.</div>
+            </div>
+            <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+              <button className="btn btn-secondary btn-sm" disabled={pushBusy} onClick={refreshPushSubs}>Muat Ulang</button>
+              <button className="btn btn-primary btn-sm" disabled={pushBusy} onClick={enablePushHere}><Icon name="bell" size={14} />{pushBusy ? 'Memproses...' : 'Aktifkan di Perangkat Ini'}</button>
+            </div>
+          </div>
+          <div className="card-body">
+            <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap', marginBottom:10, fontSize:12 }}>
+              <span className="faint">Status izin browser:</span>
+              <span className={pushPerm === 'granted' ? 'badge badge-success' : pushPerm === 'denied' ? 'badge badge-danger' : 'badge badge-warning'}>
+                {pushPerm === 'granted' ? 'Diizinkan' : pushPerm === 'denied' ? 'Diblokir' : pushPerm === 'default' ? 'Belum dipilih' : 'Tidak didukung'}
+              </span>
+              {pushPerm === 'denied' && <span className="faint">Ubah izin notifikasi situs ini dari pengaturan browser, lalu klik "Aktifkan di Perangkat Ini".</span>}
+            </div>
+            {!pushSubs.length ? <div className="faint" style={{ fontSize: 12 }}>Belum ada perangkat push terdaftar untuk akun ini.</div> : (
+              <div className="table-wrap"><table className="data-table">
+                <thead><tr><th>Terdaftar</th><th>Terakhir aktif</th><th>Perangkat</th><th>Aksi</th></tr></thead>
+                <tbody>{pushSubs.map((p) => (
+                  <tr key={p.id}>
+                    <td>{fmtDateTime(p.created_at)}</td>
+                    <td>{fmtDateTime(p.last_seen_at || p.created_at)}</td>
+                    <td style={{ fontSize: 11, maxWidth: 320, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={p.user_agent || ''}>{p.user_agent || '-'}</td>
+                    <td><button className="btn btn-secondary btn-sm" disabled={pushBusy} onClick={async ()=>{ if(!confirm('Hapus perangkat push ini?')) return; setPushBusy(true); try{ await api.del('/api/notifications/push/subscriptions/'+p.id); setPushSubs((prev)=>prev.filter(x=>x.id!==p.id)); } catch(err){ alert(err.message); } finally{ setPushBusy(false); } }}>Hapus</button></td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            )}
+          </div>
+        </div>
+        </>
       )}
 
       {tab === 'sesi' && (

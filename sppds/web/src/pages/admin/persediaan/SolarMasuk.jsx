@@ -25,6 +25,7 @@ export default function SolarMasuk() {
   const [show, setShow] = useState(false);
   const [detail, setDetail] = useState(null);
   const [tolakAlasan, setTolakAlasan] = useState('');
+  const [batalAlasan, setBatalAlasan] = useState('');
   const [form, setForm] = useState({ tanggal: new Date().toISOString().slice(0, 10), supplier_id: '', jenis_solar_id: '', tangki_id: '', jumlah: '', nomor_dokumen: '', keterangan: '' });
   const [supplierText, setSupplierText] = useState('');
   const [supplierOpen, setSupplierOpen] = useState(false);
@@ -107,6 +108,19 @@ export default function SolarMasuk() {
     } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
   };
 
+  const batalValidasi = async (p) => {
+    const alasan = batalAlasan.trim();
+    if (alasan.length < 5) { setAlert({ type: 'danger', msg: 'Alasan pembatalan/koreksi wajib diisi (minimal 5 karakter).' }); return; }
+    if (!confirm(`Batalkan penerimaan ${p.nomor}? Stok tangki akan dikembalikan (reversal mutasi).`)) return;
+    try {
+      await run('put', `/api/penerimaan/${p.id}/batal-validasi`, { alasan });
+      setAlert({ type: 'success', msg: 'Penerimaan dibatalkan dan stok dikembalikan.' });
+      setDetail(null);
+      setBatalAlasan('');
+      refresh();
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+
   const tolakLangsung = async (p) => {
     const alasan = tolakAlasan.trim();
     if (alasan.length < 3) { setAlert({ type: 'danger', msg: 'Alasan penolakan wajib diisi (minimal 3 karakter).' }); return; }
@@ -134,7 +148,7 @@ export default function SolarMasuk() {
               <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier / Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Petugas</th><th>Status</th></tr></thead>
               <tbody>{rows.map((p) => (
                 <tr key={p.id}>
-                  <td><strong className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setAlert(null); }}>{p.nomor}</button></strong></td>
+                  <td><strong className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setBatalAlasan(''); setAlert(null); }}>{p.nomor}</button></strong></td>
                   <td>{fmtDate(p.tanggal)}</td>
                   <td>{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '�') : (p.supplier || '�')}{p.sumber_penerimaan === 'sumber_tidak_resmi' && p.nama_pemilik_kapal ? <div className="faint" style={{ fontSize: 11 }}>{p.nama_pemilik_kapal}</div> : null}</td>
                   <td>{p.jenis_solar}</td>
@@ -255,14 +269,24 @@ export default function SolarMasuk() {
                 <div><div className="faint" style={{ fontSize: 11 }}>Dicatat Oleh</div><div>{detail.petugas_jetty_name || detail.created_by || '—'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Divalidasi Oleh</div><div>{detail.diverifikasi_oleh_nama || '�'}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '—'}</div></div>
-                {detail.bukti_pembelian && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Bukti Pembelian</div><div><a href={detail.bukti_pembelian} target="_blank" rel="noreferrer" style={{ fontWeight: 700 }}>Lihat bukti</a></div></div>}
+                {detail.bukti_pembelian && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Bukti Pembelian</div><BuktiPreview url={detail.bukti_pembelian} label="Bukti pembelian" /></div>}
               </div>
 
-              {detail.status === 'menunggu_validasi_admin' && detail.sumber_penerimaan === 'sumber_tidak_resmi' && (
+              {canValidasiLangsung(detail.status, detail.sumber_penerimaan) && (
                 <div style={{ marginTop: 16, padding: 12, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--n-50)' }}>
                   <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Validasi Jalur B (Admin)</div>
                   <Field label="Alasan penolakan (wajib jika ditolak)">
                     <textarea value={tolakAlasan} onChange={(e) => setTolakAlasan(e.target.value)} placeholder="Isi alasan jika penerimaan akan ditolak" />
+                  </Field>
+                </div>
+              )}
+
+              {canBatalValidasiPenerimaan(detail.status, !!detail.tugas_pengambilan_id) && (
+                <div style={{ marginTop: 16, padding: 12, border: '1px solid rgba(220,38,38,0.2)', borderRadius: 8, background: 'rgba(220,38,38,0.03)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, color: 'var(--danger)' }}>Batalkan / Reversal Penerimaan</div>
+                  <div className="faint" style={{ fontSize: 12, marginBottom: 8 }}>Aksi ini akan membuat mutasi keluar (reversal) dan mengembalikan stok tangki. Riwayat lama tidak dihapus.</div>
+                  <Field label="Alasan pembatalan/koreksi (wajib)">
+                    <textarea value={batalAlasan} onChange={(e) => setBatalAlasan(e.target.value)} placeholder="Contoh: data penerimaan salah input / bukti tidak valid" />
                   </Field>
                 </div>
               )}
@@ -275,14 +299,17 @@ export default function SolarMasuk() {
             <div className="modal-foot" style={{ justifyContent: 'space-between' }}>
               <button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {detail.status === 'menunggu_validasi_admin' && detail.sumber_penerimaan === 'sumber_tidak_resmi' && (
+                {canTolakLangsung(detail.status, detail.sumber_penerimaan) && (
                   <>
                     <button type="button" className="btn btn-danger" disabled={busy} onClick={() => tolakLangsung(detail)}><Icon name="x" size={14} />Tolak</button>
                     <button type="button" className="btn btn-primary" disabled={busy} onClick={() => validasiLangsung(detail)}><Icon name="check" size={14} />Validasi</button>
                   </>
                 )}
-                {(detail.status === 'dikonfirmasi' || detail.status === 'menunggu') && detail.sumber_penerimaan !== 'sumber_tidak_resmi' && (
+                {canValidasiPenerimaan(detail.status, detail.sumber_penerimaan) && (
                   <button type="button" className="btn btn-primary" disabled={busy} onClick={() => validate(detail)}><Icon name="check" size={14} />Validasi</button>
+                )}
+                {detail.status === 'tervalidasi' && !detail.tugas_pengambilan_id && (
+                  <button type="button" className="btn btn-danger" disabled={busy} onClick={() => batalValidasi(detail)}><Icon name="x" size={14} />Batalkan / Reversal</button>
                 )}
               </div>
             </div>

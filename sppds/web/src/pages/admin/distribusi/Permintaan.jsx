@@ -133,7 +133,7 @@ export default function Permintaan() {
                   <td><StatusBadge status={p.status} /></td>
                   <td>{p.spj && p.spj !== null && p.spj.status !== 'draft' ? <a href={`/admin/spj?id=${p.spj.id}`} className="mono">{p.spj.nomor}</a> : '�'}</td>
                   <td><div className="td-actions">
-                    {(p.status === 'baru' || p.status === 'stok_kurang') && <button className="btn btn-secondary btn-sm" onClick={() => cekStok(p)}><Icon name="gauge" size={12} />Cek Stok</button>}
+                    {canCekStokPermintaan(p.status) && (p.status === 'baru' || p.status === 'stok_kurang') && <button className="btn btn-secondary btn-sm" onClick={() => cekStok(p)}><Icon name="gauge" size={12} />Cek Stok</button>}
                     {(p.status === 'stok_cukup' || p.status === 'diproses') && <button className="btn btn-primary btn-sm" onClick={() => { setSpjForm(p); setAlert(null); }}><Icon name="list" size={12} />Buat SPJ</button>}
                   </div></td>
                 </tr>
@@ -156,7 +156,7 @@ export default function Permintaan() {
                   <div><div className="k">Butuh</div><div className="v">{fmtDate(p.tanggal_dibutuhkan)}</div></div>
                   <div><div className="k">SPJ</div><div className="v">{p.spj && p.spj.status !== 'draft' ? <a href={`/admin/spj?id=${p.spj.id}`} className="mono">{p.spj.nomor}</a> : '�'}</div></div>
                 </div>
-                {(p.status === 'baru' || p.status === 'stok_kurang' || p.status === 'stok_cukup' || p.status === 'diproses') && (
+                {(canCekStokPermintaan(p.status) || canBuatSpjPermintaan(p.status)) && (
                   <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {(p.status === 'baru' || p.status === 'stok_kurang') && <button className="btn btn-secondary btn-sm" onClick={() => cekStok(p)}><Icon name="gauge" size={12} />Cek Stok</button>}
                     {(p.status === 'stok_cukup' || p.status === 'diproses') && <button className="btn btn-primary btn-sm" onClick={() => { setSpjForm(p); setAlert(null); }}><Icon name="list" size={12} />Buat SPJ</button>}

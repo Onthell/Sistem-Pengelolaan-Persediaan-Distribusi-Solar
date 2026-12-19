@@ -16,7 +16,7 @@ CREATE TYPE user_role AS ENUM (
 );
 
 CREATE TYPE penerimaan_status AS ENUM (
-  'menunggu', 'dikonfirmasi', 'tervalidasi', 'ditolak', 'menunggu_validasi_admin'
+  'menunggu', 'dikonfirmasi', 'tervalidasi', 'ditolak', 'menunggu_validasi_admin', 'dibatalkan'
 );
 
 CREATE TYPE sumber_penerimaan_type AS ENUM (
@@ -36,7 +36,7 @@ CREATE TYPE spj_status AS ENUM (
 );
 
 CREATE TYPE loading_status AS ENUM (
-  'menunggu', 'proses', 'selesai'
+  'menunggu', 'proses', 'selesai', 'dibatalkan'
 );
 
 CREATE TYPE pengiriman_status AS ENUM (
@@ -63,6 +63,7 @@ CREATE TABLE users (
   telepon       VARCHAR(20),
   email         VARCHAR(100),
   is_active     BOOLEAN DEFAULT TRUE,
+  must_change_password BOOLEAN DEFAULT FALSE,
   created_at    TIMESTAMPTZ DEFAULT NOW(),
   updated_at    TIMESTAMPTZ DEFAULT NOW()
 );
@@ -509,3 +510,22 @@ CREATE UNIQUE INDEX idx_account_requests_pending_email ON account_requests(email
 -- Kebijakan "1 email = 1 akun" ditegakkan di level aplikasi (submit/approve).
 
 COMMIT;
+
+-- ============================================================
+-- 1 email = 1 akun (case-insensitive)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_lower ON users (lower(trim(email))) WHERE email IS NOT NULL AND trim(email) <> '';
+
+-- PASSWORD RESET TOKENS (self-service forgot password)
+-- ============================================================
+CREATE TABLE password_reset_tokens (
+  id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash  VARCHAR(128) NOT NULL UNIQUE,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  requested_ip VARCHAR(60),
+  user_agent  TEXT,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX idx_password_reset_tokens_user ON password_reset_tokens(user_id);
+CREATE INDEX idx_password_reset_tokens_expires ON password_reset_tokens(expires_at);

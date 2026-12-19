@@ -1,0 +1,10 @@
+{
+  "name": "sppds",
+  "private": true,
+  "scripts": {
+    "check:backend": "npm --prefix backend run check",
+    "build:web": "npm --prefix web run build",
+    "check": "npm --prefix backend run check && npm --prefix web run build",
+    "smoke": "npm --prefix backend run smoke"
+  }
+}

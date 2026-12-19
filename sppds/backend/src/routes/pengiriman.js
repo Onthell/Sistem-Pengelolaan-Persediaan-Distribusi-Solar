@@ -5,6 +5,7 @@ const { menuGate } = require('../middleware/permission');
 const { transaksiAudit, logAudit } = require('../audit');
 const { notifyRole, getSettings, calcSelisih } = require('../helpers');
 const { notifyRoles, dayBucket } = require('../services/notifications');
+const { assertTransition } = require('../helpers/statusTransitions');
 
 const router = Router();
 router.use(requireAuth);
@@ -96,10 +97,8 @@ router.put('/:id/berangkat', requireRole('supir', 'admin'), async (req, res, nex
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Pengiriman ini bukan milik Anda.' });
     }
-    if (rows[0].status !== 'belum_berangkat') {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'INVALID_STATE', message: `Status "${rows[0].status}" tidak bisa konfirmasi berangkat.` });
-    }
+    const tr = assertTransition('pengiriman', rows[0].status, 'dalam_perjalanan');
+    if (tr) { await client.query('ROLLBACK'); return res.status(409).json(tr); }
     const updated = await client.query(
       `UPDATE pengiriman SET status = 'dalam_perjalanan', waktu_berangkat = NOW() WHERE id = $1 RETURNING *`,
       [req.params.id]
@@ -135,10 +134,8 @@ router.put('/:id/konfirmasi-tiba', requireRole('supir', 'admin'), async (req, re
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah diterima harus angka lebih besar dari 0.' });
     }
-    if (rows[0].status !== 'dalam_perjalanan') {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'INVALID_STATE', message: `Status "${rows[0].status}" tidak bisa konfirmasi tiba.` });
-    }
+    const trTiba = assertTransition('pengiriman', rows[0].status, 'tiba');
+    if (trTiba) { await client.query('ROLLBACK'); return res.status(409).json(trTiba); }
 
     const ld = await client.query(
       `SELECT volume_aktual, volume_diminta FROM loading
@@ -148,7 +145,19 @@ router.put('/:id/konfirmasi-tiba', requireRole('supir', 'admin'), async (req, re
     );
     const volumeAcuan = ld.rows[0]?.volume_aktual != null ? Number(ld.rows[0].volume_aktual) : (ld.rows[0]?.volume_diminta != null ? Number(ld.rows[0].volume_diminta) : null);
     const settings = await getSettings();
-    const selisihInfo = volumeAcuan != null ? calcSelisih(volumeAcuan, jml, settings, selisih_alasan, selisih_bukti_url) : { selisih: null, status: null };
+    const selisihInfo = volumeAcuan != null ? calcSelisih(volumeAcuan, jml, settings, selisih_alasan, selisih_bukti_url) : { selisih: null, status: null, perluPenjelasan: false };
+    if (selisihInfo.perluPenjelasan) {
+      const wajibAlasan = String(settings?.selisih_wajib_alasan ?? '1') !== '0';
+      const wajibBukti = String(settings?.selisih_wajib_bukti ?? '0') !== '0';
+      if (wajibAlasan && !String(selisih_alasan || '').trim()) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Alasan selisih wajib diisi.' });
+      }
+      if (wajibBukti && !String(selisih_bukti_url || '').trim()) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Bukti selisih wajib diupload.' });
+      }
+    }
 
     const updated = await client.query(
       `UPDATE pengiriman SET status = 'tiba', waktu_tiba = NOW(), jumlah_diterima = $1, keterangan = COALESCE($2, keterangan),
@@ -228,10 +237,8 @@ router.put('/:id/selesai', requireRole('supir', 'admin'), async (req, res, next)
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'BUKTI_REQUIRED', message: 'Upload bukti tanda terima terlebih dahulu.' });
     }
-    if (d.status !== 'tiba') {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'INVALID_STATE', message: 'Konfirmasi tiba harus dilakukan sebelum selesai.' });
-    }
+    const trSelesai = assertTransition('pengiriman', d.status, 'selesai');
+    if (trSelesai) { await client.query('ROLLBACK'); return res.status(409).json(trSelesai); }
     const updated = await client.query(
       `UPDATE pengiriman SET status = 'selesai', completed_at = NOW() WHERE id = $1 RETURNING *`, [req.params.id]
     );
@@ -258,6 +265,104 @@ router.put('/:id/selesai', requireRole('supir', 'admin'), async (req, res, next)
     await client.query('ROLLBACK').catch(() => {});
     next(e);
   } finally { client.release(); }
+});
+
+
+/** Batalkan pengiriman (admin). Aman hanya untuk status belum_berangkat.
+ *  Jika loading selesai terkait sudah ada, admin harus gunakan reversal loading (agar stok ikut direversal).
+ */
+router.put('/:id/batal', requireRole('admin', 'super_admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    const alasan = String(req.body?.alasan || '').trim();
+    if (alasan.length < 5) return res.status(400).json({ error: 'VALIDATION', message: 'Alasan pembatalan wajib diisi (minimal 5 karakter).' });
+
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM pengiriman WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const d = rows[0];
+    if (!d) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' }); }
+
+    if (d.status !== 'belum_berangkat') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'INVALID_STATE',
+        message: `Pengiriman berstatus "${d.status}" tidak bisa dibatalkan otomatis. Untuk pengiriman yang sudah berangkat/tiba/selesai, gunakan proses koreksi manual/administratif.`
+      });
+    }
+
+    // Jika ada loading selesai terkait, wajib reversal loading agar stok konsisten.
+    const ld = await client.query(
+      `SELECT id, status FROM loading
+        WHERE spj_id = $1
+          AND ($2::uuid IS NULL OR truk_id = $2::uuid OR truk_id IS NULL)
+          AND ($3::uuid IS NULL OR supir_id = $3::uuid)
+          AND status = 'selesai'
+        ORDER BY completed_at DESC NULLS LAST, created_at DESC LIMIT 1`,
+      [d.spj_id, d.truk_id || null, d.supir_id || null]
+    );
+    if (ld.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'LOADING_REVERSAL_REQUIRED',
+        message: 'Pengiriman ini sudah memiliki loading selesai. Batalkan/reversal melalui menu Loading agar stok tangki ikut direversal dengan benar.',
+        loading_id: ld.rows[0].id,
+      });
+    }
+
+    await client.query(
+      `UPDATE pengiriman SET status = 'dibatalkan', keterangan = COALESCE(keterangan,'') || $2, updated_at = NOW() WHERE id = $1`,
+      [d.id, (d.keterangan ? '\n' : '') + `[DIBATALKAN] ${alasan}`]
+    );
+
+    // Sesuaikan SPJ jika tidak ada pengiriman aktif lain
+    const aktif = await client.query(`SELECT status FROM pengiriman WHERE spj_id = $1 AND id <> $2 AND status <> 'dibatalkan'`, [d.spj_id, d.id]);
+    if (!aktif.rows[0]) {
+      await client.query(`UPDATE spj SET status = 'dijadwalkan', updated_at = NOW() WHERE id = $1 AND status NOT IN ('selesai','dibatalkan')`, [d.spj_id]);
+    }
+
+    await client.query('COMMIT');
+    await logAudit({
+      tipe: 'transaksi', aksi: 'status', target: `Pengiriman - ${d.spj_id}`, req,
+      refType: 'pengiriman', refId: d.id, statusFrom: d.status, statusTo: 'dibatalkan',
+      meta: { spj_id: d.spj_id, alasan },
+    });
+    res.json({ message: 'Pengiriman dibatalkan.', id: d.id });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
+
+
+/** Koreksi administratif pengiriman (admin). Tidak mengubah stok/status otomatis.
+ *  Dipakai untuk kasus pengiriman sudah berangkat/tiba/selesai yang butuh catatan koreksi.
+ */
+router.put('/:id/koreksi-admin', requireRole('admin', 'super_admin'), async (req, res, next) => {
+  try {
+    const alasan = String(req.body?.alasan || '').trim();
+    if (alasan.length < 5) return res.status(400).json({ error: 'VALIDATION', message: 'Catatan koreksi administratif wajib diisi (minimal 5 karakter).' });
+
+    const { rows } = await db.query('SELECT * FROM pengiriman WHERE id = $1', [req.params.id]);
+    const d = rows[0];
+    if (!d) return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' });
+
+    const stamp = new Date().toISOString();
+    const note = `[KOREKSI ADMIN ${stamp}] ${alasan}`;
+    const keterangan = [d.keterangan || '', note].filter(Boolean).join('\n');
+    const updated = await db.query(
+      `UPDATE pengiriman SET keterangan = $1, updated_at = NOW() WHERE id = $2 RETURNING *`,
+      [keterangan, d.id]
+    );
+
+    await logAudit({
+      tipe: 'transaksi', aksi: 'koreksi', target: `Pengiriman - ${d.spj_id || d.id}`, req,
+      refType: 'pengiriman', refId: d.id, statusFrom: d.status, statusTo: d.status,
+      meta: { spj_id: d.spj_id, alasan, mode: 'administratif_no_stock_change' },
+      detail: { alasan, mode: 'administratif_no_stock_change', status: d.status },
+    });
+
+    res.json({ message: 'Catatan koreksi administratif disimpan (tanpa perubahan stok/status).', data: updated.rows[0] });
+  } catch (e) { next(e); }
 });
 
 module.exports = router;

@@ -4,6 +4,8 @@ import { PageHead, Spinner, EmptyState, Alert, Field } from '../../components/ui
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
 import { api } from '../../api/client';
+import BuktiPreview from '../../components/ui/BuktiPreview';
+import BuktiUpload from '../../components/ui/BuktiUpload';
 
 function DetailModal({ id, onClose, onRefresh }) {
   const { data: t, loading, refresh } = useData(id ? `/api/tugas-pengambilan/${id}` : null, [id]);
@@ -89,7 +91,7 @@ function DetailModal({ id, onClose, onRefresh }) {
                 <div><div className="faint" style={{ fontSize: 11 }}>Jumlah Aktual</div><div>{t.jumlah_aktual != null ? `${fmtNum(t.jumlah_aktual)} L` : '—'}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{t.keterangan || '—'}</div></div>
                 {t.catatan_lapangan && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Catatan Lapangan</div><div>{t.catatan_lapangan}</div></div>}
-                {t.bukti_pengambilan_url && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Bukti Pengambilan</div><div><a href={t.bukti_pengambilan_url} target="_blank" rel="noreferrer">Lihat bukti</a></div></div>}
+                {t.bukti_pengambilan_url && <div className="span-2"><BuktiPreview url={t.bukti_pengambilan_url} label="Bukti Pengambilan" /></div>}
               </div>
               {t.keterangan_batal && (
                 <Alert type="danger">Alasan pembatalan: {t.keterangan_batal}</Alert>
@@ -103,11 +105,17 @@ function DetailModal({ id, onClose, onRefresh }) {
                 <form onSubmit={upload} className="card" style={{ padding: 12 }}>
                   <div style={{ fontWeight: 600, marginBottom: 8 }}>Upload Bukti Pengambilan</div>
                   <div className="form-grid">
-                    <Field label="Upload File Bukti (JPG/PNG/PDF, max 5MB)">
-                      <input type="file" accept="image/*,application/pdf" disabled={uploading} onChange={(e) => uploadFile(e.target.files?.[0])} />
-                      {uploading && <div className="faint" style={{ fontSize: 12, marginTop: 4 }}>Mengupload...</div>}
-                    </Field>
-                    <Field label="URL Bukti (otomatis dari upload atau tempel link)" required><input value={form.bukti_pengambilan_url} onChange={(e) => setForm({ ...form, bukti_pengambilan_url: e.target.value })} required placeholder="https://... atau /uploads/..." /></Field>
+                    <div className="span-2">
+                      <BuktiUpload
+                        label="Bukti Pengambilan (JPG/PNG/PDF, max 5MB)"
+                        value={form.bukti_pengambilan_url || ''}
+                        onChange={(url) => setForm((p) => ({ ...p, bukti_pengambilan_url: url }))}
+                      />
+                      <div className="field" style={{ marginTop: 8 }}>
+                        <label>URL Bukti (otomatis / tempel manual)</label>
+                        <input value={form.bukti_pengambilan_url} onChange={(e) => setForm({ ...form, bukti_pengambilan_url: e.target.value })} placeholder="https://... atau /uploads/..." />
+                      </div>
+                    </div>
                     <Field label="Jumlah Aktual (L)" required><input type="number" step="0.01" value={form.jumlah_aktual} onChange={(e) => setForm({ ...form, jumlah_aktual: e.target.value })} required /></Field>
                     <div className="span-2"><Field label="Catatan Lapangan"><input value={form.catatan_lapangan} onChange={(e) => setForm({ ...form, catatan_lapangan: e.target.value })} /></Field></div>
                   </div>

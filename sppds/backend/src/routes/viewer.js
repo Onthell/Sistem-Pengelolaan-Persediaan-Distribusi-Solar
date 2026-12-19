@@ -118,7 +118,7 @@ router.get('/laporan/persediaan', viewer, async (req, res, next) => {
 
 router.get('/laporan/pembelian', viewer, async (req, res, next) => {
   try {
-    const { tanggal_awal, tanggal_akhir } = req.query;
+    const { tanggal_awal, tanggal_akhir, status, q } = req.query;
     const { rows } = await db.query(`
       SELECT p.nomor, p.tanggal, sup.nama AS supplier, js.nama AS jenis_solar,
              t.kode AS tangki, p.jumlah, p.nomor_dokumen, p.status, p.confirmed_at, p.bukti_pembelian
@@ -128,7 +128,9 @@ router.get('/laporan/pembelian', viewer, async (req, res, next) => {
         LEFT JOIN tangki t ON t.id = p.tangki_id
        WHERE ($1::date IS NULL OR p.tanggal >= $1)
          AND ($2::date IS NULL OR p.tanggal <= $2)
-       ORDER BY p.tanggal DESC LIMIT 500`, [tanggal_awal || null, tanggal_akhir || null]);
+         AND ($3::text IS NULL OR p.status::text = $3)
+         AND ($4::text IS NULL OR (p.nomor ILIKE '%' || $4 || '%' OR sup.nama ILIKE '%' || $4 || '%' OR js.nama ILIKE '%' || $4 || '%'))
+       ORDER BY p.tanggal DESC LIMIT 500`, [tanggal_awal || null, tanggal_akhir || null, status || null, q || null]);
     const total = rows.filter((r) => r.status === 'tervalidasi').reduce((a, r) => a + Number(r.jumlah), 0);
     res.json({ ringkasan: { total_pembelian: total, jumlah_transaksi: rows.length }, data: rows, total: rows.length });
   } catch (e) { next(e); }
@@ -164,7 +166,7 @@ router.get('/laporan/penjualan', viewer, async (req, res, next) => {
 
 router.get('/laporan/penjualan-distribusi', viewer, async (req, res, next) => {
   try {
-    const { tanggal_awal, tanggal_akhir } = req.query;
+    const { tanggal_awal, tanggal_akhir, q, status } = req.query;
     const { rows } = await db.query(`
       SELECT sp.nomor AS spj_nomor, sp.tanggal_pengiriman AS tanggal, c.nama AS customer,
              js.nama AS jenis_solar,
@@ -197,7 +199,12 @@ router.get('/laporan/penjualan-distribusi', viewer, async (req, res, next) => {
        WHERE sp.status <> 'draft'
          AND ($1::date IS NULL OR sp.tanggal_pengiriman >= $1)
          AND ($2::date IS NULL OR sp.tanggal_pengiriman <= $2)
-       ORDER BY sp.tanggal_pengiriman DESC LIMIT 500`, [tanggal_awal || null, tanggal_akhir || null]);
+         AND ($3::text IS NULL OR sp.status::text = $3)
+         AND ($4::text IS NULL OR (
+           sp.nomor ILIKE '%' || $4 || '%' OR c.nama ILIKE '%' || $4 || '%' OR
+           js.nama ILIKE '%' || $4 || '%' OR tr.nomor_polisi ILIKE '%' || $4 || '%' OR sup.nama ILIKE '%' || $4 || '%'
+         ))
+       ORDER BY sp.tanggal_pengiriman DESC LIMIT 500`, [tanggal_awal || null, tanggal_akhir || null, status || null, q || null]);
     const selesai = rows.filter((r) => r.status === 'selesai').length;
     const berjalan = rows.filter((r) => !['selesai', 'dibatalkan'].includes(r.status)).length;
     const totalVolume = rows.reduce((a, r) => a + Number(r.jumlah_diterima || 0), 0);

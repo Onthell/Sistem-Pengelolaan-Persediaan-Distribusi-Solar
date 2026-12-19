@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useData, fmtNum, fmtDate, fmtDateTime, fmtListPlus } from '../../../hooks/useData';
+import { useAuth } from '../../../context/AuthContext';
+import { api } from '../../../api/client';
 import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
+import BuktiPreview from '../../../components/ui/BuktiPreview';
 import { Icon } from '../../../components/ui/Icon';
 
 function DetailRow({ label, value }) {
@@ -26,6 +29,7 @@ export function PengirimanDetailModal({ id, onClose }) {
           <button type="button" className="btn btn-ghost" onClick={onClose} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
         </div>
         <div className="modal-body">
+          {msg && <Alert type={msg.type}>{msg.text}</Alert>}
           {loading ? <Spinner /> : error ? <Alert type="danger">{error}</Alert> : !d ? <EmptyState title="Pengiriman tidak ditemukan" /> : (
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -47,16 +51,22 @@ export function PengirimanDetailModal({ id, onClose }) {
               <div className="card">
                 <div className="card-head" style={{ padding: '10px 12px 0' }}><div><h3 style={{ fontSize: 13 }}>Bukti Serah Terima</h3></div></div>
                 <div style={{ padding: '8px 12px 12px' }}>
-                  {d.bukti_tanda_terima ? (
-                    <a className="btn btn-secondary btn-sm" href={d.bukti_tanda_terima} target="_blank" rel="noreferrer"><Icon name="eye" size={12} />Lihat Bukti</a>
-                  ) : <span className="faint" style={{ fontSize: 12 }}>Belum ada bukti diupload.</span>}
+                  {d.bukti_tanda_terima ? <BuktiPreview url={d.bukti_tanda_terima} label="Bukti Tanda Terima" /> : <span className="faint" style={{ fontSize: 12 }}>Belum ada bukti diupload.</span>}
                 </div>
               </div>
             </div>
           )}
           
         </div>
-        <div className="modal-foot">
+        <div className="modal-foot" style={{ gap: 8, justifyContent: 'space-between' }}>
+          <div>
+            {d && user?.role === 'admin' && d.status === 'belum_berangkat' && (
+              <button type="button" className="btn btn-danger" disabled={busy} onClick={batalPengiriman}>{busy ? 'Memproses...' : 'Batalkan Pengiriman'}</button>
+            )}
+            {d && user?.role === 'admin' && ['dalam_perjalanan','tiba','selesai'].includes(d.status) && (
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={koreksiAdmin}>Koreksi Administratif</button>
+            )}
+          </div>
           <button type="button" className="btn btn-secondary" onClick={onClose}>Tutup</button>
         </div>
       </div>
@@ -68,7 +78,7 @@ export default function PengirimanBerjalan() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [status, setStatus] = useState('');
-  const { data, loading } = useData(`/api/pengiriman?status=${status}`, [status]);
+  const { data, loading, refresh } = useData(`/api/pengiriman?status=${status}`, [status]);
 
   const rows = data?.data || [];
 
@@ -134,7 +144,7 @@ export default function PengirimanBerjalan() {
         </div>
       )}
 
-      {id && <PengirimanDetailModal id={id} onClose={() => navigate('/admin/pengiriman')} />}
+      {id && <PengirimanDetailModal id={id} onClose={() => navigate('/admin/pengiriman')} onChanged={refresh} />}
     </div>
   );
 }

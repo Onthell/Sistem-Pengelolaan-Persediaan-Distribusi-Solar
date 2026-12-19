@@ -6,6 +6,7 @@ import { Icon } from '../../components/ui/Icon';
 import { usePerm } from '../../context/PermContext';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../api/client';
+import BuktiUpload from '../../components/ui/BuktiUpload';
 
 export default function JettyAntrian() {
   const { data, loading, refresh } = useData('/api/loading?status=');
@@ -100,15 +101,25 @@ export default function JettyAntrian() {
                       {perlu && (
                         <>
                           <div className="span-2"><div className="field"><label>Alasan Selisih {selisih !== null && Math.abs(selisih) > 0.0001 ? '(isi jika perlu penjelasan)' : ''}</label><textarea value={form.selisih_alasan} onChange={(e) => setForm({ ...form, selisih_alasan: e.target.value })} placeholder="Jelaskan penyebab selisih volume" /></div></div>
-                          <div className="span-2"><div className="field"><label>{String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? 'Bukti Selisih (wajib oleh pengaturan)' : 'Bukti Selisih (opsional)'}</label>
-                            <input type="file" accept="image/*,.pdf" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const r = await api.upload('/api/upload', f); setForm((p) => ({ ...p, selisih_bukti_url: r.url })); } catch (err) { setAlert({ type: 'danger', msg: err.message }); } }} />
-                            {form.selisih_bukti_url && <div style={{ marginTop: 4 }}><a href={form.selisih_bukti_url} target="_blank" rel="noreferrer">✓ Bukti terlampir</a></div>}
+                          <div className="span-2"><div className="field">
+                            <BuktiUpload
+                              label={String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? 'Bukti Selisih (wajib oleh pengaturan)' : 'Bukti Selisih (opsional)'}
+                              value={form.selisih_bukti_url || ''}
+                              accept="image/*,.pdf,application/pdf"
+                              allowClear={true}
+                              onChange={(url) => setForm((p) => ({ ...p, selisih_bukti_url: url }))}
+                            />
                           </div></div>
                         </>
                       )}
-                      <div className="span-2"><div className="field"><label>Bukti Serah Terima / Loading {finishing?.is_self_pickup ? '(disarankan untuk self-pickup)' : '(opsional)'}</label>
-                        <input type="file" accept="image/*,.pdf" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; try { const r = await api.upload('/api/upload', f); setForm((p) => ({ ...p, bukti_url: r.url })); } catch (err) { setAlert({ type: 'danger', msg: err.message }); } }} />
-                        {form.bukti_url && <div style={{ marginTop: 4 }}><a href={form.bukti_url} target="_blank" rel="noreferrer">✓ Bukti terlampir</a></div>}
+                      <div className="span-2"><div className="field">
+                        <BuktiUpload
+                          label={`Bukti Serah Terima / Loading ${finishing?.is_self_pickup ? '(disarankan untuk self-pickup)' : '(opsional)'}`}
+                          value={form.bukti_url || ''}
+                          accept="image/*,.pdf,application/pdf"
+                          allowClear={true}
+                          onChange={(url) => setForm((p) => ({ ...p, bukti_url: url }))}
+                        />
                       </div></div>
                       <div className="field"><label>Nomor Segel Atas</label><input value={form.nomor_segel_atas} onChange={(e) => setForm({ ...form, nomor_segel_atas: e.target.value })} /></div>
                       <div className="field"><label>Nomor Segel Bawah</label><input value={form.nomor_segel_bawah} onChange={(e) => setForm({ ...form, nomor_segel_bawah: e.target.value })} /></div>

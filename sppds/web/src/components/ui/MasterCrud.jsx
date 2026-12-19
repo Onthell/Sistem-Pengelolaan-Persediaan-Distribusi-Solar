@@ -121,6 +121,111 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
     e.target.value = '';
   };
 
+  const downloadTemplate = async () => {
+    const headers = fields.map((f) => f.key);
+    const example = {};
+    const hint = {};
+    fields.forEach((f) => {
+      if (f.type === 'select' && f.options?.length) {
+        example[f.key] = f.options[0].value;
+        hint[f.key] = `Pilihan: ${f.options.map((o) => o.value).join(' | ')}`;
+      } else if (f.type === 'number') {
+        example[f.key] = f.placeholder || '0';
+        hint[f.key] = f.required ? 'Angka (wajib)' : 'Angka (opsional)';
+      } else if (f.type === 'date') {
+        example[f.key] = '2026-12-31';
+        hint[f.key] = 'Format YYYY-MM-DD';
+      } else if (/id$/i.test(f.key)) {
+        example[f.key] = '';
+        hint[f.key] = f.required ? 'UUID relasi (wajib) - lihat sheet Referensi jika tersedia' : 'UUID relasi (opsional) - lihat sheet Referensi jika tersedia';
+      } else {
+        example[f.key] = f.placeholder || '';
+        hint[f.key] = f.required ? 'Wajib' : 'Opsional';
+      }
+    });
+    const ws = XLSX.utils.json_to_sheet([example], { header: headers });
+    const wsInfo = XLSX.utils.json_to_sheet(fields.map((f) => ({
+      kolom: f.key,
+      label: f.label || f.key,
+      wajib: f.required ? 'Ya' : 'Tidak',
+      tipe: f.type || 'text',
+      panduan: hint[f.key] || '',
+    })));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Template');
+    XLSX.utils.book_append_sheet(wb, wsInfo, 'Panduan');
+
+    // Sheet referensi FK (membantu isi UUID)
+    try {
+      const refMap = {
+        '/api/master/tangki': [{ sheet: 'Referensi Jetty', url: '/api/master/jetties', cols: ['id', 'nama', 'kode'] }],
+        '/api/master/lokasi-customer': [{ sheet: 'Referensi Customer', url: '/api/master/customers', cols: ['id', 'nama', 'kode'] }],
+      };
+      const refs = refMap[apiPath] || [];
+      for (const ref of refs) {
+        const res = await run('get', ref.url);
+        const list = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+        const rows = list.map((r) => {
+          const o = {};
+          ref.cols.forEach((c) => { if (r[c] !== undefined) o[c] = r[c]; });
+          return o;
+        });
+        const wsRef = XLSX.utils.json_to_sheet(rows.length ? rows : [{ info: 'Tidak ada data referensi' }]);
+        XLSX.utils.book_append_sheet(wb, wsRef, ref.sheet);
+      }
+    } catch (_) {
+      // template tetap bisa dipakai tanpa sheet referensi
+    }
+
+    const name = (title || 'master').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    XLSX.writeFile(wb, `template-${name}.xlsx`);
+  };
+
+  const exportData = () => {
+    const keys = columns.filter((c) => c.key !== 'aksi').map((c) => c.key);
+    const headers = columns.filter((c) => c.key !== 'aksi').map((c) => c.label);
+    const dataRows = sortedRows.map((r) => {
+      const out = {};
+      keys.forEach((k, i) => {
+        const col = columns.find((c) => c.key === k);
+        let v = r[k];
+        if (col && typeof col.export === 'function') v = col.export(r);
+        else if (col && typeof col.render === 'function') {
+          const rendered = col.render(r);
+          if (typeof rendered === 'string' || typeof rendered === 'number') v = rendered;
+        }
+        if (v === null || v === undefined) v = '';
+        if (typeof v === 'boolean') v = v ? 'Ya' : 'Tidak';
+        out[headers[i]] = v;
+      });
+      return out;
+    });
+    const ws = XLSX.utils.json_to_sheet(dataRows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Data');
+    const name = (title || 'master').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    XLSX.writeFile(wb, `${name}.xlsx`);
+  };
+
+  const missingHeaders = importRows.length
+    ? fields.filter((f) => f.required).map((f) => f.key).filter((k) => !Object.keys(importRows[0] || {}).some((h) => String(h).trim().toLowerCase().replace(/\s+/g, '_') === k))
+    : [];
+
+  const doValidate = async () => {
+    if (!importRows.length) return;
+    setImporting(true);
+    try {
+      const r = await run('post', `${apiPath}/import`, { records: importRows, dryRun: true });
+      const firstErr = r.errors?.length ? ` Contoh error baris ${r.errors[0].row}: ${r.errors[0].message}` : '';
+      setAlert({ type: r.failed ? 'danger' : 'success', msg: `Validasi selesai: ${r.inserted} baris valid, ${r.failed} gagal dari ${r.total} baris.${firstErr} (Belum diimport)` });
+      if (r.errors?.length) console.warn('Import dry-run errors:', r.errors);
+    } catch (err) {
+      setAlert({ type: 'danger', msg: err.message });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const doImport = async () => {
     if (!importRows.length) return;
     setImporting(true);
@@ -147,10 +252,14 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
       <PageHead
         title={title}
         subtitle={subtitle}
-        actions={canAdd ? [
-          <button key="import" className="btn btn-secondary" onClick={() => fileRef.current?.click()}><Icon name="upload" size={14} />Import</button>,
-          <button key="add" className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={14} />Tambah</button>,
-        ] : []}
+        actions={[
+          <button key="export" className="btn btn-secondary" onClick={exportData} disabled={!sortedRows.length}><Icon name="download" size={14} />Export</button>,
+          ...(canAdd ? [
+            <button key="template" className="btn btn-secondary" onClick={downloadTemplate}><Icon name="download" size={14} />Template</button>,
+            <button key="import" className="btn btn-secondary" onClick={() => fileRef.current?.click()}><Icon name="upload" size={14} />Import</button>,
+            <button key="add" className="btn btn-primary" onClick={openAdd}><Icon name="plus" size={14} />Tambah</button>,
+          ] : []),
+        ]}
       />
 
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
@@ -234,10 +343,18 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
             <button type="button" className="btn btn-ghost" onClick={() => setImportOpen(false)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
           </div>
           <div className="modal-body">
-            <p className="faint" style={{ fontSize: 12, marginBottom: 12 }}>
-              Preview {importRows.length} baris dari file. Nama kolom (header) harus sesuai field master (mis. <code>nama</code>, <code>kode_supplier</code>, <code>telepon</code>, <code>is_active</code>). Baris yang gagal akan dilaporkan.
+            <p className="faint" style={{ fontSize: 12, marginBottom: 8 }}>
+              Preview {importRows.length} baris dari file. Baris yang gagal akan dilaporkan.
             </p>
-            <div className="table-wrap" style={{ maxHeight: 300, overflow: 'auto' }}>
+            <div className="faint" style={{ fontSize: 11, marginBottom: 12, lineHeight: 1.6 }}>
+              Kolom yang diharapkan: {fields.map((f) => <code key={f.key} style={{ marginRight: 6 }}>{f.key}{f.required ? '*' : ''}</code>)}
+            </div>
+                        {missingHeaders.length > 0 && (
+              <div className="alert alert-danger" style={{ marginBottom: 12 }}>
+                Kolom wajib belum ditemukan di header file: <strong>{missingHeaders.join(', ')}</strong>. Gunakan tombol Template agar format kolom sesuai.
+              </div>
+            )}
+<div className="table-wrap" style={{ maxHeight: 300, overflow: 'auto' }}>
               <table className="data-table">
                 <thead><tr>{importRows.length ? Object.keys(importRows[0]).map((k) => <th key={k}>{k}</th>) : null}</tr></thead>
                 <tbody>
@@ -251,6 +368,7 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
             
           </div>
           <div className="modal-foot">
+            <button type="button" className="btn btn-secondary" onClick={doValidate} disabled={importing || !importRows.length}>{importing ? 'Memproses...' : 'Validasi Dulu'}</button>
             <button type="button" className="btn btn-secondary" onClick={() => { setImportOpen(false); setImportRows([]); }}>Batal</button>
             <button type="button" className="btn btn-primary" disabled={importing || !importRows.length} onClick={doImport}>
               {importing ? 'Mengimport…' : `Import ${importRows.length} baris`}

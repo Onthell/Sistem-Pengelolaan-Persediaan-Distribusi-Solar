@@ -26,17 +26,44 @@ function requireAuth(req, res, next) {
       if (!rows[0] || !rows[0].is_active) {
         return res.status(403).json({ error: 'ACCOUNT_DISABLED', message: 'Akun Anda dinonaktifkan. Hubungi admin.' });
       }
-      // Jika token punya jti (sesi), pastikan sesi belum dicabut. Token lama tanpa jti tetap diterima (kompatibilitas).
+      // Validasi sesi berbasis jti.
       if (req.user.jti) {
         try {
-          const s = await db.query('SELECT revoked_at FROM user_sessions WHERE jti = $1 AND user_id = $2 LIMIT 1', [req.user.jti, req.user.id]);
-          if (!s.rows[0] || s.rows[0].revoked_at) {
+          const s = await db.query('SELECT revoked_at, last_seen_at, created_at FROM user_sessions WHERE jti = $1 AND user_id = $2 LIMIT 1', [req.user.jti, req.user.id]);
+          const sess = s.rows[0];
+          if (!sess || sess.revoked_at) {
             return res.status(401).json({ error: 'SESSION_REVOKED', message: 'Sesi perangkat ini sudah dikeluarkan. Silakan login ulang.' });
           }
+
+          // Idle timeout sesi (menit). 0/non-angka = nonaktif.
+          let idleMinutes = Number(process.env.SESSION_IDLE_TIMEOUT_MINUTES || 0);
+          try {
+            const cfg = await db.query("SELECT value FROM settings WHERE key = 'session_idle_timeout_minutes' LIMIT 1");
+            if (cfg.rows[0] && cfg.rows[0].value !== undefined && cfg.rows[0].value !== null && String(cfg.rows[0].value).trim() !== '') {
+              idleMinutes = Number(cfg.rows[0].value);
+            }
+          } catch (_) { /* pakai env/default */ }
+
+          if (Number.isFinite(idleMinutes) && idleMinutes > 0) {
+            const last = new Date(sess.last_seen_at || sess.created_at || 0).getTime();
+            if (last && (Date.now() - last) > idleMinutes * 60 * 1000) {
+              await db.query("UPDATE user_sessions SET revoked_at = NOW(), revoked_reason = 'idle_timeout' WHERE jti = $1 AND revoked_at IS NULL", [req.user.jti]).catch(() => {});
+              return res.status(401).json({ error: 'SESSION_EXPIRED', message: 'Sesi berakhir karena tidak aktif. Silakan login ulang.' });
+            }
+          }
+
           // update last_seen_at ringan (best effort, non-blocking)
           db.query('UPDATE user_sessions SET last_seen_at = NOW() WHERE jti = $1 AND revoked_at IS NULL', [req.user.jti]).catch(() => {});
-        } catch (_) {
-          // fail-open jika tabel sesi belum siap
+        } catch (err) {
+          // Fail-closed untuk token bersesi (jti) agar revoke tidak bisa dilewati saat error cek sesi.
+          console.error('[auth] session check failed:', err.message);
+          return res.status(401).json({ error: 'SESSION_CHECK_FAILED', message: 'Sesi tidak dapat diverifikasi. Silakan login ulang.' });
+        }
+      } else {
+        // Token lama tanpa jti: diterima hanya selama masa transisi (default: true).
+        const allowLegacy = String(process.env.ALLOW_LEGACY_JWT_WITHOUT_JTI ?? 'true').toLowerCase() !== 'false';
+        if (!allowLegacy) {
+          return res.status(401).json({ error: 'SESSION_REQUIRED', message: 'Sesi lama tidak berlaku. Silakan login ulang.' });
         }
       }
       next();

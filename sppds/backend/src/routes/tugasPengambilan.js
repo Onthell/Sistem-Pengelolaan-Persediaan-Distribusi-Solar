@@ -3,6 +3,8 @@ const db = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { nextNomorTugasPengambilan } = require('../helpers');
 const { createNotification } = require('../services/notifications');
+const { logAudit } = require('../audit');
+const { assertTransition } = require('../helpers/statusTransitions');
 const auth = requireAuth; const roleGate = requireRole;
 
 const router = express.Router();
@@ -407,6 +409,11 @@ router.put('/:id/berangkat', async (req, res, next) => {
   try {
     const { role, id: userId } = req.user;
     if (role !== 'kapten' && role !== 'supir') return res.status(403).json({ error: 'FORBIDDEN' });
+    const cur = await db.query('SELECT * FROM tugas_pengambilan WHERE id=$1', [req.params.id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'NOT_FOUND' });
+    if (cur.rows[0].assigned_to_id !== userId) return res.status(403).json({ error: 'FORBIDDEN', message: 'Bukan tugas Anda' });
+    const tr = assertTransition('tugas_pengambilan', cur.rows[0].status, 'berangkat');
+    if (tr) return res.status(409).json(tr);
     const { rows } = await db.query(
       `UPDATE tugas_pengambilan SET status='berangkat', berangkat_at=NOW(), updated_at=NOW()
        WHERE id=$1 AND assigned_to_id=$2 AND status='menunggu_berangkat'
@@ -423,6 +430,11 @@ router.put('/:id/tiba', async (req, res, next) => {
   try {
     const { role, id: userId } = req.user;
     if (role !== 'kapten' && role !== 'supir') return res.status(403).json({ error: 'FORBIDDEN' });
+    const cur = await db.query('SELECT * FROM tugas_pengambilan WHERE id=$1', [req.params.id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'NOT_FOUND' });
+    if (cur.rows[0].assigned_to_id !== userId) return res.status(403).json({ error: 'FORBIDDEN', message: 'Bukan tugas Anda' });
+    const tr = assertTransition('tugas_pengambilan', cur.rows[0].status, 'tiba_supplier');
+    if (tr) return res.status(409).json(tr);
     const { rows } = await db.query(
       `UPDATE tugas_pengambilan SET status='tiba_supplier', tiba_supplier_at=NOW(), updated_at=NOW()
        WHERE id=$1 AND assigned_to_id=$2 AND status='berangkat'
@@ -443,6 +455,11 @@ router.put('/:id/upload-bukti', async (req, res, next) => {
     if (!bukti_pengambilan_url) return res.status(400).json({ error: 'VALIDATION', message: 'Bukti wajib diupload' });
     const jml = Number(jumlah_aktual);
     if (!jml || jml <= 0) return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah aktual harus > 0' });
+    const cur = await db.query('SELECT * FROM tugas_pengambilan WHERE id=$1', [req.params.id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'NOT_FOUND' });
+    if (cur.rows[0].assigned_to_id !== userId) return res.status(403).json({ error: 'FORBIDDEN', message: 'Bukan tugas Anda' });
+    const tr = assertTransition('tugas_pengambilan', cur.rows[0].status, 'menunggu_verifikasi_admin');
+    if (tr) return res.status(409).json(tr);
     const { rows } = await db.query(
       `UPDATE tugas_pengambilan 
        SET status='menunggu_verifikasi_admin', bukti_pengambilan_url=$3, jumlah_aktual=$4, catatan_lapangan=$5, updated_at=NOW()
@@ -467,7 +484,8 @@ router.put('/:id/verifikasi', roleGate('admin', 'super_admin'), async (req, res,
     );
     const t = trows[0];
     if (!t) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND' }); }
-    if (t.status !== 'menunggu_verifikasi_admin') { await client.query('ROLLBACK'); return res.status(400).json({ error: 'INVALID_STATE' }); }
+    const tr = assertTransition('tugas_pengambilan', t.status, 'diverifikasi');
+    if (tr) { await client.query('ROLLBACK'); return res.status(409).json(tr); }
     if (!t.bukti_pengambilan_url) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'VALIDATION', message: 'Bukti wajib ada' }); }
 
     const jumlahFinal = jumlah_verifikasi !== undefined && jumlah_verifikasi !== null ? Number(jumlah_verifikasi) : Number(t.jumlah_aktual);
@@ -569,4 +587,108 @@ router.put('/:id/verifikasi', roleGate('admin', 'super_admin'), async (req, res,
   }
 });
 
+
+// Reversal tugas yang sudah diverifikasi: batalkan semua penerimaan tervalidasi terkait + kembalikan stok.
+router.put('/:id/batal-verifikasi', roleGate('admin', 'super_admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    const alasan = String(req.body?.alasan || '').trim();
+    if (alasan.length < 5) return res.status(400).json({ error: 'VALIDATION', message: 'Alasan pembatalan/reversal wajib diisi (minimal 5 karakter).' });
+
+    await client.query('BEGIN');
+    const { rows: trows } = await client.query('SELECT * FROM tugas_pengambilan WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const t = trows[0];
+    if (!t) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tugas pengambilan tidak ditemukan.' }); }
+    const tr = assertTransition('tugas_pengambilan', t.status, 'dibatalkan');
+    if (tr) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: `Hanya tugas berstatus "diverifikasi" yang bisa dibatalkan dengan reversal. Status saat ini: "${t.status}".` });
+    }
+
+    const { rows: pns } = await client.query(
+      `SELECT * FROM penerimaan WHERE tugas_pengambilan_id = $1 ORDER BY created_at FOR UPDATE`,
+      [t.id]
+    );
+    if (!pns.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'Tidak ada penerimaan terkait tugas ini untuk direversal.' });
+    }
+    for (const p of pns) {
+      if (p.status !== 'tervalidasi') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'INVALID_STATE', message: `Penerimaan ${p.nomor || p.id} berstatus "${p.status}", bukan tervalidasi. Reversal dibatalkan.` });
+      }
+    }
+
+    // cek stok cukup untuk semua reversal dulu
+    for (const p of pns) {
+      const tank = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [p.tangki_id]);
+      if (!tank.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki tidak ditemukan.' }); }
+      const saldo = Number(tank.rows[0].stok_saat_ini || 0);
+      const jml = Number(p.jumlah || 0);
+      if (saldo - jml < 0) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'INSUFFICIENT_STOCK', message: `Stok tangki ${tank.rows[0].kode} tidak cukup untuk reversal penerimaan ${p.nomor || ''} (${jml} L). Stok saat ini ${saldo} L.` });
+      }
+    }
+
+    for (const p of pns) {
+      const tank = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [p.tangki_id]);
+      const tk = tank.rows[0];
+      const saldoSebelum = Number(tk.stok_saat_ini || 0);
+      const jumlah = Number(p.jumlah || 0);
+      const saldoSesudah = saldoSebelum - jumlah;
+      await client.query(
+        `UPDATE tangki SET stok_saat_ini = $1::numeric,
+           status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
+                         WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+                         WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
+                         ELSE 'normal'::stok_status END,
+           jenis_solar_id = CASE WHEN $1::numeric <= 0 THEN NULL ELSE jenis_solar_id END,
+           updated_at = NOW() WHERE id = $2`,
+        [saldoSesudah, tk.id]
+      );
+      await client.query(
+        `INSERT INTO stok_mutasi (tangki_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, referensi_tipe, referensi_id, keterangan)
+         VALUES ($1,'keluar',$2,$3,$4,'reversal_penerimaan',$5,$6)`,
+        [tk.id, jumlah, saldoSebelum, saldoSesudah, p.id, `Reversal tugas ${t.nomor || ''} / penerimaan ${p.nomor || ''}: ${alasan}`.trim()]
+      );
+      await client.query(
+        `UPDATE penerimaan SET status = 'dibatalkan', keterangan = $2, updated_at = NOW() WHERE id = $1`,
+        [p.id, `Dibatalkan/reversal tugas ${t.nomor || ''}: ${alasan}`]
+      );
+    }
+
+    const upd = await client.query(
+      `UPDATE tugas_pengambilan SET status='dibatalkan', keterangan_batal=$2, updated_at=NOW() WHERE id=$1 RETURNING *`,
+      [t.id, `Reversal verifikasi: ${alasan}`]
+    );
+
+    await client.query('COMMIT');
+    if (t.assigned_to_id) {
+      try {
+        const link = t.assigned_role === 'supir' ? '/supir/tugas-pengambilan' : '/kapten/tugas-pengambilan';
+        await createNotification(db, {
+          userId: t.assigned_to_id,
+          judul: 'Tugas pengambilan dibatalkan (reversal)',
+          pesan: `Tugas ${t.nomor || ''} dibatalkan oleh admin (reversal verifikasi). Alasan: ${alasan}`,
+          link,
+          type: 'tugas_pengambilan',
+          refType: 'tugas_pengambilan',
+          refId: t.id,
+        });
+      } catch (_) { /* ignore */ }
+    }
+    await logAudit({
+      tipe: 'transaksi', aksi: 'koreksi', target: `Tugas Pengambilan - ${t.nomor || t.id}`,
+      detail: { nomor: t.nomor, alasan, reversed_penerimaan: pns.length, penerimaan_ids: pns.map((p) => p.id) },
+      req, refType: 'tugas_pengambilan', refId: t.id, statusFrom: t.status, statusTo: 'dibatalkan',
+      meta: { nomor: t.nomor, alasan },
+    });
+    res.json({ message: 'Tugas diverifikasi dibatalkan dan stok direversal.', tugas: upd.rows[0], reversed_penerimaan: pns.length });
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    next(e);
+  } finally { client.release(); }
+});
 module.exports = router;

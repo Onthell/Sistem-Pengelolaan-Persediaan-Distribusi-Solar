@@ -901,3 +901,14 @@ body.compact-table .data-table .btn-sm { padding: 4px 8px; }
  .desktop-table{display:none !important;}
  .mobile-cards{display:block;}
 }
+
+
+/* Laporan cetak */
+.print-signature{display:none;}
+@media print{
+  .print-signature{display:block !important; page-break-inside: avoid;}
+  .print-kop{display:flex !important; justify-content:space-between; gap:16px; align-items:flex-start; border-bottom:2px solid #111; padding-bottom:8px; margin-bottom:10px;}
+  .kop-nama{font-size:16px;font-weight:700;}
+  .kop-detail{font-size:11px;color:#333;}
+  .kop-dicetak{font-size:11px;color:#333;white-space:nowrap;}
+}

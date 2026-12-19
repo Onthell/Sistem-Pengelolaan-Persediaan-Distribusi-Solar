@@ -8,7 +8,10 @@
     "start": "node src/index.js",
     "db:migrate": "psql -U postgres -d spds -f db/schema.sql",
     "db:seed": "psql -U postgres -d spds -f db/seed.sql",
-    "create-super-admin": "node scripts/create-super-admin.js"
+    "create-super-admin": "node scripts/create-super-admin.js",
+    "test": "node --test tests/unit.test.js",
+    "check": "node --check src/index.js && node --test tests/unit.test.js",
+    "smoke": "node scripts/smoke.js"
   },
   "keywords": [],
   "author": "",
@@ -25,7 +28,8 @@
     "morgan": "^1.12.1",
     "multer": "^2.4.0",
     "nodemailer": "^10.6.7",
-    "pg": "^8.23.0"
+    "pg": "^8.23.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

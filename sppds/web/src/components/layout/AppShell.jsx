@@ -5,6 +5,7 @@ import { usePerm } from '../../context/PermContext';
 import { NAV, ROLE_LABEL } from '../../nav';
 import { Icon } from '../ui/Icon';
 import { api } from '../../api/client';
+import { ensurePushSubscription, askAndSubscribePush } from '../../lib/push';
 
 function buildNav(nav, unreadPermintaan) {
   return nav.map((group) => ({
@@ -32,6 +33,22 @@ export default function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notif, setNotif] = useState({ data: [], unread: 0 });
   const [openNotif, setOpenNotif] = useState(false);
+  const [pushPerm, setPushPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [online, setOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+
+  useEffect(() => {
+    const handler = (e) => { e.preventDefault(); setInstallPrompt(e); };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const installApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch (_) {}
+    setInstallPrompt(null);
+  };
   const navData = buildNav(NAV[user?.role] || [], notif.unread)
     .map((g) => ({ ...g, items: g.items.filter((it) => perm(it.key, 'view')) }))
     .filter((g) => g.items.length);
@@ -41,6 +58,7 @@ export default function AppShell() {
     let t;
     const load = () => { api.get('/api/notifications').then(setNotif).catch(() => {}); };
     load();
+    ensurePushSubscription().catch(() => {});
     t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, [user]);
@@ -121,18 +139,28 @@ export default function AppShell() {
           </div>
           <div className="topbar-spacer" />
           <div className="topbar-actions" style={{ position: 'relative' }}>
-            <button className="topbar-icon-btn" onClick={() => setOpenNotif(!openNotif)}>
+            {installPrompt && (
+              <button className="topbar-icon-btn" onClick={installApp} title="Install aplikasi" style={{ fontSize: 11, fontWeight: 700, width: 'auto', padding: '0 10px' }}>
+                Install
+              </button>
+            )}
+            <button className="topbar-icon-btn" onClick={() => setOpenNotif(!openNotif)} title="Notifikasi" style={{ position:'relative' }}>
               <Icon name="bell" size={15} />
-              {notif.unread > 0 && <span className="dot" />}
+              {notif.unread > 0 && <span style={{ position:'absolute', top:-4, right:-4, minWidth:16, height:16, borderRadius:999, background:'#dc2626', color:'#fff', fontSize:9, lineHeight:'16px', textAlign:'center', padding:'0 3px', fontWeight:700 }}>{notif.unread > 99 ? '99+' : notif.unread}</span>}
             </button>
             {openNotif && (
               <div className="notif-panel open">
                 <div className="notif-head">
                   <strong>Notifikasi</strong>
-                  <button onClick={() => api.put('/api/notifications/read-all').then(() => api.get('/api/notifications').then(setNotif).catch(() => {}))} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: 11, fontWeight: 600 }}>Tandai semua dibaca</button>
+                  <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+                    {('Notification' in window && pushPerm === 'default') && <button onClick={async () => { const r = await askAndSubscribePush().catch(e=>({ok:false,reason:e.message})); setPushPerm(typeof Notification!=='undefined'?Notification.permission:'unsupported'); if(!r?.ok && r?.reason==='denied') alert('Izin notifikasi diblokir browser. Aktifkan dari pengaturan browser situs ini.'); else if(!r?.ok && r?.reason==='no_key') alert('Push server belum dikonfigurasi (VAPID).'); }} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: 11, fontWeight: 600 }}>Aktifkan Push</button>}
+                    {('Notification' in window && pushPerm === 'denied') && <span style={{ fontSize: 11, color: '#b45309' }}>Push diblokir browser</span>}
+                    <button onClick={() => api.put('/api/notifications/read-all').then(() => api.get('/api/notifications').then(setNotif).catch(() => {}))} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: 11, fontWeight: 600 }}>Tandai semua dibaca</button>
+                  </div>
                 </div>
                 <div className="notif-list">
                   {notif.data.length === 0 && <div style={{ padding: 14, fontSize: 12, color: 'var(--text-faint)' }}>Tidak ada notifikasi.</div>}
+                  {notif.data.length > 0 && <div style={{ padding: '6px 12px', fontSize: 11, color: 'var(--text-faint)', borderBottom: '1px solid var(--line)' }}>{notif.unread} belum dibaca</div>}
                   {notif.data.map((n) => {
                     const sev = n.severity || 'info';
                     const refreshNotif = () => api.get('/api/notifications').then(setNotif).catch(() => {});

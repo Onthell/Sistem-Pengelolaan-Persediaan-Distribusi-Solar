@@ -2,6 +2,7 @@ const { Router } = require('express');
 const db = require('../db');
 const { requireAuth } = require('../middleware/auth');
 
+const { getPublicKey, saveSubscription, removeSubscription, listSubscriptions, removeSubscriptionById } = require('../services/push');
 const router = Router();
 router.use(requireAuth);
 
@@ -48,6 +49,42 @@ router.delete('/:id', async (req, res, next) => {
     if (!rowCount) return res.status(404).json({ error: 'NOT_FOUND', message: 'Notifikasi tidak ditemukan.' });
     res.json({ message: 'Notifikasi dihapus.' });
   } catch (e) { next(e); }
+});
+
+
+/** GET /api/notifications/push/public-key */
+router.get('/push/public-key', async (req, res) => {
+  res.json({ publicKey: getPublicKey() });
+});
+
+/** POST /api/notifications/push/subscribe */
+router.post('/push/subscribe', async (req, res, next) => {
+  try {
+    const subscription = req.body?.subscription || req.body;
+    await saveSubscription(req.user.id, subscription, req.headers['user-agent']);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+/** POST /api/notifications/push/unsubscribe */
+router.post('/push/unsubscribe', async (req, res, next) => {
+  try {
+    const endpoint = req.body?.endpoint || req.body?.subscription?.endpoint;
+    if (!endpoint) return res.status(400).json({ error: 'VALIDATION', message: 'Endpoint wajib diisi.' });
+    await removeSubscription(req.user.id, endpoint);
+    res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+
+/** GET /api/notifications/push/subscriptions */
+router.get('/push/subscriptions', async (req, res, next) => {
+  try { res.json({ data: await listSubscriptions(req.user.id) }); } catch (e) { next(e); }
+});
+
+/** DELETE /api/notifications/push/subscriptions/:id */
+router.delete('/push/subscriptions/:id', async (req, res, next) => {
+  try { await removeSubscriptionById(req.user.id, req.params.id); res.json({ ok: true }); } catch (e) { next(e); }
 });
 
 module.exports = router;

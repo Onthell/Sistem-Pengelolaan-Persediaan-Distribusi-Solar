@@ -4,6 +4,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { menuGate } = require('../middleware/permission');
 const { nextNomor, getSettings, notifOn, notifyRole } = require('../helpers');
 const { transaksiAudit } = require('../audit');
+const { assertTransition } = require('../helpers/statusTransitions');
 
 const router = Router();
 router.use(requireAuth);
@@ -93,6 +94,9 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
     const existing = await db.query('SELECT * FROM permintaan WHERE id = $1', [req.params.id]);
     if (!existing.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Permintaan tidak ditemukan.' });
     const cur = existing.rows[0];
+    if (['dijadwalkan', 'selesai', 'dibatalkan'].includes(cur.status)) {
+      return res.status(409).json({ error: 'INVALID_STATE', message: `Permintaan berstatus "${cur.status}" tidak bisa diedit.` });
+    }
     const nextCustomerId = customer_id || cur.customer_id;
     let nextLokasiId = cur.lokasi_id;
     let nextAlamat = cur.alamat;
@@ -138,23 +142,32 @@ router.put('/:id/status', requireRole('admin'), async (req, res, next) => {
     if (!status || !allowed.includes(status)) {
       return res.status(400).json({ error: 'VALIDATION', message: 'Status tidak valid.' });
     }
+    const cur = await db.query('SELECT * FROM permintaan WHERE id = $1', [req.params.id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Permintaan tidak ditemukan.' });
+    const err = assertTransition('permintaan', cur.rows[0].status, status);
+    if (err) return res.status(409).json(err);
+    if (cur.rows[0].status === status) return res.json(cur.rows[0]);
     const { rows } = await db.query('UPDATE permintaan SET status = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [status, req.params.id]);
-    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Permintaan tidak ditemukan.' });
     res.json(rows[0]);
   } catch (e) { next(e); }
 });
 
-/** Cek ketersediaan stok untuk permintaan ini → set stok_cukup / stok_kurang */
+/** Cek ketersediaan stok untuk permintaan ini -> set stok_cukup / stok_kurang */
 router.put('/:id/cek-stok', requireRole('admin'), async (req, res, next) => {
   try {
     const { rows } = await db.query('SELECT * FROM permintaan WHERE id = $1', [req.params.id]);
     if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Permintaan tidak ditemukan.' });
     const p = rows[0];
+    if (['selesai', 'dibatalkan', 'dijadwalkan'].includes(p.status)) {
+      return res.status(409).json({ error: 'INVALID_TRANSITION', message: `Permintaan berstatus "${p.status}" tidak bisa dicek ulang stoknya.` });
+    }
     const { rows: sumRows } = await db.query(
       `SELECT COALESCE(SUM(stok_saat_ini),0) AS total FROM tangki WHERE jenis_solar_id = $1 AND is_active`, [p.jenis_solar_id]
     );
     const tersedia = Number(sumRows[0].total);
     const status = tersedia >= Number(p.jumlah) ? 'stok_cukup' : 'stok_kurang';
+    const err = assertTransition('permintaan', p.status, status);
+    if (err && p.status !== status) return res.status(409).json(err);
     await db.query('UPDATE permintaan SET status = $1, updated_at = NOW() WHERE id = $2', [status, p.id]);
     res.json({ ...p, status, stok_tersedia: tersedia });
   } catch (e) { next(e); }

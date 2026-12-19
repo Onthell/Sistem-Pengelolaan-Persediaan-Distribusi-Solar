@@ -5,6 +5,7 @@ const { menuGate } = require('../middleware/permission');
 const { getSettings, notifOn, notifyRole, calcSelisih } = require('../helpers');
 const { notifyRoles, dayBucket } = require('../services/notifications');
 const { transaksiAudit, logAudit } = require('../audit');
+const { assertTransition } = require('../helpers/statusTransitions');
 
 const router = Router();
 router.use(requireAuth);
@@ -56,6 +57,9 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
     if (!spj_id || !tangki_id) return res.status(400).json({ error: 'VALIDATION', message: 'spj_id dan tangki_id wajib diisi.' });
     const spj = await db.query('SELECT * FROM spj WHERE id = $1', [spj_id]);
     if (!spj.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
+    if (['dibatalkan','selesai','dalam_perjalanan','tiba'].includes(spj.rows[0].status)) {
+      return res.status(409).json({ error: 'INVALID_STATE', message: `SPJ berstatus "${spj.rows[0].status}" tidak bisa dibuatkan antrian loading.` });
+    }
     const selfPickup = !!spj.rows[0].is_self_pickup;
     const st = await db.query('SELECT truk_id, supir_id FROM spj_truk WHERE spj_id = $1', [spj_id]);
     const multi = st.rows.length > 1;
@@ -125,9 +129,10 @@ router.put('/:id/mulai', requireRole('jetty', 'admin'), async (req, res, next) =
     await client.query('BEGIN');
     const { rows } = await client.query('SELECT * FROM loading WHERE id = $1 FOR UPDATE', [req.params.id]);
     if (!rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Loading tidak ditemukan.' }); }
-    if (rows[0].status !== 'menunggu') {
+    const tr = assertTransition('loading', rows[0].status, 'proses');
+    if (tr) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'INVALID_STATE', message: 'Hanya antrian "menunggu" yang bisa dimulai.' });
+      return res.status(409).json(tr);
     }
     const updated = await client.query(
       `UPDATE loading SET status = 'proses', started_at = NOW(), jetty_user_id = $1 WHERE id = $2 RETURNING *`,
@@ -166,9 +171,10 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
     const { rows } = await client.query('SELECT * FROM loading WHERE id = $1 FOR UPDATE', [req.params.id]);
     if (!rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Loading tidak ditemukan.' }); }
     const ld = rows[0];
-    if (ld.status !== 'proses') {
+    const tr = assertTransition('loading', ld.status, 'selesai');
+    if (tr) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'INVALID_STATE', message: 'Hanya loading berstatus "proses" yang bisa diselesaikan.' });
+      return res.status(409).json(tr);
     }
     const isAdmin = req.user.role === 'admin' || req.user.role === 'super_admin';
     const isOwner = !ld.jetty_user_id || String(ld.jetty_user_id) === String(req.user.id);
@@ -199,6 +205,18 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
 
     const settings = await getSettings();
     const selisihInfo = calcSelisih(ld.volume_diminta, vol, settings, selisih_alasan, selisih_bukti_url);
+    if (selisihInfo.perluPenjelasan) {
+      const wajibAlasan = String(settings?.selisih_wajib_alasan ?? '1') !== '0';
+      const wajibBukti = String(settings?.selisih_wajib_bukti ?? '0') !== '0';
+      if (wajibAlasan && !String(selisih_alasan || '').trim()) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Alasan selisih wajib diisi.' });
+      }
+      if (wajibBukti && !String(selisih_bukti_url || '').trim()) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Bukti selisih wajib diupload.' });
+      }
+    }
 
     const saldoSebelum = Number(tk.stok_saat_ini);
     const saldoSesudah = saldoSebelum - vol;
@@ -320,4 +338,103 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
   } finally { client.release(); }
 });
 
+
+/** Batalkan/reversal loading selesai (admin). Hanya bila pengiriman belum berangkat. */
+router.put('/:id/batal', requireRole('admin', 'super_admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    const alasan = String(req.body?.alasan || '').trim();
+    if (alasan.length < 5) return res.status(400).json({ error: 'VALIDATION', message: 'Alasan pembatalan/reversal wajib diisi (minimal 5 karakter).' });
+
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM loading WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const ld = rows[0];
+    if (!ld) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Loading tidak ditemukan.' }); }
+    const tr = assertTransition('loading', ld.status, 'dibatalkan');
+    if (tr) { await client.query('ROLLBACK'); return res.status(409).json(tr); }
+
+    // cari pengiriman terkait yang belum berangkat
+    const dr = await client.query(
+      `SELECT * FROM pengiriman WHERE spj_id = $1 AND status = 'belum_berangkat'
+         AND ($2::uuid IS NULL OR truk_id = $2::uuid OR truk_id IS NULL)
+         AND ($3::uuid IS NULL OR supir_id = $3::uuid)
+       ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+      [ld.spj_id, ld.truk_id || null, ld.supir_id || null]
+    );
+    const pengiriman = dr.rows[0];
+    if (!pengiriman) {
+      // kalau sudah berangkat/tiba/selesai, jangan reversal
+      const any = await client.query(`SELECT status FROM pengiriman WHERE spj_id = $1 AND status <> 'dibatalkan' ORDER BY created_at DESC LIMIT 1`, [ld.spj_id]);
+      if (any.rows[0] && any.rows[0].status !== 'belum_berangkat') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'TRIP_STARTED', message: `Pengiriman sudah "${any.rows[0].status}". Reversal loading tidak bisa dilakukan.` });
+      }
+      // jika tidak ada pengiriman, tetap izinkan reversal loading (kasus edge)
+    }
+
+    const vol = Number(ld.volume_aktual || 0);
+    if (vol > 0) {
+      const tank = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [ld.tangki_id]);
+      if (!tank.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki tidak ditemukan.' }); }
+      const tk = tank.rows[0];
+      const saldoSebelum = Number(tk.stok_saat_ini || 0);
+      const saldoSesudah = saldoSebelum + vol;
+      if (saldoSesudah > Number(tk.kapasitas)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'KAPASITAS_TANGKI', message: `Kapasitas tangki ${tk.kode} tidak cukup untuk reversal loading.` });
+      }
+      await client.query(
+        `UPDATE tangki SET stok_saat_ini = $1::numeric,
+           status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
+                         WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+                         WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
+                         ELSE 'normal'::stok_status END,
+           jenis_solar_id = COALESCE(jenis_solar_id, $3),
+           updated_at = NOW() WHERE id = $2`,
+        [saldoSesudah, tk.id, null]
+      );
+      await client.query(
+        `INSERT INTO stok_mutasi (tangki_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, referensi_tipe, referensi_id, keterangan)
+         VALUES ($1,'masuk',$2,$3,$4,'reversal_loading',$5,$6)`,
+        [tk.id, vol, saldoSebelum, saldoSesudah, ld.id, `Reversal loading SPJ ${ld.spj_id}: ${alasan}`]
+      );
+    }
+
+    await client.query(
+      `UPDATE loading SET status = 'dibatalkan', keterangan = COALESCE(keterangan,'') || $2, updated_at = NOW() WHERE id = $1`,
+      [ld.id, (ld.keterangan ? '\n' : '') + `[DIBATALKAN/REVERSAL] ${alasan}`]
+    );
+    if (pengiriman) {
+      await client.query(
+        `UPDATE pengiriman SET status = 'dibatalkan', keterangan = $2, updated_at = NOW() WHERE id = $1`,
+        [pengiriman.id, `Dibatalkan karena reversal loading: ${alasan}`]
+      );
+    }
+
+    // hitung ulang status SPJ sederhana
+    const stillActive = await client.query(
+      `SELECT status FROM loading WHERE spj_id = $1 AND status IN ('menunggu','proses','selesai')`, [ld.spj_id]
+    );
+    const hasProses = stillActive.rows.some((r) => r.status === 'proses');
+    const hasMenunggu = stillActive.rows.some((r) => r.status === 'menunggu');
+    const hasSelesai = stillActive.rows.some((r) => r.status === 'selesai');
+    let spjStatus = 'dijadwalkan';
+    if (hasProses) spjStatus = 'loading';
+    else if (hasMenunggu) spjStatus = 'menunggu_loading';
+    else if (hasSelesai) spjStatus = 'loading'; // masih ada loading selesai aktif
+    await client.query(`UPDATE spj SET status = $2, updated_at = NOW() WHERE id = $1 AND status NOT IN ('dalam_perjalanan','tiba','selesai','dibatalkan')`, [ld.spj_id, spjStatus]);
+
+    await client.query('COMMIT');
+    await logAudit({
+      tipe: 'transaksi', aksi: 'koreksi', target: `Loading - ${ld.id}`,
+      detail: { loading_id: ld.id, spj_id: ld.spj_id, tangki_id: ld.tangki_id, volume_aktual: vol, alasan, pengiriman_id: pengiriman?.id || null },
+      req, refType: 'loading', refId: ld.id, statusFrom: ld.status, statusTo: 'dibatalkan',
+      meta: { spj_id: ld.spj_id, alasan },
+    });
+    res.json({ message: 'Loading dibatalkan dan stok direversal.', loading_id: ld.id, pengiriman_id: pengiriman?.id || null });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
+});
 module.exports = router;

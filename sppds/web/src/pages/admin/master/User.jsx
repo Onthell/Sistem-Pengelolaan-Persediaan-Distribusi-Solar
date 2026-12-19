@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useData, useMutate, fmtDate } from '../../../hooks/useData';
+import { useData, useMutate, fmtDate, fmtDateTime } from '../../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
 import { Icon } from '../../../components/ui/Icon';
 
@@ -20,6 +20,25 @@ export default function MasterUser() {
   const [resetId, setResetId] = useState(null);
   const [resetPass, setResetPass] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const [sessUser, setSessUser] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const [sessLoading, setSessLoading] = useState(false);
+
+  const openSessions = async (u) => {
+    setSessUser(u); setSessLoading(true); setSessions([]);
+    try { const r = await run('get', `/api/master/users/${u.id}/sessions`); setSessions(r?.data || []); }
+    catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+    finally { setSessLoading(false); }
+  };
+  const revokeAllSessions = async (u) => {
+    if (!confirm(`Cabut semua sesi perangkat untuk ${u.username}?`)) return;
+    try { await run('post', `/api/master/users/${u.id}/sessions/revoke-all`, {}); setAlert({ type:'success', msg:'Semua sesi dicabut.' }); if(sessUser?.id===u.id) openSessions(u); }
+    catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
+  const revokeOneSession = async (u, sid) => {
+    try { await run('del', `/api/master/users/${u.id}/sessions/${sid}`); openSessions(u); }
+    catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+  };
 
   const users = data?.data || [];
   const filteredUsers = roleFilter ? users.filter((u) => u.role === roleFilter) : users;
@@ -88,7 +107,7 @@ export default function MasterUser() {
             <span className="faint" style={{ fontSize: 12 }}>{filteredUsers.length} pengguna</span>
           </div>
           <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Telepon</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
+            <thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Telepon</th><th>Sesi Aktif</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
             <tbody>{filteredUsers.map((u) => (
               <tr key={u.id}>
                 <td><strong className="mono">{u.username}</strong></td>
@@ -98,6 +117,7 @@ export default function MasterUser() {
                 <td>{fmtDate(u.created_at)}</td>
                 <td><div className="td-actions">
                   <button className="btn btn-secondary btn-sm" onClick={() => { setForm({ ...u, password: '' }); setModal('edit'); }}><Icon name="eye" size={12} />Edit</button>
+                  <button className="btn btn-secondary btn-sm" onClick={() => openSessions(u)} title="Lihat/cabut sesi perangkat"><Icon name="shield" size={12} />Sesi</button>
                   <button className="btn btn-secondary btn-sm" onClick={() => { setResetId(u.id); setModal('reset'); }}><Icon name="key" size={12} />Reset Pass</button>
                   {u.is_active ? (
                     <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deactivate(u)} title="Nonaktifkan akun"><Icon name="x" size={12} />Nonaktifkan</button>

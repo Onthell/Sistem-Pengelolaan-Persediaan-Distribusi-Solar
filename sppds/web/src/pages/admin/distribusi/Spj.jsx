@@ -297,14 +297,14 @@ export default function Spj() {
               <tbody>{rows.map((s) => (
                 <tr key={s.id}>
                   <td><strong className="mono"><button type="button" className="link-num" onClick={() => openDetail(s)}>{s.nomor}</button></strong></td>
-                  <td className="mono">{s.permintaan_nomor ? <button type="button" className="link-num" onClick={async () => { try { const r = await api.get(`/api/permintaan/${s.permintaan_id}`); setReqDetail(r); } catch { setReqDetail({ nomor: s.permintaan_nomor, _error: true }); } }}>{s.permintaan_nomor}</button> : '�'}</td>
+                  <td className="mono">{s.permintaan_nomor ? <button type="button" className="link-num" onClick={async () => { try { const r = await api.get(`/api/permintaan/${s.permintaan_id}`); setReqDetail(r); } catch { setReqDetail({ nomor: s.permintaan_nomor, _error: true }); } }}>{s.permintaan_nomor}</button> : '-'}</td>
                   <td title={s.customer || ''}>{s.customer}</td>
                   {(() => { const tp = fmtListPlus(s.truk_plat); return <td className="mono" title={tp.title}><strong>{tp.text}</strong></td>; })()}
                   {(() => { const sp = fmtListPlus(s.supir); return <td title={sp.title}>{sp.text}</td>; })()}
-                  <td title={s.kernet || ''}>{s.kernet || '�'}</td>
+                  <td title={s.kernet || ''}>{s.kernet || '-'}</td>
                   <td>{fmtNum(s.jumlah_perintah)} L</td>
                   <td>{fmtDate(s.tanggal_pengiriman)}</td>
-                  <td style={{ fontSize: 11.5 }}>{s.created_by || '�'}</td>
+                  <td style={{ fontSize: 11.5 }}>{s.created_by || '-'}</td>
                   <td><StatusBadge status={s.status} /></td>
                 </tr>
               ))}</tbody>
@@ -320,15 +320,15 @@ export default function Spj() {
                   <div className="mobile-card-head">
                     <div style={{ minWidth: 0 }}>
                       <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => openDetail(s)}>{s.nomor}</button></div>
-                      <div className="mobile-card-meta">{fmtDate(s.tanggal_pengiriman)} � {s.customer || '�'}</div>
+                      <div className="mobile-card-meta">{fmtDate(s.tanggal_pengiriman)} ? {s.customer || '-'}</div>
                     </div>
                     <StatusBadge status={s.status} />
                   </div>
                   <div className="mobile-card-grid">
-                    <div><div className="k">Permintaan</div><div className="v mono">{s.permintaan_nomor || '�'}</div></div>
+                    <div><div className="k">Permintaan</div><div className="v mono">{s.permintaan_nomor || '-'}</div></div>
                     <div><div className="k">Jumlah</div><div className="v">{fmtNum(s.jumlah_perintah)} L</div></div>
-                    <div><div className="k">Truk</div><div className="v mono" title={truk.title}>{truk.text || '�'}</div></div>
-                    <div><div className="k">Supir</div><div className="v" title={supir.title}>{supir.text || '�'}</div></div>
+                    <div><div className="k">Truk</div><div className="v mono" title={truk.title}>{truk.text || '-'}</div></div>
+                    <div><div className="k">Supir</div><div className="v" title={supir.title}>{supir.text || '-'}</div></div>
                   </div>
                 </div>
               );

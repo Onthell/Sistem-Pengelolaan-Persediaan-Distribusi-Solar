@@ -281,7 +281,7 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
                <tbody>
                  {sortedRows.map((row) => (
                   <tr key={row.id}>
-                    {columns.map((c) => { const val = c.render ? c.render(row) : row[c.key] ?? '—'; const title = !c.render && val !== '—' && (typeof val === 'string' || typeof val === 'number') ? String(val) : undefined; return <td key={c.key} title={title}>{val}</td>; })}
+                    {columns.map((c) => { const val = c.render ? c.render(row) : row[c.key] ?? '-'; const title = !c.render && val !== '—' && (typeof val === 'string' || typeof val === 'number') ? String(val) : undefined; return <td key={c.key} title={title}>{val}</td>; })}
                     <td>
                       <div className="td-actions">
                         {canEdit && <button className="btn btn-secondary btn-sm" onClick={() => openEdit(row)}><Icon name="eye" size={12} />Edit</button>}

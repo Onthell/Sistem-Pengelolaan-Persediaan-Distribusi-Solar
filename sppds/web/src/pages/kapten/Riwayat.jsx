@@ -48,7 +48,7 @@ export default function KaptenRiwayat() {
                   <td><button type="button" className="link-num mono" onClick={() => openDetail(p)}>{p.nomor}</button></td><td>{fmtDate(p.tanggal)}</td><td>{p.supplier}</td>
                   <td>{p.jenis_solar}</td><td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
                   <td><StatusBadge status={p.status} /></td>
-                  <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>{p.keterangan || '�'}</td>
+                  <td style={{ maxWidth: 220, whiteSpace: 'normal' }}>{p.keterangan || '-'}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -59,15 +59,15 @@ export default function KaptenRiwayat() {
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
                     <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => openDetail(p)}>{p.nomor}</button></div>
-                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} � {p.supplier || '�'}</div>
+                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} ? {p.supplier || '-'}</div>
                   </div>
                   <StatusBadge status={p.status} />
                 </div>
                 <div className="mobile-card-grid">
-                  <div><div className="k">Jenis</div><div className="v">{p.jenis_solar || '�'}</div></div>
+                  <div><div className="k">Jenis</div><div className="v">{p.jenis_solar || '-'}</div></div>
                   <div><div className="k">Jumlah</div><div className="v">{fmtNum(p.jumlah)} L</div></div>
-                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '�'}</div></div>
-                  <div><div className="k">Keterangan</div><div className="v">{p.keterangan || '�'}</div></div>
+                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '-'}</div></div>
+                  <div><div className="k">Keterangan</div><div className="v">{p.keterangan || '-'}</div></div>
                 </div>
               </div>
             ))}

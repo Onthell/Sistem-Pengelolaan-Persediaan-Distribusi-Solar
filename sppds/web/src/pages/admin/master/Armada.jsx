@@ -182,6 +182,7 @@ export default function MasterArmada() {
                   <h4>{form.id ? 'Edit Truk' : 'Tambah Truk'}</h4>
                   <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('truk-modal').style.display = 'none'} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
                 </div>
+                {alert && alert.type === 'danger' && <Alert type="danger">{alert.msg}</Alert>}
                 <div className="form-grid">
                   <div className="field"><label>Kode Truk</label><input value={form.kode_truk || ''} onChange={(e) => setForm({ ...form, kode_truk: e.target.value })} placeholder="Otomatis (TRK-0001)" /></div>
                   <div className="field"><label>Nomor Polisi *</label><input value={form.nomor_polisi || ''} onChange={(e) => setForm({ ...form, nomor_polisi: e.target.value })} placeholder="KT 1234 AB" required /></div>
@@ -244,6 +245,7 @@ export default function MasterArmada() {
                   <h4>{form.id ? 'Edit Supir' : 'Tambah Supir'}</h4>
                   <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('supir-modal').style.display = 'none'} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
                 </div>
+                {alert && alert.type === 'danger' && <Alert type="danger">{alert.msg}</Alert>}
                 <div className="form-grid">
                   <div className="field"><label>Nama *</label><input value={form.nama || ''} onChange={(e) => setForm({ ...form, nama: e.target.value })} required /></div>
                   <div className="field"><label>Telepon</label><input value={form.telepon || ''} onChange={(e) => setForm({ ...form, telepon: e.target.value })} /></div>
@@ -297,6 +299,7 @@ export default function MasterArmada() {
                   <h4>{form.id ? 'Edit Kernet' : 'Tambah Kernet'}</h4>
                   <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('kernet-modal').style.display = 'none'} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
                 </div>
+                {alert && alert.type === 'danger' && <Alert type="danger">{alert.msg}</Alert>}
                 <div className="form-grid">
                   <div className="field"><label>Nama *</label><input value={form.nama || ''} onChange={(e) => setForm({ ...form, nama: e.target.value })} required /></div>
                   <div className="field"><label>Telepon</label><input value={form.telepon || ''} onChange={(e) => setForm({ ...form, telepon: e.target.value })} /></div>

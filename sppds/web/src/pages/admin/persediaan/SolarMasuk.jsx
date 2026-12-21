@@ -5,6 +5,7 @@ import { StatusBadge } from '../../../components/ui/Badge';
 import Timeline from '../../../components/ui/Timeline';
 import { Icon } from '../../../components/ui/Icon';
 import { api } from '../../../api/client';
+import BuktiPreview from '../../../components/ui/BuktiPreview';
 
 function highlightMatch(text, q) {
   const t = String(text || '');
@@ -150,11 +151,11 @@ export default function SolarMasuk() {
                 <tr key={p.id}>
                   <td><strong className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setBatalAlasan(''); setAlert(null); }}>{p.nomor}</button></strong></td>
                   <td>{fmtDate(p.tanggal)}</td>
-                  <td>{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '�') : (p.supplier || '�')}{p.sumber_penerimaan === 'sumber_tidak_resmi' && p.nama_pemilik_kapal ? <div className="faint" style={{ fontSize: 11 }}>{p.nama_pemilik_kapal}</div> : null}</td>
+                  <td>{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '-') : (p.supplier || '-')}{p.sumber_penerimaan === 'sumber_tidak_resmi' && p.nama_pemilik_kapal ? <div className="faint" style={{ fontSize: 11 }}>{p.nama_pemilik_kapal}</div> : null}</td>
                   <td>{p.jenis_solar}</td>
                   <td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
                   <td style={{ fontSize: 11.5 }}>
-                    <div>{p.petugas_jetty_name || p.created_by || '�'}</div>
+                    <div>{p.petugas_jetty_name || p.created_by || '-'}</div>
                     {p.diverifikasi_oleh_nama ? <div className="faint">Validasi: {p.diverifikasi_oleh_nama}</div> : null}
                   </td>
                   <td><StatusBadge status={p.status} /></td>
@@ -169,15 +170,15 @@ export default function SolarMasuk() {
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
                     <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setAlert(null); }}>{p.nomor}</button></div>
-                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} � {p.jenis_solar || '�'}</div>
+                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} ? {p.jenis_solar || '-'}</div>
                   </div>
                   <StatusBadge status={p.status} />
                 </div>
                 <div className="mobile-card-grid">
-                  <div><div className="k">Supplier / Asal</div><div className="v">{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '�') : (p.supplier || '�')}</div></div>
+                  <div><div className="k">Supplier / Asal</div><div className="v">{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '-') : (p.supplier || '-')}</div></div>
                   <div><div className="k">Jumlah</div><div className="v">{fmtNum(p.jumlah)} L</div></div>
-                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '�'}</div></div>
-                  <div><div className="k">Petugas</div><div className="v">{p.petugas_jetty_name || p.created_by || '�'}{p.diverifikasi_oleh_nama ? <div className="faint" style={{ fontSize: 11 }}>Validasi: {p.diverifikasi_oleh_nama}</div> : null}</div></div>
+                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '-'}</div></div>
+                  <div><div className="k">Petugas</div><div className="v">{p.petugas_jetty_name || p.created_by || '-'}{p.diverifikasi_oleh_nama ? <div className="faint" style={{ fontSize: 11 }}>Validasi: {p.diverifikasi_oleh_nama}</div> : null}</div></div>
                 </div>
               </div>
             ))}
@@ -267,7 +268,7 @@ export default function SolarMasuk() {
                 <div><div className="faint" style={{ fontSize: 11 }}>Tangki Tujuan</div><div className="mono">{detail.tangki || '—'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div><strong>{fmtNum(detail.jumlah)} L</strong></div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Dicatat Oleh</div><div>{detail.petugas_jetty_name || detail.created_by || '—'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Divalidasi Oleh</div><div>{detail.diverifikasi_oleh_nama || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Divalidasi Oleh</div><div>{detail.diverifikasi_oleh_nama || '-'}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '—'}</div></div>
                 {detail.bukti_pembelian && <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Bukti Pembelian</div><BuktiPreview url={detail.bukti_pembelian} label="Bukti pembelian" /></div>}
               </div>

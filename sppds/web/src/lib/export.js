@@ -13,10 +13,20 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-function csvField(v) {
+function safeCell(v) {
   if (v == null) return '';
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
   const s = String(v);
-  return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  // Mitigasi CSV/formula injection: prefix nilai yang bisa dieksekusi sebagai formula.
+  if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && !/^-?\d+(\.\d+)?$/.test(s))) return "'" + s;
+  return s;
+}
+
+function csvField(v) {
+  const s = safeCell(v);
+  if (s === '' || typeof s === 'number') return String(s);
+  const str = String(s);
+  return /[;"\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
 }
 
 /** Unduh tabel sebagai CSV. headers: string[]; rows: array of array (string|number). */
@@ -35,7 +45,11 @@ export async function exportXLSX(filename, headers, rows, extraSheets = {}, opti
   const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
 
-  const aoa = [headers, ...rows.map((r) => r.map((v) => (v === '' ? null : v)))];
+  const aoa = [headers, ...rows.map((r) => r.map((v) => {
+    if (v === '' || v == null) return null;
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    return safeCell(v);
+  }))];
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = headers.map((h, i) => ({
     wch: Math.min(42, Math.max(10, String(h).length + 2, ...rows.map((r) => String(r[i] ?? '').length + 2))),

@@ -122,6 +122,16 @@ export default function Laporan() {
     }).catch(() => {});
   };
 
+  const handlePrint = () => {
+    setPrintMeta({
+      nomor: 'RPT-' + new Date().toISOString().slice(0, 10).replace(/-/g, ''),
+      user_nama: user?.nama || user?.username || '-',
+      user_role: user?.role || '-',
+    });
+    catatLaporan('Cetak');
+    setTimeout(() => window.print(), 100);
+  };
+
   const handleExport = async (fmt) => {
     const headers = t.cols.map((c) => c.label);
     const dataRows = rows.map((r) => t.cols.map((c) => cellText(c, r)));
@@ -149,7 +159,7 @@ export default function Laporan() {
               {[settings?.alamat_perusahaan, settings?.telepon_perusahaan && `Telp: ${settings.telepon_perusahaan}`, settings?.npwp_perusahaan && `NPWP: ${settings.npwp_perusahaan}`].filter(Boolean).join(' | ')}
             </div>
             <div className="kop-detail" style={{ marginTop: 4 }}>
-              <strong>{t.label}</strong>{(awal || akhir) ? ` ? Periode: ${awal ? fmtTgl(awal) : '...'} s/d ${akhir ? fmtTgl(akhir) : '...'}` : ' ? Semua periode'}
+              <strong>{t.label}</strong>{(awal || akhir) ? ` · Periode: ${awal ? fmtTgl(awal) : '...'} s/d ${akhir ? fmtTgl(akhir) : '...'}` : ' · Semua periode'}
             </div>
           </div>
         </div>
@@ -194,7 +204,7 @@ export default function Laporan() {
               <div className="table-wrap"><table className="data-table">
                  <thead><tr>{(t.displayCols || t.cols).map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
                 <tbody>{pageRows.map((r, i) => (
-                   <tr key={i} style={{ cursor: "pointer" }} onClick={() => setSelected(r)}>{(t.displayCols || t.cols).map((c) => <td key={c.key}>{c.render ? c.render(r) : r[c.key] ?? "—"}</td>)}</tr>
+                   <tr key={i} style={{ cursor: "pointer" }} onClick={() => setSelected(r)}>{(t.displayCols || t.cols).map((c) => <td key={c.key}>{c.render ? c.render(r) : (r[c.key] ?? '-')}</td>)}</tr>
                 ))}</tbody>
               </table></div>
             </div>
@@ -235,7 +245,7 @@ function LaporanDetailModal({ cols, row, onClose }) {
             {cols.map((c) => (
               <div key={c.key}>
                 <div className="faint" style={{ fontSize: 11 }}>{c.label}</div>
-                <div style={{ fontSize: 13, fontWeight: 500 }}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</div>
+                <div style={{ fontSize: 13, fontWeight: 500 }}>{c.render ? c.render(r) : (r[c.key] ?? '-')}</div>
               </div>
             ))}
           </div>

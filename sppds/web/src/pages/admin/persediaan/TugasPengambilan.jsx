@@ -5,6 +5,7 @@ import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components
 import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
 import Combobox from '../../../components/ui/Combobox';
+import BuktiUpload from '../../../components/ui/BuktiUpload';
 
 function DetailModal({ id, onClose, onRefresh }) {
   const { data: t, loading, refresh } = useData(id ? `/api/tugas-pengambilan/${id}` : null, [id]);
@@ -66,7 +67,7 @@ function DetailModal({ id, onClose, onRefresh }) {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', marginBottom: 14 }}>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{fmtDate(t.tanggal_tugas)}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Unit</div><div>{t.unit || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Unit</div><div>{t.unit || '-'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Supplier</div><div>{t.supplier_nama}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{t.jenis_solar_nama}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tangki Tujuan</div><div>{Array.isArray(t.tangki_detail) ? t.tangki_detail.map((td) => `${td.kode} (${fmtNum(td.jumlah_rencana)} L)`).join(', ') : (t.tangki_nama || '—')}</div></div>
@@ -309,7 +310,7 @@ export default function TugasPengambilanAdmin() {
                 <td className="mono"><button type="button" className="link-num" onClick={() => setDetailId(t.id)}>{t.nomor}</button></td>
                 <td>{fmtDate(t.tanggal_tugas)}</td>
                 <td>{t.assigned_nama} <span className="faint">({t.assigned_role})</span></td>
-                 <td>{t.unit || '�'}</td>
+                 <td>{t.unit || '-'}</td>
                 <td>{t.supplier_nama}</td>
                 <td>{t.jenis_solar_nama}</td>
                 <td className="mono" title={t.tangki_nama || ''} style={{ whiteSpace: 'nowrap' }}>

@@ -433,11 +433,17 @@ router.get('/laporan/rekap', viewer, async (req, res, next) => {
     }
     if (tipe === 'penjualan') {
       const { rows } = await db.query(`
-        SELECT COALESCE(SUM(COALESCE(d.jumlah_diterima, l.volume_aktual, 0)),0) AS total_terkirim,
+        SELECT COALESCE(SUM(COALESCE(pg.jumlah_diterima, lg.volume_terkirim, 0)),0) AS total_terkirim,
                COUNT(*)::int AS jumlah_spj
           FROM spj s
-          LEFT JOIN pengiriman d ON d.spj_id = s.id
-          LEFT JOIN loading l ON l.spj_id = s.id AND l.status='selesai'
+          LEFT JOIN LATERAL (
+            SELECT SUM(COALESCE(d.jumlah_diterima,0)) AS jumlah_diterima
+              FROM pengiriman d WHERE d.spj_id = s.id
+          ) pg ON true
+          LEFT JOIN LATERAL (
+            SELECT SUM(COALESCE(l.volume_aktual, 0)) AS volume_terkirim
+              FROM loading l WHERE l.spj_id = s.id AND l.status = 'selesai'
+          ) lg ON true
          WHERE s.status <> 'draft'
            AND ($1::date IS NULL OR s.tanggal_pengiriman >= $1)
            AND ($2::date IS NULL OR s.tanggal_pengiriman <= $2)`, [a, z]);
@@ -447,9 +453,12 @@ router.get('/laporan/rekap', viewer, async (req, res, next) => {
       const { rows } = await db.query(`
         SELECT COUNT(*) FILTER (WHERE s.status='selesai')::int AS selesai,
                COUNT(*) FILTER (WHERE s.status NOT IN ('selesai','dibatalkan'))::int AS berjalan,
-               COALESCE(SUM(COALESCE(d.jumlah_diterima,0)),0) AS total_volume
+               COALESCE(SUM(COALESCE(pg.jumlah_diterima,0)),0) AS total_volume
           FROM spj s
-          LEFT JOIN pengiriman d ON d.spj_id = s.id
+          LEFT JOIN LATERAL (
+            SELECT SUM(COALESCE(d.jumlah_diterima,0)) AS jumlah_diterima
+              FROM pengiriman d WHERE d.spj_id = s.id
+          ) pg ON true
          WHERE s.status <> 'draft'
            AND ($1::date IS NULL OR s.tanggal_pengiriman >= $1)
            AND ($2::date IS NULL OR s.tanggal_pengiriman <= $2)`, [a, z]);

@@ -42,7 +42,7 @@ async function alertStokMin(s) {
       meta: { stok: Number(t.stok_saat_ini), batas: Number(t.batas_minimum) },
     };
     await createNotification(db, { ...base, role: 'admin', link: '/admin/monitoring-stok', dedupeKey: `stok_min:${t.id}:admin:${bucket}` });
-    await createNotification(db, { ...base, role: 'pimpinan', link: '/pimpinan/monitoring-stok', dedupeKey: `stok_min:${t.id}:pimpinan:${bucket}` });
+    await createNotification(db, { ...base, role: 'pimpinan', link: '/pimpinan/reorder', dedupeKey: `stok_min:${t.id}:pimpinan:${bucket}` });
   }
 }
 

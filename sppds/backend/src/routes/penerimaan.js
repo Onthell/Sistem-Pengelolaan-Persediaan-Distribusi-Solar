@@ -104,7 +104,10 @@ router.post('/', requireRole('admin', 'super_admin'), async (req, res, next) => 
       return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah harus angka lebih besar dari 0.' });
     }
     // Cek kapasitas tangki: stok sekarang + jumlah tidak boleh melebihi kapasitas
-    const tank = await db.query('SELECT kode, kapasitas, stok_saat_ini FROM tangki WHERE id = $1', [tangki_id]);
+    const tank = await db.query('SELECT kode, kapasitas, stok_saat_ini, jenis_solar_id FROM tangki WHERE id = $1', [tangki_id]);
+    if (tank.rows[0] && Number(tank.rows[0].stok_saat_ini) > 0 && tank.rows[0].jenis_solar_id && String(tank.rows[0].jenis_solar_id) !== String(jenis_solar_id)) {
+      return res.status(409).json({ error: 'TANK_TYPE_CONFLICT', message: `Tangki ${tank.rows[0].kode} sudah berisi jenis solar lain, tidak boleh dicampur.` });
+    }
     if (tank.rows[0]) {
       const sisa = Number(tank.rows[0].kapasitas) - Number(tank.rows[0].stok_saat_ini);
       if (jml > sisa) {
@@ -168,7 +171,10 @@ router.put('/:id', requireRole('admin', 'super_admin'), async (req, res, next) =
       return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah harus angka lebih besar dari 0.' });
     }
     // Cek kapasitas tangki terhadap jumlah BARU (kecuali validasi nanti yang mengunci FOR UPDATE)
-    const tank = await db.query('SELECT kode, kapasitas, stok_saat_ini FROM tangki WHERE id = $1', [tangki_id]);
+    const tank = await db.query('SELECT kode, kapasitas, stok_saat_ini, jenis_solar_id FROM tangki WHERE id = $1', [tangki_id]);
+    if (tank.rows[0] && Number(tank.rows[0].stok_saat_ini) > 0 && tank.rows[0].jenis_solar_id && String(tank.rows[0].jenis_solar_id) !== String(b.jenis_solar_id ?? p.jenis_solar_id)) {
+      return res.status(409).json({ error: 'TANK_TYPE_CONFLICT', message: `Tangki ${tank.rows[0].kode} sudah berisi jenis solar lain, tidak boleh dicampur.` });
+    }
     if (tank.rows[0]) {
       const sisa = Number(tank.rows[0].kapasitas) - Number(tank.rows[0].stok_saat_ini);
       if (jml > sisa) {
@@ -275,7 +281,7 @@ router.put('/:id/validasi', requireRole('admin', 'super_admin'), async (req, res
     if (saldoSesudah < Number(tk.batas_minimum) && notifOn(settings, 'stok_min')) {
       const pesanStok = `Stok Tangki ${tk.kode} sudah di bawah batas minimum (${saldoSesudah} L).`;
       await notifyRole(client, 'admin', 'Stok minimum', pesanStok, '/admin/monitoring-stok');
-      await notifyRole(client, 'pimpinan', 'Stok minimum', pesanStok, '/pimpinan/monitoring-stok');
+      await notifyRole(client, 'pimpinan', 'Stok minimum', pesanStok, '/pimpinan/reorder');
     }
     await client.query('COMMIT');
     await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Penerimaan — ${p.nomor || p.id}`, req,
@@ -304,7 +310,10 @@ router.post('/langsung', requireRole('jetty'), async (req, res, next) => {
       return res.status(400).json({ error: 'VALIDATION', message: 'Jumlah harus angka lebih besar dari 0.' });
     }
 
-    const tank = await db.query('SELECT kode, kapasitas, stok_saat_ini FROM tangki WHERE id = $1', [tangki_id]);
+    const tank = await db.query('SELECT kode, kapasitas, stok_saat_ini, jenis_solar_id FROM tangki WHERE id = $1', [tangki_id]);
+    if (tank.rows[0] && Number(tank.rows[0].stok_saat_ini) > 0 && tank.rows[0].jenis_solar_id && String(tank.rows[0].jenis_solar_id) !== String(jenis_solar_id)) {
+      return res.status(409).json({ error: 'TANK_TYPE_CONFLICT', message: `Tangki ${tank.rows[0].kode} sudah berisi jenis solar lain, tidak boleh dicampur.` });
+    }
     if (tank.rows[0]) {
       const sisa = Number(tank.rows[0].kapasitas) - Number(tank.rows[0].stok_saat_ini);
       if (jml > sisa) {

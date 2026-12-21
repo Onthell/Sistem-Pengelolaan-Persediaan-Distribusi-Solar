@@ -94,7 +94,7 @@ export default function JettyAntrian() {
                       {selisih !== null && (
                         <div className="span-2">
                           <div className={`alert ${perlu ? 'alert-warning' : 'alert-success'}`} style={{ marginBottom: 0 }}>
-                            Selisih: <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? `— ditandai perlu penjelasan bila melewati toleransi.${String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? ' Bukti wajib oleh pengaturan (tetap bisa disimpan).' : ''}` : '— sesuai.'}
+                            Selisih: <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? `— ditandai perlu penjelasan bila melewati toleransi.${String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? ' Bukti wajib oleh pengaturan sebelum disimpan.' : ''}` : '— sesuai.'}
                           </div>
                         </div>
                       )}
@@ -144,20 +144,20 @@ export default function JettyAntrian() {
         <div className="modal-overlay open" onClick={() => setDetail(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
             <div className="modal-head">
-              <h4>Detail Loading � {detail.spj_nomor}</h4>
+              <h4>Detail Loading ? {detail.spj_nomor}</h4>
               <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
             </div>
             <div className="modal-body">
               <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
-                <div><div className="faint" style={{ fontSize: 11 }}>SPJ</div><div className="mono">{detail.spj_nomor || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{detail.customer || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Tangki</div><div className="mono">{detail.tangki || '�'} � {detail.jenis_solar || ''}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Truk</div><div className="mono">{detail.loading_truk_plat || detail.truk_plat || (detail.is_self_pickup ? 'Ambil sendiri' : '�')}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>SPJ</div><div className="mono">{detail.spj_nomor || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{detail.customer || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tangki</div><div className="mono">{detail.tangki || '-'} ? {detail.jenis_solar || ''}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Truk</div><div className="mono">{detail.loading_truk_plat || detail.truk_plat || (detail.is_self_pickup ? 'Ambil sendiri' : '-')}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Volume Diminta</div><div>{fmtNum(detail.volume_diminta)} L</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Volume Aktual</div><div>{detail.volume_aktual ? fmtNum(detail.volume_aktual) + ' L' : '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Volume Aktual</div><div>{detail.volume_aktual ? fmtNum(detail.volume_aktual) + ' L' : '-'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Kirim</div><div>{fmtDate(detail.tanggal_pengiriman)}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Petugas</div><div>{detail.jetty_user || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Petugas</div><div>{detail.jetty_user || '-'}</div></div>
               </div>
             </div>
             <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button></div>

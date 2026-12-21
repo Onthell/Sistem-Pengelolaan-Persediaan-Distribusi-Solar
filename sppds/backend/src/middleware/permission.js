@@ -25,11 +25,12 @@ function requireMenu(keys, action = 'view') {
           WHERE role = $1 AND menu_key = ANY($2::text[])`,
         [req.user.role, list]
       );
-      // Jika ada konfigurasi: izinkan bila salah satu key diizinkan, TETAPI tolak jika
-      // key utama (pertama) untuk resource ini secara eksplisit dimatikan. Ini mencegah
-      // bypass lewat key sekunder (mis. spj dimatikan tapi jadwal/tugas masih aktif).
+      // Untuk aksi baca (view): izinkan bila salah satu menu dalam list diizinkan
+      // (mis. admin menonaktifkan menu 'spj' tetapi tetap mengizinkan 'jadwal').
+      // Untuk aksi tulis/ubah/hapus/cetak: tolak jika key utama (pertama) secara
+      // eksplisit dimatikan agar tidak bypass lewat key sekunder.
       const primary = rows.find((r) => r.menu_key === list[0]);
-      const deniedByPrimary = primary ? primary.allowed !== true : false;
+      const deniedByPrimary = action !== 'view' && primary ? primary.allowed !== true : false;
       const denied = rows.length > 0 && (!rows.some((r) => r.allowed === true) || deniedByPrimary);
       if (denied) {
         return res.status(403).json({ error: 'FORBIDDEN', message: 'Akses menu ini dibatasi oleh administrator.' });

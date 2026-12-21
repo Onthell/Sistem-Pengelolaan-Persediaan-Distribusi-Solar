@@ -12,14 +12,47 @@ function DetailRow({ label, value }) {
   return (
     <div>
       <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: 13, fontWeight: 500 }}>{value ?? '—'}</div>
+      <div style={{ fontSize: 13, fontWeight: 500 }}>{value ?? '-'}</div>
     </div>
   );
 }
 
 /** Modal detail pengiriman — dibuka lewat route /admin/pengiriman/:id */
-export function PengirimanDetailModal({ id, onClose }) {
-  const { data: d, loading, error } = useData(`/api/pengiriman/${id}`, [id]);
+export function PengirimanDetailModal({ id, onClose, onChanged }) {
+  const { user } = useAuth();
+  const { data: d, loading, error, refresh } = useData(`/api/pengiriman/${id}`, [id]);
+  const [msg, setMsg] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const batalPengiriman = async () => {
+    const alasan = window.prompt('Alasan pembatalan pengiriman (minimal 5 karakter):');
+    if (alasan == null) return;
+    if (alasan.trim().length < 5) { setMsg({ type: 'danger', text: 'Alasan minimal 5 karakter.' }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      await api.put(`/api/pengiriman/${id}/batal`, { alasan: alasan.trim() });
+      setMsg({ type: 'success', text: 'Pengiriman berhasil dibatalkan.' });
+      refresh();
+      onChanged?.();
+    } catch (err) {
+      setMsg({ type: 'danger', text: err.message || 'Gagal membatalkan pengiriman.' });
+    } finally { setBusy(false); }
+  };
+
+  const koreksiAdmin = async () => {
+    const alasan = window.prompt('Alasan koreksi administratif (minimal 5 karakter):');
+    if (alasan == null) return;
+    if (alasan.trim().length < 5) { setMsg({ type: 'danger', text: 'Alasan minimal 5 karakter.' }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      await api.put(`/api/pengiriman/${id}/koreksi-admin`, { alasan: alasan.trim() });
+      setMsg({ type: 'success', text: 'Koreksi administratif berhasil disimpan.' });
+      refresh();
+      onChanged?.();
+    } catch (err) {
+      setMsg({ type: 'danger', text: err.message || 'Gagal melakukan koreksi administratif.' });
+    } finally { setBusy(false); }
+  };
 
   return (
     <div className="modal-overlay open" onClick={onClose}>
@@ -106,14 +139,14 @@ export default function PengirimanBerjalan() {
                 <tr key={d.id}>
                   <td><Link to={`/admin/pengiriman/${d.id}`}><strong className="mono">{d.spj_nomor}</strong></Link></td>
                   <td title={d.customer || ''}>{d.customer}</td>
-                  <td title={d.lokasi || ''}>{d.lokasi || '�'}</td>
+                  <td title={d.lokasi || ''}>{d.lokasi || '-'}</td>
                   {(() => { const sp = fmtListPlus(d.is_self_pickup ? 'Ambil sendiri' : d.supir); return <td title={sp.title}>{sp.text}</td>; })()}
                   {(() => { const tp = fmtListPlus(d.truk_plat); return <td className="mono" title={tp.title}>{tp.text}</td>; })()}
-                  <td title={d.jenis_solar || ''}>{d.jenis_solar || '�'}</td>
+                  <td title={d.jenis_solar || ''}>{d.jenis_solar || '-'}</td>
                   <td>{fmtNum(d.jumlah_perintah)} L</td>
-                  <td>{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '�'}</td>
+                  <td>{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '-'}</td>
                   <td><StatusBadge status={d.status} /></td>
-                  <td>{d.waktu_tiba ? fmtDateTime(d.waktu_tiba) : '�'}</td>
+                  <td>{d.waktu_tiba ? fmtDateTime(d.waktu_tiba) : '-'}</td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -127,15 +160,15 @@ export default function PengirimanBerjalan() {
                   <div className="mobile-card-head">
                     <div style={{ minWidth: 0 }}>
                       <div className="mobile-card-title mono"><Link to={`/admin/pengiriman/${d.id}`} className="link-num" style={{ textDecoration:'underline' }}>{d.spj_nomor}</Link></div>
-                      <div className="mobile-card-meta">{d.customer || '�'} � {d.lokasi || '�'}</div>
+                      <div className="mobile-card-meta">{d.customer || '-'} ? {d.lokasi || '-'}</div>
                     </div>
                     <StatusBadge status={d.status} />
                   </div>
                   <div className="mobile-card-grid">
-                    <div><div className="k">Supir</div><div className="v" title={sp.title}>{sp.text || '�'}</div></div>
-                    <div><div className="k">Truk</div><div className="v mono" title={tp.title}>{tp.text || '�'}</div></div>
+                    <div><div className="k">Supir</div><div className="v" title={sp.title}>{sp.text || '-'}</div></div>
+                    <div><div className="k">Truk</div><div className="v mono" title={tp.title}>{tp.text || '-'}</div></div>
                     <div><div className="k">Perintah</div><div className="v">{fmtNum(d.jumlah_perintah)} L</div></div>
-                    <div><div className="k">Diterima</div><div className="v">{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '�'}</div></div>
+                    <div><div className="k">Diterima</div><div className="v">{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '-'}</div></div>
                   </div>
                 </div>
               );

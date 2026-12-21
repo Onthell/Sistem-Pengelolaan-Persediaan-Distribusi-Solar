@@ -103,11 +103,12 @@ router.post('/login', loginIpLimiter, loginUserLimiter, async (req, res, next) =
 
     // Notifikasi keamanan: login baru
     try {
+      const rolePath = user.role === 'super_admin' ? 'superadmin' : user.role;
       await createNotification(db, {
         userId: user.id,
         judul: 'Login baru terdeteksi',
         pesan: `Akun Anda login dari IP ${ip || '-'}${ua ? ` (${String(ua).slice(0, 80)})` : ''}.`,
-        link: `/${user.role}/profil`,
+        link: `/${rolePath}/profil`,
         type: 'sistem',
         severity: 'info',
         dedupeKey: `login:${user.id}:${jti}`,
@@ -241,7 +242,7 @@ router.post('/account-requests', async (req, res, next) => {
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await db.query(
-      `SELECT u.id, u.username, u.nama, u.role, u.telepon, u.is_active, u.must_change_password, u.created_at, u.avatar_url, u.last_login_at,
+      `SELECT u.id, u.username, u.nama, u.role, u.telepon, u.email, u.is_active, u.must_change_password, u.created_at, u.avatar_url, u.last_login_at,
               s.id AS supir_id
          FROM users u LEFT JOIN supir s ON s.user_id = u.id
         WHERE u.id = $1`, [req.user.id]
@@ -254,17 +255,38 @@ router.get('/me', requireAuth, async (req, res, next) => {
 /** PUT /api/auth/profile � update nama, telepon, avatar sendiri */
 router.put('/profile', requireAuth, async (req, res, next) => {
   try {
-    const { nama, telepon, avatar_url } = req.body || {};
+    const { nama, telepon, email, avatar_url } = req.body || {};
     if (nama !== undefined && String(nama).trim().length === 0) {
       return res.status(400).json({ error: 'VALIDATION', message: 'Nama tidak boleh kosong.' });
     }
+    let nextEmail = undefined;
+    if (email !== undefined) {
+      const cleaned = String(email || '').trim().toLowerCase();
+      if (cleaned) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+          return res.status(400).json({ error: 'VALIDATION', message: 'Format email tidak valid.' });
+        }
+        const dup = await db.query('SELECT 1 FROM users WHERE LOWER(TRIM(email)) = $1 AND id <> $2 LIMIT 1', [cleaned, req.user.id]);
+        if (dup.rowCount > 0) {
+          return res.status(409).json({ error: 'EMAIL_TAKEN', message: 'Email sudah digunakan oleh akun lain.' });
+        }
+        nextEmail = cleaned;
+      } else {
+        nextEmail = null;
+      }
+    }
     const { rows } = await db.query(
-      `UPDATE users SET nama = COALESCE($2, nama), telepon = COALESCE($3, telepon), avatar_url = COALESCE($4, avatar_url), updated_at = NOW()
+      `UPDATE users
+          SET nama = COALESCE($2, nama),
+              telepon = COALESCE($3, telepon),
+              email = CASE WHEN $5::boolean THEN $6 ELSE email END,
+              avatar_url = COALESCE($4, avatar_url),
+              updated_at = NOW()
         WHERE id = $1
-        RETURNING id, username, nama, role, telepon, is_active, must_change_password, created_at, avatar_url, last_login_at`,
-      [req.user.id, nama, telepon, avatar_url ?? null]
+        RETURNING id, username, nama, role, telepon, email, is_active, must_change_password, created_at, avatar_url, last_login_at`,
+      [req.user.id, nama, telepon, avatar_url ?? null, nextEmail !== undefined, nextEmail ?? null]
     );
-    await logAudit({ tipe: 'master', aksi: 'ubah', target: `Profil akun ${req.user.username}`, detail: { nama, telepon, avatar: !!avatar_url }, req });
+    await logAudit({ tipe: 'master', aksi: 'ubah', target: `Profil akun ${req.user.username}`, detail: { nama, telepon, email: nextEmail !== undefined ? nextEmail : undefined, avatar: !!avatar_url }, req });
     res.json({ user: rows[0], message: 'Profil diperbarui.' });
   } catch (e) { next(e); }
 });

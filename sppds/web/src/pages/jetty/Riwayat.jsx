@@ -22,7 +22,7 @@ export default function JettyRiwayat() {
                   <td><button type="button" className="link-num mono" onClick={() => setDetail(l)}>{l.spj_nomor}</button></td>
                   <td>{l.customer}</td>
                   <td className="mono">{l.tangki}</td><td>{fmtNum(l.volume_diminta)} L</td>
-                  <td>{fmtNum(l.volume_aktual)} L</td><td className="mono">{l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '�')}</td>
+                  <td>{fmtNum(l.volume_aktual)} L</td><td className="mono">{l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '-')}</td>
                   <td>{fmtDate(l.completed_at)}</td><td><StatusBadge status={l.status} /></td>
                 </tr>
               ))}</tbody>
@@ -34,14 +34,14 @@ export default function JettyRiwayat() {
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
                     <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => setDetail(l)}>{l.spj_nomor}</button></div>
-                    <div className="mobile-card-meta">{l.customer || '�'} � {l.tangki || '�'}</div>
+                    <div className="mobile-card-meta">{l.customer || '-'} ? {l.tangki || '-'}</div>
                   </div>
                   <StatusBadge status={l.status} />
                 </div>
                 <div className="mobile-card-grid">
                   <div><div className="k">Diminta</div><div className="v">{fmtNum(l.volume_diminta)} L</div></div>
                   <div><div className="k">Aktual</div><div className="v">{fmtNum(l.volume_aktual)} L</div></div>
-                  <div><div className="k">Truk</div><div className="v mono">{l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '�')}</div></div>
+                  <div><div className="k">Truk</div><div className="v mono">{l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '-')}</div></div>
                   <div><div className="k">Selesai</div><div className="v">{fmtDate(l.completed_at)}</div></div>
                 </div>
               </div>

@@ -102,15 +102,15 @@ export default function KaptenTugas() {
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
                     <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => openDetail(p)}>{p.nomor}</button></div>
-                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} � {p.supplier || '�'}</div>
+                    <div className="mobile-card-meta">{fmtDate(p.tanggal)} ? {p.supplier || '-'}</div>
                   </div>
                   <StatusBadge status={p.status} />
                 </div>
                 <div className="mobile-card-grid">
-                  <div><div className="k">Jenis</div><div className="v">{p.jenis_solar || '�'}</div></div>
+                  <div><div className="k">Jenis</div><div className="v">{p.jenis_solar || '-'}</div></div>
                   <div><div className="k">Jumlah</div><div className="v">{fmtNum(p.jumlah)} L</div></div>
-                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '�'}</div></div>
-                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '�'}</div></div>
+                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '-'}</div></div>
+                  <div><div className="k">Tangki</div><div className="v mono">{p.tangki || '-'}</div></div>
                 </div>
                 {p.status === 'menunggu' && <div style={{ marginTop: 10 }}><button className="btn btn-primary btn-sm" disabled={busy} onClick={() => openConfirm(p)}><Icon name="check" size={12} />Konfirmasi</button></div>}
               </div>

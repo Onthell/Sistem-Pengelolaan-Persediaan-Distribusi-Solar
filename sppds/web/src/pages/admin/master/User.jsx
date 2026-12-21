@@ -114,6 +114,7 @@ export default function MasterUser() {
                 <td>{u.nama}</td>
                 <td><span className="badge badge-info">{ROLE_OPTIONS.find((r) => r.value === u.role)?.label || u.role}</span></td>
                 <td>{u.telepon || '—'}</td>
+                <td><span className="badge badge-info">{u.active_sessions || 0}</span></td>
                 <td>{fmtDate(u.created_at)}</td>
                 <td><div className="td-actions">
                   <button className="btn btn-secondary btn-sm" onClick={() => { setForm({ ...u, password: '' }); setModal('edit'); }}><Icon name="eye" size={12} />Edit</button>
@@ -172,6 +173,43 @@ export default function MasterUser() {
                 <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Reset'}</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {sessUser && (
+        <div className="modal-overlay open" onClick={() => setSessUser(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 640 }}>
+            <div className="modal-head">
+              <h4>Sesi Perangkat — {sessUser.username}</h4>
+              <button type="button" className="btn btn-ghost" onClick={() => setSessUser(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+            </div>
+            <div className="modal-body">
+              {sessLoading ? <Spinner /> : sessions.length === 0 ? (
+                <div className="faint" style={{ padding: '12px 0' }}>Tidak ada sesi aktif.</div>
+              ) : (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead><tr><th>Perangkat</th><th>IP</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead>
+                    <tbody>
+                      {sessions.map((s) => (
+                        <tr key={s.id}>
+                          <td>{s.user_agent || s.device_label || 'Browser'}</td>
+                          <td className="mono">{s.ip_address || '-'}</td>
+                          <td>{fmtDate(s.last_seen_at || s.created_at)}</td>
+                          <td><button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => revokeOneSession(sessUser, s.id)}>Cabut</button></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <div className="modal-foot" style={{ margin: '16px -16px -16px', justifyContent: 'space-between' }}>
+                {sessions.length > 0 ? (
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => revokeAllSessions(sessUser)}>Cabut Semua Sesi</button>
+                ) : <div />}
+                <button type="button" className="btn btn-secondary" onClick={() => setSessUser(null)}>Tutup</button>
+              </div>
+            </div>
           </div>
         </div>
       )}

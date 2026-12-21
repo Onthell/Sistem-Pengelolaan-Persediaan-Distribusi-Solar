@@ -310,7 +310,7 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
     if (saldoSesudah < Number(tk.batas_minimum) && notifOn(settings, 'stok_min')) {
       const pesanStok = `Stok Tangki ${tk.kode} sudah di bawah batas minimum (${saldoSesudah} L).`;
       await notifyRole(client, 'admin', 'Stok minimum', pesanStok, '/admin/monitoring-stok');
-      await notifyRole(client, 'pimpinan', 'Stok minimum', pesanStok, '/pimpinan/monitoring-stok');
+      await notifyRole(client, 'pimpinan', 'Stok minimum', pesanStok, '/pimpinan/reorder');
     }
     await client.query('COMMIT');
     await logAudit({ tipe: 'transaksi', aksi: 'status', target: `Loading — ${ld.id}`, req,
@@ -353,13 +353,12 @@ router.put('/:id/batal', requireRole('admin', 'super_admin'), async (req, res, n
     const tr = assertTransition('loading', ld.status, 'dibatalkan');
     if (tr) { await client.query('ROLLBACK'); return res.status(409).json(tr); }
 
-    // cari pengiriman terkait yang belum berangkat
+    // cari pengiriman terkait yang belum berangkat (tabel pengiriman tidak memiliki kolom truk_id)
     const dr = await client.query(
       `SELECT * FROM pengiriman WHERE spj_id = $1 AND status = 'belum_berangkat'
-         AND ($2::uuid IS NULL OR truk_id = $2::uuid OR truk_id IS NULL)
-         AND ($3::uuid IS NULL OR supir_id = $3::uuid)
+         AND ($2::uuid IS NULL OR supir_id = $2::uuid)
        ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-      [ld.spj_id, ld.truk_id || null, ld.supir_id || null]
+      [ld.spj_id, ld.supir_id || null]
     );
     const pengiriman = dr.rows[0];
     if (!pengiriman) {
@@ -386,7 +385,7 @@ router.put('/:id/batal', requireRole('admin', 'super_admin'), async (req, res, n
       await client.query(
         `UPDATE tangki SET stok_saat_ini = $1::numeric,
            status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
-                         WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+                         WHEN $1::numeric <= batas_minimum THEN 'rendah'::stok_status
                          WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
                          ELSE 'normal'::stok_status END,
            jenis_solar_id = COALESCE(jenis_solar_id, $3),
@@ -401,7 +400,7 @@ router.put('/:id/batal', requireRole('admin', 'super_admin'), async (req, res, n
     }
 
     await client.query(
-      `UPDATE loading SET status = 'dibatalkan', keterangan = COALESCE(keterangan,'') || $2, updated_at = NOW() WHERE id = $1`,
+      `UPDATE loading SET status = 'dibatalkan', keterangan = COALESCE(keterangan,'') || $2 WHERE id = $1`,
       [ld.id, (ld.keterangan ? '\n' : '') + `[DIBATALKAN/REVERSAL] ${alasan}`]
     );
     if (pengiriman) {

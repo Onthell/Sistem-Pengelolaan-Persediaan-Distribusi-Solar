@@ -12,10 +12,10 @@ export function DataTable({ columns, data = [], loading, emptyTitle, emptyDesc, 
         </thead>
         <tbody>
           {data.map((row) => (
-            <tr key={row[rowKey] ?? JSON.stringify(row)} onClick={onRowClick ? () => onRowClick(row) : undefined}
+            <tr key={row[rowKey] ? JSON.stringify(row)} onClick={onRowClick ? () => onRowClick(row) : undefined}
                 style={onRowClick ? { cursor: 'pointer' } : undefined}>
               {columns.map((c) => {
-                const val = c.render ? c.render(row) : row[c.key] ?? '—';
+                const val = c.render ? c.render(row) : row[c.key] ? '—';
                 const title = !c.render && val !== '—' && (typeof val === 'string' || typeof val === 'number') ? String(val) : undefined;
                 return <td key={c.key} title={title}>{val}</td>;
               })}

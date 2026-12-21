@@ -106,7 +106,7 @@ export default function SupirTugas() {
                       <input type="number" value={tibaForm.jumlah_diterima} onChange={(e) => setTibaForm({ ...tibaForm, jumlah_diterima: e.target.value })} required /></div>
                     {selisih !== null && (
                       <div className={`alert ${perlu ? 'alert-warning' : 'alert-success'}`} style={{ marginBottom: 12 }}>
-                        Selisih vs volume dibawa ({fmtNum(acuan)} L): <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? `— ditandai perlu penjelasan bila melewati toleransi.${String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? ' Bukti wajib oleh pengaturan (tetap bisa disimpan).' : ''}` : '— sesuai.'}
+                        Selisih vs volume dibawa ({fmtNum(acuan)} L): <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? `— ditandai perlu penjelasan bila melewati toleransi.${String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? ' Bukti wajib oleh pengaturan sebelum disimpan.' : ''}` : '— sesuai.'}
                       </div>
                     )}
                     {perlu && (
@@ -183,20 +183,20 @@ export default function SupirTugas() {
         <div className="modal-overlay open" onClick={() => setSpjDetail(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
             <div className="modal-head">
-              <h4>Detail SPJ � {spjDetail.spj_nomor}</h4>
+              <h4>Detail SPJ ? {spjDetail.spj_nomor}</h4>
               <button type="button" className="btn btn-ghost" onClick={() => setSpjDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
             </div>
             <div className="modal-body">
               <div style={{ marginBottom: 12 }}><StatusBadge status={spjDetail.status} /></div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px' }}>
-                <div><div className="faint" style={{ fontSize: 11 }}>SPJ</div><div className="mono">{spjDetail.spj_nomor || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{spjDetail.customer || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Lokasi/Tujuan</div><div>{spjDetail.lokasi || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Truk</div><div className="mono">{spjDetail.truk_plat || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>SPJ</div><div className="mono">{spjDetail.spj_nomor || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{spjDetail.customer || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Lokasi/Tujuan</div><div>{spjDetail.lokasi || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Truk</div><div className="mono">{spjDetail.truk_plat || '-'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Volume Dibawa</div><div>{fmtNum(spjDetail.volume_dibawa ?? spjDetail.jumlah_perintah)} L</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Jumlah Diterima</div><div>{spjDetail.jumlah_diterima != null ? fmtNum(spjDetail.jumlah_diterima) + ' L' : '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Jumlah Diterima</div><div>{spjDetail.jumlah_diterima != null ? fmtNum(spjDetail.jumlah_diterima) + ' L' : '-'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Kirim</div><div>{fmtDate(spjDetail.tanggal_pengiriman)}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Supir</div><div>{spjDetail.supir || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Supir</div><div>{spjDetail.supir || '-'}</div></div>
               </div>
             </div>
             <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => setSpjDetail(null)}>Tutup</button></div>

@@ -126,7 +126,7 @@ export default function PimpinanDashboard() {
         <div className="card card-pad">
           <div className="card-head"><div><h3>Pintu Cepat</h3></div></div>
           {[
-            { to: '/pimpinan/monitoring-stok', label: 'Monitoring Stok', icon: 'gauge' },
+            { to: '/pimpinan/reorder', label: 'Reorder Stok', icon: 'gauge' },
             { to: '/pimpinan/monitoring-distribusi', label: 'Monitoring Distribusi', icon: 'monitor' },
             { to: '/pimpinan/monitoring-armada', label: 'Monitoring Armada', icon: 'truck' },
             { to: '/pimpinan/laporan', label: 'Laporan', icon: 'report' },

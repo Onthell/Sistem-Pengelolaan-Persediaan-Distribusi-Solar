@@ -74,12 +74,12 @@ export default function MonitoringLoading() {
                   <td title={l.customer || ''}>{l.customer}</td>
                   {(() => { const tp = fmtListPlus(l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : '')); return <td className="mono" title={tp.title}>{tp.text}</td>; })()}
                   {(() => { const tk = fmtListPlus(l.tangki); return <td className="mono" title={tk.title}>{tk.text}</td>; })()}
-                  <td title={l.jenis_solar || ''}>{l.jenis_solar || '�'}</td>
+                  <td title={l.jenis_solar || ''}>{l.jenis_solar || '-'}</td>
                   <td>{fmtNum(l.volume_diminta)} L</td>
-                  <td>{l.volume_aktual ? `${fmtNum(l.volume_aktual)} L` : '�'}</td>
-                  <td style={{ fontSize: 11.5 }}>{l.jetty_user || '�'}</td>
+                  <td>{l.volume_aktual ? `${fmtNum(l.volume_aktual)} L` : '-'}</td>
+                  <td style={{ fontSize: 11.5 }}>{l.jetty_user || '-'}</td>
                   <td><StatusBadge status={l.status} /></td>
-                  <td>{l.started_at ? fmtDate(l.started_at) : '�'}</td></tr>
+                  <td>{l.started_at ? fmtDate(l.started_at) : '-'}</td></tr>
               ))}</tbody>
             </table></div>
           </div>
@@ -92,15 +92,15 @@ export default function MonitoringLoading() {
                   <div className="mobile-card-head">
                     <div style={{ minWidth: 0 }}>
                       <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => setDetail(l)}>{l.spj_nomor}</button></div>
-                      <div className="mobile-card-meta">{l.customer || '�'} � {l.jenis_solar || '�'}</div>
+                      <div className="mobile-card-meta">{l.customer || '-'} ? {l.jenis_solar || '-'}</div>
                     </div>
                     <StatusBadge status={l.status} />
                   </div>
                   <div className="mobile-card-grid">
-                    <div><div className="k">Truk</div><div className="v mono" title={truk.title}>{truk.text || '�'}</div></div>
-                    <div><div className="k">Tangki</div><div className="v mono" title={tangki.title}>{tangki.text || '�'}</div></div>
+                    <div><div className="k">Truk</div><div className="v mono" title={truk.title}>{truk.text || '-'}</div></div>
+                    <div><div className="k">Tangki</div><div className="v mono" title={tangki.title}>{tangki.text || '-'}</div></div>
                     <div><div className="k">Vol Diminta</div><div className="v">{fmtNum(l.volume_diminta)} L</div></div>
-                    <div><div className="k">Vol Aktual</div><div className="v">{l.volume_aktual ? `${fmtNum(l.volume_aktual)} L` : '�'}</div></div>
+                    <div><div className="k">Vol Aktual</div><div className="v">{l.volume_aktual ? `${fmtNum(l.volume_aktual)} L` : '-'}</div></div>
                   </div>
                 </div>
               );

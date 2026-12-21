@@ -321,56 +321,62 @@ router.put('/:id/batal', requireRole('admin'), async (req, res, next) => {
     }
 
     const l = await client.query('SELECT * FROM loading WHERE spj_id = $1 FOR UPDATE', [s.id]);
-    const ld = l.rows[0];
-    if (ld && ld.status === 'proses') {
+    const loadings = l.rows;
+    if (loadings.some((x) => x.status === 'proses')) {
       await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'LOADING_IN_PROGRESS', message: 'Loading sedang berlangsung; tunggu selesai atau urungkan di Antrian Loading.' });
+      return res.status(409).json({ error: 'LOADING_IN_PROGRESS', message: 'Ada loading yang sedang berlangsung; tunggu selesai atau urungkan di Antrian Loading.' });
     }
 
-    // Belum ada stok keluar → cukup buang antrean.
-    if (!ld || ld.status === 'menunggu') {
-      if (ld) await client.query('DELETE FROM loading WHERE id = $1', [ld.id]);
-    } else {
-      // Loading sudah selesai → stok sudah keluar. Kembalikan hanya bila truk
-      // belum berangkat dan belum ada penerimaan barang.
-      const d = await client.query('SELECT * FROM pengiriman WHERE spj_id = $1 FOR UPDATE', [s.id]);
-      const dr = d.rows[0];
-      if (dr && dr.status !== 'belum_berangkat') {
-        await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'TRIP_STARTED', message: `Truk sudah "${dr.status}"; SPJ tidak bisa dibatalkan karena solar sudah tidak berada di tangki jetty.` });
-      }
+    const d = await client.query('SELECT * FROM pengiriman WHERE spj_id = $1 FOR UPDATE', [s.id]);
+    const deliveries = d.rows;
+    const started = deliveries.find((x) => x.status !== 'belum_berangkat');
+    if (started) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'TRIP_STARTED', message: `Ada pengiriman berstatus "${started.status}"; SPJ tidak bisa dibatalkan karena solar sudah tidak berada di tangki jetty.` });
+    }
 
-      const vol = Number(ld.volume_aktual);
-      if (Number.isFinite(vol) && vol > 0) {
-        const tk = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [ld.tangki_id]);
-        if (!tk.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki asal tidak ditemukan.' }); }
-        const saldoSebelum = Number(tk.rows[0].stok_saat_ini);
-        const saldoSesudah = saldoSebelum + vol;
-        await client.query(
-          `UPDATE tangki SET stok_saat_ini = $1::numeric,
-             status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
-                           WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
-                           WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
-                           ELSE 'normal'::stok_status END,
-             jenis_solar_id = COALESCE(jenis_solar_id, $3),
-             updated_at = NOW() WHERE id = $2`,
-          [saldoSesudah, ld.tangki_id, s.jenis_solar_id]
-        );
-        await client.query(
-          `INSERT INTO stok_mutasi (tangki_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, referensi_tipe, referensi_id, keterangan)
-           VALUES ($1,'masuk',$2,$3,$4,'pembatalan_spj',$5,$6)`,
-          [ld.tangki_id, vol, saldoSebelum, saldoSesudah, s.id, `Pengembalian stok pembatalan SPJ ${s.nomor} (${alasan})`]
-        );
+    // Proses semua loading (multi-truk): menunggu -> hapus; selesai -> kembalikan stok lalu hapus.
+    for (const ld of loadings) {
+      if (!ld || ld.status === 'menunggu') {
+        if (ld) await client.query('DELETE FROM loading WHERE id = $1', [ld.id]);
+        continue;
       }
-      // Hapus baris loading supaya tidak muncul lagi di Antrian Jetty.
-      await client.query('DELETE FROM loading WHERE id = $1', [ld.id]);
-      // Tandai pengiriman dibatalkan + simpan alasan.
-      if (dr) {
-        await client.query(
-          `UPDATE pengiriman SET status = 'dibatalkan', keterangan = $2, updated_at = NOW() WHERE id = $1`,
-          [dr.id, `Dibatalkan: ${alasan}`]
-        );
+      if (ld.status === 'selesai') {
+        const vol = Number(ld.volume_aktual);
+        if (Number.isFinite(vol) && vol > 0) {
+          const tk = await client.query('SELECT * FROM tangki WHERE id = $1 FOR UPDATE', [ld.tangki_id]);
+          if (!tk.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki asal tidak ditemukan.' }); }
+          const saldoSebelum = Number(tk.rows[0].stok_saat_ini);
+          const saldoSesudah = saldoSebelum + vol;
+          await client.query(
+            `UPDATE tangki SET stok_saat_ini = $1::numeric,
+               status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
+                             WHEN $1::numeric <= batas_minimum THEN 'rendah'::stok_status
+                             WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
+                             ELSE 'normal'::stok_status END,
+               jenis_solar_id = COALESCE(jenis_solar_id, $3),
+               updated_at = NOW() WHERE id = $2`,
+            [saldoSesudah, ld.tangki_id, s.jenis_solar_id]
+          );
+          await client.query(
+            `INSERT INTO stok_mutasi (tangki_id, jenis, jumlah, saldo_sebelum, saldo_sesudah, referensi_tipe, referensi_id, keterangan)
+             VALUES ($1,'masuk',$2,$3,$4,'pembatalan_spj',$5,$6)`,
+            [ld.tangki_id, vol, saldoSebelum, saldoSesudah, s.id, `Pengembalian stok pembatalan SPJ ${s.nomor} (${alasan})`]
+          );
+        }
+        await client.query('DELETE FROM loading WHERE id = $1', [ld.id]);
+        continue;
       }
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: `Loading berstatus "${ld.status}" tidak bisa dibatalkan otomatis pada SPJ ini.` });
+    }
+
+    // Tandai semua pengiriman terkait dibatalkan + simpan alasan.
+    for (const dr of deliveries) {
+      await client.query(
+        `UPDATE pengiriman SET status = 'dibatalkan', keterangan = $2, updated_at = NOW() WHERE id = $1`,
+        [dr.id, `Dibatalkan: ${alasan}`]
+      );
     }
 
     const upd = await client.query(

@@ -13,6 +13,12 @@ function errorHandler(err, req, res, next) {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'BAD_JSON', message: 'Format JSON tidak valid.' });
   }
+  if (err.code === '22P02') {
+    return res.status(400).json({ error: 'INVALID_ID', message: 'Format ID atau parameter tidak valid.', requestId: req.requestId || undefined });
+  }
+  if (err.code === '23514') {
+    return res.status(400).json({ error: 'VALIDATION', message: 'Data melanggar batasan nilai sistem.', requestId: req.requestId || undefined });
+  }
   if (err.code === '23505') {
     return res.status(409).json({ error: 'DUPLICATE', message: 'Data sudah ada / melanggar keunikan.' });
   }

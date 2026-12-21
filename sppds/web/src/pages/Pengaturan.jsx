@@ -424,6 +424,14 @@ export default function Pengaturan() {
                   onChange={(e) => setSys({ ...sys, panjang_password_min: e.target.value })} />
                 <span className="form-hint">Saat ini: minimal {minPass} karakter</span>
               </div>
+              <div className="field"><label>Batas Waktu Idle Sesi (Menit, 0 = tanpa batas)</label>
+                <input type="number" min={0} max={43200} value={sys.session_idle_timeout_minutes ?? '0'}
+                  onChange={(e) => setSys({ ...sys, session_idle_timeout_minutes: e.target.value })} />
+              </div>
+              <div className="field"><label>Maksimal Sesi Aktif per User (0 = tanpa batas)</label>
+                <input type="number" min={0} max={50} value={sys.max_active_sessions_per_user ?? '0'}
+                  onChange={(e) => setSys({ ...sys, max_active_sessions_per_user: e.target.value })} />
+              </div>
             </div>
             <div className="modal-foot" style={{ margin: '16px -18px -18px', padding: '0 18px 4px' }}>
               <button className="btn btn-primary" disabled={busy} style={{ marginLeft: 'auto' }}>{busy ? 'Menyimpan…' : 'Simpan Kebijakan'}</button>

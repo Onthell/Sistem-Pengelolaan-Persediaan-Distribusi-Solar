@@ -113,12 +113,12 @@ export default function JettyPenerimaanLangsung() {
                     <td>{p.jenis_solar}</td>
                     <td className="mono">{p.tangki}</td>
                     <td>{Number(p.jumlah).toLocaleString('id-ID')} L</td>
-                    <td>{p.petugas_jetty_name || '�'}</td>
+                    <td>{p.petugas_jetty_name || '-'}</td>
                     <td><StatusBadge status={p.status} /></td>
                     <td>
                       {canCancel
                         ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => batalLangsung(p)}>Batal</button>
-                        : <span className="faint">�</span>}
+                        : <span className="faint">-</span>}
                     </td>
                   </tr>
                 );
@@ -132,21 +132,21 @@ export default function JettyPenerimaanLangsung() {
         <div className="modal-overlay open" onClick={() => setDetail(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
             <div className="modal-head">
-              <h4>Detail Penerimaan � {detail.nomor}</h4>
+              <h4>Detail Penerimaan ? {detail.nomor}</h4>
               <button type="button" className="btn btn-ghost" onClick={() => setDetail(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
             </div>
             <div className="modal-body">
               <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px' }}>
-                <div><div className="faint" style={{ fontSize: 11 }}>Nomor</div><div className="mono">{detail.nomor || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Nomor</div><div className="mono">{detail.nomor || '-'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{new Date(detail.tanggal).toLocaleDateString('id-ID')}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Asal Kapal</div><div>{detail.asal_kapal || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Pemilik Kapal</div><div>{detail.nama_pemilik_kapal || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{detail.jenis_solar || detail.jenis_solar_nama || '�'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Tangki</div><div className="mono">{detail.tangki || detail.tangki_nama || detail.tangki_kode || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Asal Kapal</div><div>{detail.asal_kapal || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Pemilik Kapal</div><div>{detail.nama_pemilik_kapal || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{detail.jenis_solar || detail.jenis_solar_nama || '-'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Tangki</div><div className="mono">{detail.tangki || detail.tangki_nama || detail.tangki_kode || '-'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div>{Number(detail.jumlah || 0).toLocaleString('id-ID')} L</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Dicatat Oleh</div><div>{detail.petugas_jetty_name || '�'}</div></div>
-                <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '�'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Dicatat Oleh</div><div>{detail.petugas_jetty_name || '-'}</div></div>
+                <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '-'}</div></div>
               </div>
             </div>
             <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => setDetail(null)}>Tutup</button></div>

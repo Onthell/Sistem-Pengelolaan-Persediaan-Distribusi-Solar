@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { usePerm } from '../../context/PermContext';
-import { NAV, ROLE_LABEL } from '../../nav';
+import { NAV, ROLE_LABEL, rolePath } from '../../nav';
 import { Icon } from '../ui/Icon';
 import { api } from '../../api/client';
 import { ensurePushSubscription, askAndSubscribePush } from '../../lib/push';
@@ -78,7 +78,7 @@ export default function AppShell() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const initials = (user?.nama || '??').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const initials = (user?.nama || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
     <div className="app-shell">
@@ -183,7 +183,7 @@ export default function AppShell() {
                 </div>
               </div>
             )}
-            <button type="button" className="topbar-avatar" title="Profil" onClick={() => navigate(`/${user?.role || ''}/profil`)} style={{ cursor: 'pointer', border: 'none', padding: 0, overflow: 'hidden' }}>
+            <button type="button" className="topbar-avatar" title="Profil" onClick={() => navigate(`/${user?.role === 'super_admin' ? 'superadmin' : (user?.role || '')}/profil`)} style={{ cursor: 'pointer', border: 'none', padding: 0, overflow: 'hidden' }}>
               {user?.avatar_url ? <img src={user.avatar_url} alt="Profil" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : initials}
             </button>
           </div>

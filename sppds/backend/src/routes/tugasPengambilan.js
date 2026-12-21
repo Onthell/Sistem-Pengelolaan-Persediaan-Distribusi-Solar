@@ -269,25 +269,30 @@ router.post('/', roleGate('admin', 'super_admin'), async (req, res, next) => {
         }
       }
 
-      const now = new Date();
+      const { rows: stRows } = await client.query("SELECT key, value FROM settings WHERE key IN ('prefix_pn')");
+      const prefixPn = (stRows.find(r=>r.key==='prefix_pn')?.value || 'PN').trim() || 'PN';
+
+
+    const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const ym = yy + mm;
       let seq = 1;
-      const { rows: last } = await client.query(`SELECT nomor FROM penerimaan WHERE nomor ~ '^PN-${ym}-' ORDER BY nomor DESC LIMIT 1`);
-      if (last[0]) { const m = last[0].nomor.match(/(\d+)$/); if (m) seq = Number(m[1]) + 1; }
+      const { rows: last } = await client.query(`SELECT nomor FROM penerimaan WHERE nomor ~ ('^' || $1 || '-' || $2 || '-') ORDER BY nomor DESC LIMIT 1`, [prefixPn, ym]);
+      if (last[0]) { const m = String(last[0].nomor).match(/(\d+)$/); if (m) seq = Number(m[1]) + 1; }
       const buktiFinal = (bukti_pengambilan_url && String(bukti_pengambilan_url).trim()) ? String(bukti_pengambilan_url).trim() : '';
       if (!buktiFinal) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'VALIDATION', message: 'Bukti pengambilan wajib diupload untuk langsung verifikasi.' }); }
 
       const pnRows = [];
       for (let i = 0; i < tangkiList.length; i++) {
-        const nomorPn = `PN-${ym}-${String(seq + i).padStart(3, '0')}`;
+        const nomorPn = `${prefixPn}-${ym}-${String(seq + i).padStart(3, '0')}`;
+        const kaptenId = au[0].role === 'kapten' ? assigned_to_id : null;
         const { rows: pn } = await client.query(
           `INSERT INTO penerimaan 
            (nomor, tanggal, supplier_id, jenis_solar_id, tangki_id, jumlah, bukti_pembelian, user_id, kapten_id, status, keterangan, tugas_pengambilan_id, sumber_penerimaan)
-           VALUES ($1, CURRENT_DATE, $2, $3, $4, $5, $6, $7, $10, 'menunggu', $8, $9, 'supplier_resmi')
+           VALUES ($1, $11::date, $2, $3, $4, $5, $6, $7, $10, 'menunggu', $8, $9, 'supplier_resmi')
            RETURNING *`,
-          [nomorPn, supplier_id, jenis_solar_id, tangkiList[i].tangki_id, alloc[i], buktiFinal, req.user.id, keterangan || `Dari tugas pengambilan ${tugas.nomor} (langsung verifikasi)`, tugas.id, assigned_to_id]
+          [nomorPn, supplier_id, jenis_solar_id, tangkiList[i].tangki_id, alloc[i], buktiFinal, req.user.id, keterangan || `Dari tugas pengambilan ${tugas.nomor} (langsung verifikasi)`, tugas.id, kaptenId, taskDate]
         );
         pnRows.push(pn[0]);
       }
@@ -307,7 +312,7 @@ router.post('/', roleGate('admin', 'super_admin'), async (req, res, next) => {
         }
         await client.query(
           `UPDATE tangki SET stok_saat_ini = $1::numeric, jenis_solar_id = $2,
-             status = CASE WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+             status = CASE WHEN $1::numeric <= batas_minimum THEN 'rendah'::stok_status
                            WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
                            ELSE 'normal'::stok_status END,
              updated_at = NOW() WHERE id = $3`,
@@ -516,22 +521,26 @@ router.put('/:id/verifikasi', roleGate('admin', 'super_admin'), async (req, res,
       if (alloc[i] > sisa) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'KAPASITAS_TANGKI', message: `Kapasitas tangki tidak mencukupi. Tangki ${tanks[i].kode} hanya tersedia ${sisa} L.` }); }
     }
 
+    const { rows: stRows } = await client.query("SELECT value FROM settings WHERE key = 'prefix_pn'");
+
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const ym = yy + mm;
     let seq = 1;
-    const { rows: last } = await client.query(`SELECT nomor FROM penerimaan WHERE nomor ~ '^PN-${ym}-' ORDER BY nomor DESC LIMIT 1`);
+    const { rows: last } = await client.query(`SELECT nomor FROM penerimaan WHERE nomor ~ ('^' || $1 || '-' || $2 || '-') ORDER BY nomor DESC LIMIT 1`, [prefixPn, ym]);
     if (last[0]) { const m = last[0].nomor.match(/(\d+)$/); if (m) seq = Number(m[1]) + 1; }
     const pnRows = [];
     for (let i = 0; i < tanks.length; i++) {
-      const nomorPn = `PN-${ym}-${String(seq + i).padStart(3, '0')}`;
+      const nomorPn = `${prefixPn}-${ym}-${String(seq + i).padStart(3, '0')}`;
+      const kaptenId2 = t.assigned_role === 'kapten' ? t.assigned_to_id : null;
+      const tanggalPn = t.tanggal_tugas ? new Date(t.tanggal_tugas).toISOString().slice(0,10) : new Date().toISOString().slice(0,10);
       const { rows: pn } = await client.query(
         `INSERT INTO penerimaan 
          (nomor, tanggal, supplier_id, jenis_solar_id, tangki_id, jumlah, bukti_pembelian, user_id, kapten_id, status, keterangan, tugas_pengambilan_id, sumber_penerimaan)
-         VALUES ($1, CURRENT_DATE, $2, $3, $4, $5, $6, $7, $10, 'menunggu', $8, $9, 'supplier_resmi')
+         VALUES ($1, $11::date, $2, $3, $4, $5, $6, $7, $10, 'menunggu', $8, $9, 'supplier_resmi')
          RETURNING *`,
-        [nomorPn, t.supplier_id, t.jenis_solar_id, tanks[i].tangki_id, alloc[i], t.bukti_pengambilan_url, req.user.id, `Dari tugas pengambilan ${t.nomor}`, t.id, t.assigned_to_id]
+        [nomorPn, t.supplier_id, t.jenis_solar_id, tanks[i].tangki_id, alloc[i], t.bukti_pengambilan_url, req.user.id, `Dari tugas pengambilan ${t.nomor}`, t.id, kaptenId2, tanggalPn]
       );
       pnRows.push(pn[0]);
     }
@@ -552,7 +561,7 @@ router.put('/:id/verifikasi', roleGate('admin', 'super_admin'), async (req, res,
       }
       await client.query(
         `UPDATE tangki SET stok_saat_ini = $1::numeric, jenis_solar_id = $2,
-           status = CASE WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+           status = CASE WHEN $1::numeric <= batas_minimum THEN 'rendah'::stok_status
                          WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
                          ELSE 'normal'::stok_status END,
            updated_at = NOW() WHERE id = $3`,
@@ -641,7 +650,7 @@ router.put('/:id/batal-verifikasi', roleGate('admin', 'super_admin'), async (req
       await client.query(
         `UPDATE tangki SET stok_saat_ini = $1::numeric,
            status = CASE WHEN $1::numeric <= 0 THEN 'kosong'::stok_status
-                         WHEN $1::numeric < batas_minimum THEN 'rendah'::stok_status
+                         WHEN $1::numeric <= batas_minimum THEN 'rendah'::stok_status
                          WHEN $1::numeric < batas_minimum * 2 THEN 'waspada'::stok_status
                          ELSE 'normal'::stok_status END,
            jenis_solar_id = CASE WHEN $1::numeric <= 0 THEN NULL ELSE jenis_solar_id END,

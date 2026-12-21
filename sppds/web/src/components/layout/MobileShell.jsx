@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { NAV, ROLE_LABEL } from '../../nav';
+import { NAV, ROLE_LABEL, rolePath } from '../../nav';
 import { Icon } from '../ui/Icon';
 import { api } from '../../api/client';
 import { ensurePushSubscription, askAndSubscribePush } from '../../lib/push';
@@ -67,7 +67,7 @@ export default function MobileShell() {
     return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down); };
   }, []);
 
-  const initials = (user?.nama || '??').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+  const initials = (user?.nama || '?').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
   return (
     <div className="mobile-frame mobile-frame-full">
@@ -88,7 +88,7 @@ export default function MobileShell() {
           <Icon name="bell" size={17} />
           {notif.unread > 0 && <span style={{ position:'absolute', top:-2, right:-2, minWidth:16, height:16, borderRadius:999, background:'#dc2626', color:'#fff', fontSize:9, lineHeight:'16px', textAlign:'center', padding:'0 3px', fontWeight:700 }}>{notif.unread > 99 ? '99+' : notif.unread}</span>}
         </button>
-        <button type="button" className="m-appbar-icon" onClick={() => navigate('/' + role + '/profil')} aria-label="Buka profil" title="Profil" style={{ background: 'none', border: 'none', padding: 0 }}>
+        <button type="button" className="m-appbar-icon" onClick={() => navigate('/' + rolePath(role) + '/profil')} aria-label="Buka profil" title="Profil" style={{ background: 'none', border: 'none', padding: 0 }}>
           <div style={{ width: 28, height: 28, borderRadius: '50%', overflow: 'hidden', background: 'rgba(255,255,255,0.18)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, border: '1px solid rgba(255,255,255,0.28)' }}>
             {user?.avatar_url ? <img src={user.avatar_url} alt="Profil" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /> : initials}
           </div>
@@ -111,7 +111,7 @@ export default function MobileShell() {
                 {('Notification' in window && pushPerm === 'default') && <button onClick={async () => { const r = await askAndSubscribePush().catch(e=>({ok:false,reason:e.message})); setPushPerm(typeof Notification!=='undefined'?Notification.permission:'unsupported'); if(!r?.ok && r?.reason==='denied') alert('Izin notifikasi diblokir browser. Aktifkan dari pengaturan browser situs ini.'); else if(!r?.ok && r?.reason==='no_key') alert('Push server belum dikonfigurasi (VAPID).'); }} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: 11, fontWeight: 600, padding: '4px 0' }}>Aktifkan Push</button>}
                 {('Notification' in window && pushPerm === 'denied') && <span style={{ fontSize: 11, color: '#b45309' }}>Push diblokir browser</span>}
                 <button onClick={() => api.put('/api/notifications/read-all').then(() => api.get('/api/notifications').then(setNotif).catch(() => {}))} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: 11, fontWeight: 600, padding: '4px 0' }}>Tandai dibaca</button>
-                <button onClick={() => setOpenNotif(false)} aria-label="Tutup notifikasi" style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 18, lineHeight: 1, padding: '2px 4px', cursor: 'pointer' }}>�</button>
+                <button onClick={() => setOpenNotif(false)} aria-label="Tutup notifikasi" style={{ border: 'none', background: 'none', color: 'var(--text-muted)', fontSize: 18, lineHeight: 1, padding: '2px 4px', cursor: 'pointer' }}>&times;</button>
               </div>
             </div>
             <div style={{ overflowY: 'auto', minHeight: 0, WebkitOverflowScrolling: 'touch' }}>
@@ -129,7 +129,7 @@ export default function MobileShell() {
                       <div className="faint" style={{ fontSize: 10, marginTop: 3 }}>{notifTime(n.created_at)}</div>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flexShrink: 0 }}>
-                      <button title="Hapus" aria-label="Hapus notifikasi" onClick={(e) => { e.stopPropagation(); api.del(`/api/notifications/${n.id}`).then(refreshNotif).catch(() => {}); }} style={{ border: 'none', background: 'none', color: 'var(--text-faint)', fontSize: 16, padding: '4px 6px', cursor: 'pointer', lineHeight: 1 }}>�</button>
+                      <button title="Hapus" aria-label="Hapus notifikasi" onClick={(e) => { e.stopPropagation(); api.del(`/api/notifications/${n.id}`).then(refreshNotif).catch(() => {}); }} style={{ border: 'none', background: 'none', color: 'var(--text-faint)', fontSize: 16, padding: '4px 6px', cursor: 'pointer', lineHeight: 1 }}>&times;</button>
                     </div>
                   </div>
                 );

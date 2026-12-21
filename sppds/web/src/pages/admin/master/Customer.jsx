@@ -217,7 +217,7 @@ export default function MasterCustomer() {
                 <tbody>{lokasis.map((l) => (
                   <tr key={l.id}>
                     <td><strong>{l.customer}</strong></td><td>{l.nama}</td><td>{l.alamat || '—'}</td>
-                    <td className="mono">{l.latitude ?? '—'}</td><td className="mono">{l.longitude ?? '—'}</td>
+                    <td className="mono">{l.latitude ?? '-'}</td><td className="mono">{l.longitude ?? '-'}</td>
                     <td><div className="td-actions">
                       {canEdit && <button className="btn btn-secondary btn-sm" onClick={() => openLok(l)}><Icon name="eye" size={12} />Edit</button>}
                       {canDelete && <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} title="Nonaktifkan" onClick={() => deactivateLok(l)}><Icon name="x" size={12} /></button>}

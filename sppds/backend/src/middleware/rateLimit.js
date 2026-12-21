@@ -2,7 +2,7 @@
  * Simple in-memory rate limiter (single-process).
  * Not for distributed deployments, but suitable for this app.
  */
-function createRateLimiter({ windowMs, max, keyFn, message, onLimit }) {
+function createRateLimiter({ windowMs, max, keyFn, message, onLimit, skipSuccessful = false }) {
   const hits = new Map(); // key -> { count, resetAt }
 
   // periodic cleanup
@@ -19,15 +19,14 @@ function createRateLimiter({ windowMs, max, keyFn, message, onLimit }) {
       const key = keyFn(req);
       if (!key) return next();
       const now = Date.now();
-      const entry = hits.get(key);
+      let entry = hits.get(key);
 
       if (!entry || entry.resetAt <= now) {
-        hits.set(key, { count: 1, resetAt: now + windowMs });
-        return next();
+        entry = { count: 0, resetAt: now + windowMs };
+        hits.set(key, entry);
       }
 
-      entry.count += 1;
-      if (entry.count > max) {
+      if (entry.count >= max) {
         const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
         res.set('Retry-After', String(retryAfterSec));
         if (typeof onLimit === 'function') {
@@ -38,6 +37,14 @@ function createRateLimiter({ windowMs, max, keyFn, message, onLimit }) {
           message: message || `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil(retryAfterSec / 60)} menit.`,
           retry_after_seconds: retryAfterSec,
         });
+      }
+
+      if (skipSuccessful) {
+        res.on('finish', () => {
+          if (res.statusCode >= 400) entry.count += 1;
+        });
+      } else {
+        entry.count += 1;
       }
 
       return next();

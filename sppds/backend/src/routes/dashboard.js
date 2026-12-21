@@ -118,10 +118,10 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
     const actionItems = [];
 
     const settings = await getSettings();
-    const spjLateThreshold = settings.alert_spj_late_hours * 3600 * 1000;
-    const loadingWaitThreshold = settings.alert_loading_wait_hours * 3600 * 1000;
-    const pengirimanDepartThreshold = settings.alert_pengiriman_depart_hours * 3600 * 1000;
-    const tugasTaskThreshold = settings.alert_task_pending_hours * 3600 * 1000;
+    const spjLateThreshold = (Number(settings.alert_spj_late_hours) || 24) * 3600;
+    const loadingWaitThreshold = (Number(settings.alert_loading_wait_hours) || 2) * 3600;
+    const pengirimanDepartThreshold = (Number(settings.alert_pengiriman_depart_hours) || 24) * 3600;
+    const tugasTaskThreshold = (Number(settings.alert_task_pending_hours) || 4) * 3600;
 
     const { rows: r1 } = await db.query(`SELECT COUNT(*)::int AS c FROM permintaan WHERE status = 'baru'`);
     kpi.permintaan_baru = r1[0].c;
@@ -134,14 +134,14 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
     const { rows: spjLate } = await db.query(`SELECT COUNT(*)::int AS c FROM spj WHERE status IN ('dijadwalkan','menunggu_loading','loading') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - tanggal_pengiriman)) > $1`, [spjLateThreshold]);
     kpi.spj_terlambat = spjLate[0].c;
     if (spjLate[0].c > 0) {
-      const { rows: r } = await db.query(`SELECT s.id, s.nomor, c.nama AS customer, s.status FROM spj s JOIN customers c ON c.id = s.customer_id WHERE s.status IN ('dijadwalkan','menunggu_loading','loading') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - tanggal_pengiriman)) > $1 ORDER BY s.created_at DESC LIMIT 12`, [spjLateThreshold]);
+      const { rows: r } = await db.query(`SELECT s.id, s.nomor, s.tanggal_pengiriman, c.nama AS customer, s.status FROM spj s JOIN customers c ON c.id = s.customer_id WHERE s.status IN ('dijadwalkan','menunggu_loading','loading') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - tanggal_pengiriman)) > $1 ORDER BY s.created_at DESC LIMIT 12`, [spjLateThreshold]);
       r.forEach(item => {
         actionItems.push({
           jenis: 'spj_terlambat', severity: 'critical',
           judul: `SPJ ${item.nomor} terlambat`,
           deskripsi: `Status: ${item.status}, Tanggal: ${new Date(item.tanggal_pengiriman).toLocaleDateString('id-ID')}`,
           waktu: new Date(item.tanggal_pengiriman).toLocaleString('id-ID'),
-          link: `/admin/spj/${item.id}`,
+          link: `/pimpinan/monitoring-distribusi`,
         });
       });
     }
@@ -157,7 +157,7 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
           judul: `Loading ${item.nomor} menunggu`,
           deskripsi: `Dibuat: ${new Date(item.created_at).toLocaleString('id-ID')}`,
           waktu: new Date(item.created_at).toLocaleString('id-ID'),
-          link: `/admin/loading/${item.id}`,
+          link: `/pimpinan/monitoring-distribusi`,
         });
       });
     }
@@ -173,7 +173,7 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
           judul: `Pengiriman ${item.nomor} perlu aksi`,
           deskripsi: `Status: ${item.status}, Dibuat: ${new Date(item.created_at).toLocaleString('id-ID')}`,
           waktu: new Date(item.created_at).toLocaleString('id-ID'),
-          link: `/admin/pengiriman/${item.id}`,
+          link: `/pimpinan/monitoring-distribusi`,
         });
       });
     }
@@ -198,14 +198,14 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
     const { rows: tugasMenungguCount } = await db.query(`SELECT COUNT(*)::int AS c FROM spj WHERE status IN ('draft','menunggu_loading') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - created_at)) > $1`, [tugasTaskThreshold]);
     kpi.tugas_menunggu = tugasMenungguCount[0].c;
     if (tugasMenungguCount[0].c > 0) {
-      const { rows: r } = await db.query(`SELECT s.id, s.nomor, s.status, s.tanggal_pengiriman FROM spj s WHERE s.status IN ('draft','menunggu') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - created_at)) > $1 ORDER BY s.created_at DESC LIMIT 6`, [tugasTaskThreshold]);
+      const { rows: r } = await db.query(`SELECT s.id, s.nomor, s.status, s.tanggal_pengiriman FROM spj s WHERE s.status IN ('draft','menunggu_loading') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - created_at)) > $1 ORDER BY s.created_at DESC LIMIT 6`, [tugasTaskThreshold]);
       r.forEach(item => {
         actionItems.push({
           jenis: 'tugas_penerimaan_menunggu', severity: 'info',
           judul: `Tugas ${item.nomor} menunggu`,
           deskripsi: `Status: ${item.status}, Tanggal: ${new Date(item.tanggal_pengiriman).toLocaleString('id-ID')}`,
           waktu: new Date(item.tanggal_pengiriman).toLocaleString('id-ID'),
-          link: `/admin/spj/${item.id}`,
+          link: `/pimpinan/monitoring-distribusi`,
         });
       });
     }

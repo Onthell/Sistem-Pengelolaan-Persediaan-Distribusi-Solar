@@ -51,7 +51,7 @@ export default function Profil() {
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('akun');
   const [me, setMe] = useState(user || {});
-  const [profil, setProfil] = useState({ nama: user?.nama || '', telepon: user?.telepon || '' });
+  const [profil, setProfil] = useState({ nama: user?.nama || '', telepon: user?.telepon || '', email: user?.email || '' });
   const [pass, setPass] = useState({ password_lama: '', password_baru: '', konfirmasi: '' });
   const [prefs, setPrefs] = useState(loadPrefs);
   const [avatarBusy, setAvatarBusy] = useState(false);
@@ -71,7 +71,7 @@ export default function Profil() {
   useEffect(() => {
     api.get('/api/auth/me').then((r) => {
       const u = r?.user || r;
-      if (u?.id) { setMe(u); setProfil({ nama: u.nama || '', telepon: u.telepon || '' }); }
+      if (u?.id) { setMe(u); setProfil({ nama: u.nama || '', telepon: u.telepon || '', email: u.email || '' }); }
     }).catch(() => {});
     api.get('/api/auth/login-history').then((r) => setLoginHistory(r?.data || [])).catch(() => {});
     api.get('/api/auth/sessions').then((r) => { setSessions(r?.data || []); setSessionMeta({ legacy_session: !!r?.legacy_session }); }).catch(() => {});
@@ -80,6 +80,35 @@ export default function Profil() {
   }, []);
 
   const switchTab = (t) => { setTab(t); setAlert(null); };
+  const refreshPushSubs = () => {
+    setPushBusy(true);
+    api.get('/api/notifications/push/subscriptions').then((r) => setPushSubs(r?.data || [])).catch(() => {}).finally(() => setPushBusy(false));
+  };
+
+  const enablePushHere = async () => {
+    setPushBusy(true);
+    setAlert(null);
+    try {
+      const r = await askAndSubscribePush();
+      setPushPerm(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+      if (!r?.ok) {
+        if (r?.reason === 'denied') setAlert({ type: 'danger', msg: 'Izin notifikasi diblokir browser. Aktifkan izin situs ini dari pengaturan browser.' });
+        else if (r?.reason === 'no_key') setAlert({ type: 'danger', msg: 'Push server belum dikonfigurasi (VAPID).' });
+        else if (r?.reason === 'unsupported') setAlert({ type: 'danger', msg: 'Browser/perangkat ini tidak mendukung push notifikasi.' });
+        else if (r?.reason === 'not_granted') setAlert({ type: 'warning', msg: 'Izin notifikasi belum diberikan.' });
+        else setAlert({ type: 'danger', msg: 'Gagal mengaktifkan push notifikasi.' });
+        return;
+      }
+      const list = await api.get('/api/notifications/push/subscriptions').catch(() => ({ data: [] }));
+      setPushSubs(list?.data || []);
+      setAlert({ type: 'success', msg: 'Push notifikasi berhasil diaktifkan di perangkat ini.' });
+    } catch (err) {
+      setPushPerm(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
+      setAlert({ type: 'danger', msg: err.message || 'Gagal mengaktifkan push notifikasi.' });
+    } finally {
+      setPushBusy(false);
+    }
+  };
 
   const saveProfil = async (e) => {
     e.preventDefault();
@@ -197,10 +226,10 @@ export default function Profil() {
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontSize: 18, fontWeight: 700 }}>{me?.nama || me?.username || '-'}</div>
-            <div className="faint" style={{ marginTop: 2 }}>@{me?.username || '-'} � {ROLE_LABEL[me?.role] || me?.role || '-'}</div>
+            <div className="faint" style={{ marginTop: 2 }}>@{me?.username || '-'} · {ROLE_LABEL[me?.role] || me?.role || '-'}</div>
             <div style={{ marginTop: 8, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                {avatarBusy ? 'Mengunggah�' : (me?.avatar_url ? 'Ganti Foto' : 'Upload Foto')}
+                {avatarBusy ? 'Mengunggah...' : (me?.avatar_url ? 'Ganti Foto' : 'Upload Foto')}
                 <input type="file" accept="image/*" style={{ display: 'none' }} disabled={avatarBusy} onChange={(e) => uploadAvatar(e.target.files?.[0])} />
               </label>
               <button type="button" className="btn btn-secondary btn-sm" onClick={logout} style={{ color: 'var(--danger)' }}>
@@ -228,6 +257,7 @@ export default function Profil() {
             <div className="form-grid">
               <div className="field"><label>Nama Lengkap</label><input value={profil.nama} onChange={(e) => setProfil((p) => ({ ...p, nama: e.target.value }))} required /></div>
               <div className="field"><label>Telepon</label><input value={profil.telepon} onChange={(e) => setProfil((p) => ({ ...p, telepon: e.target.value }))} placeholder="Nomor telepon (opsional)" /></div>
+              <div className="field"><label>Email</label><input type="email" value={profil.email} onChange={(e) => setProfil((p) => ({ ...p, email: e.target.value }))} placeholder="Email (opsional)" /></div>
               <div className="field"><label>Username</label><input value={me?.username || ''} disabled /></div>
               <div className="field"><label>Role</label><input value={ROLE_LABEL[me?.role] || me?.role || ''} disabled /></div>
               <div className="field"><label>Terakhir Login</label><input value={fmtDateTime(me?.last_login_at)} disabled /></div>

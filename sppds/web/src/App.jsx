@@ -104,6 +104,7 @@ export default function App() {
         <Route path="permintaan-akun" element={<AccountRequests />} />
         <Route path="audit" element={<AuditTrail />} />
         <Route path="pengaturan" element={<Pengaturan />} />
+        <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />
       </Route>
 
@@ -142,6 +143,7 @@ export default function App() {
 
         <Route path="laporan" element={<PimpinanLaporan />} />
         <Route path="reorder" element={<PimpinanReorder />} />
+        <Route path="monitoring-stok" element={<Navigate to="/pimpinan/reorder" replace />} />
         <Route path="dokumen" element={<PimpinanDokumen />} />
         {/* <Route path="peta" element={<PimpinanPeta />} /> dinonaktifkan sementara - dilanjutkan proyek mendatang */}
         <Route path="audit" element={<AuditTrail />} />

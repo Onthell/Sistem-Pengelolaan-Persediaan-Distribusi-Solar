@@ -6,7 +6,7 @@ import { TankCard } from '../../../components/ui/TankCard';
 import { Icon } from '../../../components/ui/Icon';
 
 export default function MonitoringStok() {
-  const { data, loading } = useData('/api/persediaan/monitoring-stok');
+  const { data, loading, refresh } = useData('/api/persediaan/monitoring-stok');
   const [selectedTank, setSelectedTank] = useState(null);
 
   if (loading) return <Spinner />;
@@ -34,7 +34,7 @@ export default function MonitoringStok() {
         </div>
       )}
 
-      {selectedTank && <TankHistoryModal tank={selectedTank} onClose={() => setSelectedTank(null)} />}
+      {selectedTank && <TankHistoryModal tank={selectedTank} onClose={() => setSelectedTank(null)} onDone={() => { setSelectedTank(null); refresh(); }} />}
     </div>
   );
 }

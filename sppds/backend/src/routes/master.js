@@ -71,6 +71,23 @@ router.get('/lokasi-customer', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// jetties GET with jumlah_tangki
+router.get('/jetties', async (req, res, next) => {
+  try {
+    const search = req.query.search ? `%${req.query.search}%` : null;
+    const { rows } = await db.query(
+      `SELECT j.*, COUNT(t.id) FILTER (WHERE COALESCE(t.is_active, true) = true)::int AS jumlah_tangki
+         FROM jetties j
+         LEFT JOIN tangki t ON t.jetty_id = j.id
+        ${search ? 'WHERE (j.nama ILIKE $1 OR j.lokasi ILIKE $1)' : ''}
+        GROUP BY j.id
+        ORDER BY j.created_at DESC`,
+      search ? [search] : []
+    );
+    res.json({ data: rows });
+  } catch (e) { next(e); }
+});
+
 // tangki GET with join (jetty & jenis solar names)
 router.get('/tangki', async (req, res, next) => {
   try {
@@ -101,7 +118,7 @@ router.get('/truk', async (req, res, next) => {
 
 function crud(resource, table, cols) {
   // skip GET for tangki, lokasi-customer, truk (handled above with joins)
-  if (resource !== 'tangki' && resource !== 'lokasi-customer' && resource !== 'truk') {
+  if (resource !== 'jetties' && resource !== 'tangki' && resource !== 'lokasi-customer' && resource !== 'truk') {
     router.get('/' + resource, async (req, res, next) => {
       try {
         const rows = await listTable(table, { search: req.query.search, searchCols: cols.filter((c) => ['nama','kode','kode_supplier','kode_truk','nomor_polisi','kode_pelanggan'].includes(c)) });
@@ -132,8 +149,7 @@ function crud(resource, table, cols) {
       if (resource === 'truk' && body.nomor_polisi) {
         const ex = await db.query('SELECT id FROM truk WHERE nomor_polisi = $1', [body.nomor_polisi]);
         if (ex.rows[0]) {
-          const t = await updateRow('truk', ex.rows[0].id, body, TRUK_COLS);
-          return res.json(t);
+          return res.status(409).json({ error: 'DUPLICATE', message: 'Nomor polisi truk sudah terdaftar.' });
         }
       }
       const t = await insertRow(table, body, cols);
@@ -147,7 +163,19 @@ function crud(resource, table, cols) {
         if (body.supir_tetap_id === '') body.supir_tetap_id = null;
         if (body.kernet_tetap_id === '') body.kernet_tetap_id = null;
       }
+      if (resource === 'tangki') {
+        const cur = await db.query('SELECT * FROM tangki WHERE id = $1', [req.params.id]);
+        if (!cur.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Tangki tidak ditemukan.' });
+        const tk = cur.rows[0];
+        if (body.jenis_solar_id !== undefined && Number(tk.stok_saat_ini) > 0 && String(body.jenis_solar_id || '') !== String(tk.jenis_solar_id || '')) {
+          return res.status(409).json({ error: 'TANK_NOT_EMPTY', message: 'Tangki sedang berisi solar, jenis solar tidak dapat diubah.' });
+        }
+        if (body.kapasitas !== undefined && Number(body.kapasitas) < Number(tk.stok_saat_ini)) {
+          return res.status(409).json({ error: 'KAPASITAS_TANGKI', message: `Kapasitas tidak boleh lebih kecil dari stok saat ini (${Number(tk.stok_saat_ini)} L).` });
+        }
+      }
       const t = await updateRow(table, req.params.id, body, cols);
+      if (!t) return res.status(404).json({ error: 'NOT_FOUND', message: 'Data tidak ditemukan.' });
       res.json(t);
     } catch (e) { next(e); }
   });
@@ -372,9 +400,14 @@ router.post('/:resource/import', async (req, res, next) => {
             if (!has(['kode'])) throw new Error('kode wajib');
             if (!has(['jetty_id'])) throw new Error('jetty_id wajib (UUID jetty)');
             if (row.kapasitas !== undefined && row.kapasitas !== '' && !Number.isFinite(Number(row.kapasitas))) throw new Error('kapasitas harus angka');
+            if (row.batas_minimum !== undefined && row.batas_minimum !== '' && !Number.isFinite(Number(row.batas_minimum))) throw new Error('batas_minimum harus angka');
             if (row.jetty_id) {
               const j = await db.query('SELECT id FROM jetties WHERE id = $1', [row.jetty_id]);
               if (!j.rows[0]) throw new Error('jetty_id tidak ditemukan');
+            }
+            if (row.jenis_solar_id) {
+              const js = await db.query('SELECT id FROM jenis_solar WHERE id = $1', [row.jenis_solar_id]);
+              if (!js.rows[0]) throw new Error('jenis_solar_id tidak ditemukan');
             }
           }
           inserted++;
@@ -538,8 +571,29 @@ router.post('/:resource/import', async (req, res, next) => {
           };
           await insertRow('customers', body, CUSTOMER_COLS);
           inserted++;
-        } else if (resource === 'tangki') {
-          await insertRow('tangki', { jetty_id: row.jetty_id, kode: row.kode, kapasitas: row.kapasitas || 0, stok_saat_ini: 0, status: 'kosong', is_active: true }, TANGKI_COLS);
+                } else if (resource === 'tangki') {
+          if (row.jetty_id) {
+            const j = await db.query('SELECT id FROM jetties WHERE id = $1', [row.jetty_id]);
+            if (!j.rows[0]) throw new Error('jetty_id tidak ditemukan');
+          }
+          if (row.jenis_solar_id) {
+            const js = await db.query('SELECT id FROM jenis_solar WHERE id = $1', [row.jenis_solar_id]);
+            if (!js.rows[0]) throw new Error('jenis_solar_id tidak ditemukan');
+          }
+          const kapasitas = row.kapasitas === undefined || row.kapasitas === '' ? 0 : Number(row.kapasitas);
+          const batasMin = row.batas_minimum === undefined || row.batas_minimum === '' ? 0 : Number(row.batas_minimum);
+          if (!Number.isFinite(kapasitas) || kapasitas < 0) throw new Error('kapasitas harus angka >= 0');
+          if (!Number.isFinite(batasMin) || batasMin < 0) throw new Error('batas_minimum harus angka >= 0');
+          await insertRow('tangki', {
+            jetty_id: row.jetty_id,
+            kode: row.kode,
+            kapasitas,
+            batas_minimum: batasMin,
+            jenis_solar_id: row.jenis_solar_id || null,
+            stok_saat_ini: 0,
+            status: 'kosong',
+            is_active: row.is_active === undefined ? true : !!row.is_active,
+          }, TANGKI_COLS);
           inserted++;
         } else if (resource === 'lokasi-customer') {
           await insertRow('lokasi_customer', { nama: row.nama || row.name, alamat: row.alamat, customer_id: row.customer_id, is_active: true }, LOKASI_COLS);

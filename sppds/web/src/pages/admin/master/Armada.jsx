@@ -17,7 +17,7 @@ export default function MasterArmada() {
   const canEdit = perm('armada', 'edit');
   const canDelete = perm('armada', 'delete');
   const [alert, setAlert] = useState(null);
-  const [tab, setTab] = useState('truk');
+  const [tab, setTab] = useState('supir');
   const [form, setForm] = useState({});
   const [importOpen, setImportOpen] = useState(false);
   const [importRows, setImportRows] = useState([]);
@@ -130,7 +130,7 @@ export default function MasterArmada() {
 
   return (
     <div>
-      <PageHead title="Truk, Supir & Kernet" subtitle="Data armada pengiriman solar" />
+      <PageHead title="Supir, Truk & Kernet" subtitle="Data armada pengiriman solar" />
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
       <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" style={{ display: 'none' }} onChange={handleFile} />
 
@@ -139,74 +139,6 @@ export default function MasterArmada() {
         <span className={`tab${tab === 'supir' ? ' active' : ''}`} onClick={() => setTab('supir')}>Supir</span>
         <span className={`tab${tab === 'kernet' ? ' active' : ''}`} onClick={() => setTab('kernet')}>Kernet</span>
       </div>
-
-      {tab === 'truk' && (
-        <div>
-          <div className="table-toolbar">
-            {canAdd && <><button className="btn btn-secondary btn-sm" onClick={() => openImport('truk')}><Icon name="upload" size={13} />Import</button>
-            <button className="btn btn-primary btn-sm" onClick={() => { openAdd({ kode_truk: '', nomor_polisi: '', kapasitas: '', status: 'tersedia' }); document.getElementById('truk-modal').style.display = 'flex'; }}>
-              <Icon name="plus" size={13} />Tambah Truk</button></>}
-            <div className="grow" /><span className="faint" style={{ fontSize: 12 }}>{truks.length} truk</span>
-          </div>
-          {tLoad ? <Spinner /> : !truks.length ? <div className="card"><EmptyState title="Belum ada truk" /></div> : (
-            <div className="card">
-              <div className="table-wrap"><table className="data-table">
-                <thead><tr>
-                  <th style={{ cursor: 'pointer' }} onClick={() => toggleTrukSort('kode_truk')}>Kode{trukSortKey === 'kode_truk' ? (trukSortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>
-                  <th>Nomor Polisi</th>
-                  <th style={{ cursor: 'pointer' }} onClick={() => toggleTrukSort('kapasitas')}>Kapasitas{trukSortKey === 'kapasitas' ? (trukSortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>
-                  <th>Supir Tetap</th><th>Kernet Tetap</th><th>Status</th><th>Aksi</th>
-                </tr></thead>
-                <tbody>{sortedTruks.map((t) => (
-                  <tr key={t.id}>
-                    <td className="mono" style={{ fontWeight: 700 }}>{t.kode_truk || '—'}</td>
-                    <td><strong className="mono">{t.nomor_polisi}</strong></td>
-                    <td>{(Number(t.kapasitas) || 0).toLocaleString('id-ID')} L</td>
-                    <td>{t.supir_tetap || '—'}</td><td>{t.kernet_tetap || '—'}</td>
-                    <td><StatusBadge status={t.status} /></td>
-                    <td><div className="td-actions">
-                      {canEdit && <button className="btn btn-secondary btn-sm" onClick={() => { setForm(t); document.getElementById('truk-modal').style.display = 'flex'; }}><Icon name="eye" size={12} />Edit</button>}
-                      {canDelete && <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deactivate(t, '/api/master/truk', tRefresh)}><Icon name="x" size={12} /></button>}
-                      {!canEdit && !canDelete && <span className="faint" style={{ fontSize: 12 }}>—</span>}
-                    </div></td>
-                  </tr>
-                ))}</tbody>
-              </table></div>
-            </div>
-          )}
-
-          <div id="truk-modal" className="modal-overlay" onClick={(e) => { if (e.target.id === 'truk-modal') e.target.style.display = 'none'; }}>
-            <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
-              <form className="modal-body" onSubmit={(e) => save(e, '/api/master/truk')}>
-                <div className="modal-head" style={{ margin: '-16px -16px 16px' }}>
-                  <h4>{form.id ? 'Edit Truk' : 'Tambah Truk'}</h4>
-                  <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('truk-modal').style.display = 'none'} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
-                </div>
-                {alert && alert.type === 'danger' && <Alert type="danger">{alert.msg}</Alert>}
-                <div className="form-grid">
-                  <div className="field"><label>Kode Truk</label><input value={form.kode_truk || ''} onChange={(e) => setForm({ ...form, kode_truk: e.target.value })} placeholder="Otomatis (TRK-0001)" /></div>
-                  <div className="field"><label>Nomor Polisi *</label><input value={form.nomor_polisi || ''} onChange={(e) => setForm({ ...form, nomor_polisi: e.target.value })} placeholder="KT 1234 AB" required /></div>
-                  <div className="field"><label>Kapasitas (L) *</label><input type="number" value={form.kapasitas || ''} onChange={(e) => setForm({ ...form, kapasitas: e.target.value })} required /></div>
-                  <div className="field"><label>Supir Tetap</label><select value={form.supir_tetap_id || ''} onChange={(e) => setForm({ ...form, supir_tetap_id: e.target.value })}>
-                    <option value="">— Tidak ada —</option>{supirs.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
-                  </select></div>
-                  <div className="field"><label>Kernet Tetap</label><select value={form.kernet_tetap_id || ''} onChange={(e) => setForm({ ...form, kernet_tetap_id: e.target.value })}>
-                    <option value="">— Tidak ada —</option>{kernets.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
-                  </select></div>
-                  <div className="field"><label>Status</label><select value={form.status || 'tersedia'} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-                    <option value="tersedia">Tersedia</option><option value="bertugas">Bertugas</option><option value="istirahat">Istirahat</option><option value="perbaikan">Perbaikan</option>
-                  </select></div>
-                  <div className="field"><label>Keterangan</label><input value={form.keterangan || ''} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} /></div>
-                </div>
-                <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
-                  <button type="button" className="btn btn-secondary" onClick={() => document.getElementById('truk-modal').style.display = 'none'}>Batal</button>
-                  <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
 
       {tab === 'supir' && (
         <div>
@@ -260,6 +192,74 @@ export default function MasterArmada() {
                 </div>
                 <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
                   <button type="button" className="btn btn-secondary" onClick={() => document.getElementById('supir-modal').style.display = 'none'}>Batal</button>
+                  <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'truk' && (
+        <div>
+          <div className="table-toolbar">
+            {canAdd && <><button className="btn btn-secondary btn-sm" onClick={() => openImport('truk')}><Icon name="upload" size={13} />Import</button>
+            <button className="btn btn-primary btn-sm" onClick={() => { openAdd({ kode_truk: '', nomor_polisi: '', kapasitas: '', status: 'tersedia' }); document.getElementById('truk-modal').style.display = 'flex'; }}>
+              <Icon name="plus" size={13} />Tambah Truk</button></>}
+            <div className="grow" /><span className="faint" style={{ fontSize: 12 }}>{truks.length} truk</span>
+          </div>
+          {tLoad ? <Spinner /> : !truks.length ? <div className="card"><EmptyState title="Belum ada truk" /></div> : (
+            <div className="card">
+              <div className="table-wrap"><table className="data-table">
+                <thead><tr>
+                  <th style={{ cursor: 'pointer' }} onClick={() => toggleTrukSort('kode_truk')}>Kode{trukSortKey === 'kode_truk' ? (trukSortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>
+                  <th>Nomor Polisi</th>
+                  <th style={{ cursor: 'pointer' }} onClick={() => toggleTrukSort('kapasitas')}>Kapasitas{trukSortKey === 'kapasitas' ? (trukSortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>
+                  <th>Supir Tetap</th><th>Kernet Tetap</th><th>Status</th><th>Aksi</th>
+                </tr></thead>
+                <tbody>{sortedTruks.map((t) => (
+                  <tr key={t.id}>
+                    <td className="mono" style={{ fontWeight: 700 }}>{t.kode_truk || '—'}</td>
+                    <td><strong className="mono">{t.nomor_polisi}</strong></td>
+                    <td>{(Number(t.kapasitas) || 0).toLocaleString('id-ID')} L</td>
+                    <td>{t.supir_tetap || '—'}</td><td>{t.kernet_tetap || '—'}</td>
+                    <td><StatusBadge status={t.status} /></td>
+                    <td><div className="td-actions">
+                      {canEdit && <button className="btn btn-secondary btn-sm" onClick={() => { setForm(t); document.getElementById('truk-modal').style.display = 'flex'; }}><Icon name="eye" size={12} />Edit</button>}
+                      {canDelete && <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deactivate(t, '/api/master/truk', tRefresh)}><Icon name="x" size={12} /></button>}
+                      {!canEdit && !canDelete && <span className="faint" style={{ fontSize: 12 }}>—</span>}
+                    </div></td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+            </div>
+          )}
+
+          <div id="truk-modal" className="modal-overlay" onClick={(e) => { if (e.target.id === 'truk-modal') e.target.style.display = 'none'; }}>
+            <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
+              <form className="modal-body" onSubmit={(e) => save(e, '/api/master/truk')}>
+                <div className="modal-head" style={{ margin: '-16px -16px 16px' }}>
+                  <h4>{form.id ? 'Edit Truk' : 'Tambah Truk'}</h4>
+                  <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('truk-modal').style.display = 'none'} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+                </div>
+                {alert && alert.type === 'danger' && <Alert type="danger">{alert.msg}</Alert>}
+                <div className="form-grid">
+                  <div className="field"><label>Kode Truk <span className="req">*</span></label><input value={form.kode_truk || ''} onChange={(e) => setForm({ ...form, kode_truk: e.target.value })} placeholder="Contoh: TRK-0001" required /></div>
+                  <div className="field"><label>Nomor Polisi *</label><input value={form.nomor_polisi || ''} onChange={(e) => setForm({ ...form, nomor_polisi: e.target.value })} placeholder="KT 1234 AB" required /></div>
+                  <div className="field"><label>Kapasitas (L) *</label><input type="number" value={form.kapasitas || ''} onChange={(e) => setForm({ ...form, kapasitas: e.target.value })} required /></div>
+                  <div className="field"><label>Supir Tetap</label><select value={form.supir_tetap_id || ''} onChange={(e) => setForm({ ...form, supir_tetap_id: e.target.value })}>
+                    <option value="">— Tidak ada —</option>{supirs.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+                  </select></div>
+                  <div className="field"><label>Kernet Tetap</label><select value={form.kernet_tetap_id || ''} onChange={(e) => setForm({ ...form, kernet_tetap_id: e.target.value })}>
+                    <option value="">— Tidak ada —</option>{kernets.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
+                  </select></div>
+                  <div className="field"><label>Status</label><select value={form.status || 'tersedia'} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                    <option value="tersedia">Tersedia</option><option value="bertugas">Bertugas</option><option value="istirahat">Istirahat</option><option value="perbaikan">Perbaikan</option>
+                  </select></div>
+                  <div className="field"><label>Keterangan</label><input value={form.keterangan || ''} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} /></div>
+                </div>
+                <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
+                  <button type="button" className="btn btn-secondary" onClick={() => document.getElementById('truk-modal').style.display = 'none'}>Batal</button>
                   <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button>
                 </div>
               </form>

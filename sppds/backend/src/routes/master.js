@@ -217,6 +217,7 @@ router.get('/users', async (req, res, next) => {
 });
 
 router.post('/users', async (req, res, next) => {
+  const client = await db.connect();
   try {
     const body = req.body || {};
     const username = String(body.username || '').trim();
@@ -226,13 +227,41 @@ router.post('/users', async (req, res, next) => {
     const pwCheck = validatePasswordPolicy(rawPassword, { username, minLength: getPasswordMinLength(settings) });
     if (!pwCheck.ok) return res.status(400).json({ error: 'VALIDATION', message: pwCheck.message });
     const password_hash = await bcrypt.hash(pwCheck.value, 10);
-    const { rows } = await db.query(
+    await client.query('BEGIN');
+    const { rows } = await client.query(
       `INSERT INTO users (username, password_hash, nama, role, telepon, email, is_active, must_change_password)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, username, nama, role, telepon, email, is_active, must_change_password, created_at`,
       [username, password_hash, body.nama, body.role, body.telepon || null, body.email || null, body.is_active !== false, true]
     );
-    res.status(201).json(rows[0]);
-  } catch (e) { next(e); }
+    const newUser = rows[0];
+    let supir = null;
+    if (newUser.role === 'supir') {
+      const existing = await client.query(
+        `SELECT id FROM supir WHERE user_id IS NULL AND LOWER(nama)=LOWER($1) AND is_active = true ORDER BY created_at ASC LIMIT 1`,
+        [newUser.nama || username]
+      );
+      if (existing.rows[0]) {
+        const upd = await client.query(
+          `UPDATE supir SET user_id=$1, nama=$2, telepon=COALESCE($3, telepon), is_active=true WHERE id=$4 RETURNING id, nama, user_id`,
+          [newUser.id, newUser.nama || username, newUser.telepon || null, existing.rows[0].id]
+        );
+        supir = { action: 'linked', ...(upd.rows[0] || {}) };
+      } else {
+        const ins = await client.query(
+          `INSERT INTO supir (user_id, nama, telepon, is_active) VALUES ($1,$2,$3,true) RETURNING id, nama, user_id`,
+          [newUser.id, newUser.nama || username, newUser.telepon || null]
+        );
+        supir = { action: 'created', ...(ins.rows[0] || {}) };
+      }
+    }
+    await client.query('COMMIT');
+    res.status(201).json(supir ? { ...newUser, supir } : newUser);
+  } catch (e) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    next(e);
+  } finally {
+    client.release();
+  }
 });
 
 router.put('/users/:id', async (req, res, next) => {
@@ -259,6 +288,28 @@ router.put('/users/:id', async (req, res, next) => {
           [rows[0].id]
         );
       } catch (_) { /* fail-open */ }
+    }
+    if (rows[0].role === 'supir') {
+      try {
+        const existing = await db.query('SELECT id FROM supir WHERE user_id = $1 LIMIT 1', [rows[0].id]);
+        if (!existing.rows[0]) {
+          const byName = await db.query(
+            `SELECT id FROM supir WHERE user_id IS NULL AND LOWER(nama)=LOWER($1) AND is_active = true ORDER BY created_at ASC LIMIT 1`,
+            [rows[0].nama || rows[0].username]
+          );
+          if (byName.rows[0]) {
+            await db.query(
+              `UPDATE supir SET user_id=$1, nama=$2, telepon=COALESCE($3, telepon), is_active=true WHERE id=$4`,
+              [rows[0].id, rows[0].nama || rows[0].username, rows[0].telepon || null, byName.rows[0].id]
+            );
+          } else {
+            await db.query(
+              `INSERT INTO supir (user_id, nama, telepon, is_active) VALUES ($1,$2,$3,true)`,
+              [rows[0].id, rows[0].nama || rows[0].username, rows[0].telepon || null]
+            );
+          }
+        }
+      } catch (_) { /* jangan gagalkan update user */ }
     }
     res.json(rows[0]);
   } catch (e) {

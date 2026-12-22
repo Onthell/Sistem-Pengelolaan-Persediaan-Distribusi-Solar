@@ -137,6 +137,35 @@ router.put('/:id/approve', async (req, res, next) => {
     );
     const newUser = userInsert.rows[0];
 
+    let supirLinked = null;
+    if (role === 'supir') {
+      const existing = await client.query(
+        `SELECT id, user_id FROM supir
+          WHERE user_id IS NULL AND LOWER(nama) = LOWER($1) AND is_active = true
+          ORDER BY created_at ASC
+          LIMIT 1`,
+        [nama]
+      );
+      if (existing.rows[0]) {
+        const updSupir = await client.query(
+          `UPDATE supir
+              SET user_id = $1, nama = $2, telepon = COALESCE($3, telepon), is_active = true
+            WHERE id = $4
+            RETURNING id, nama, user_id`,
+          [newUser.id, nama, telepon, existing.rows[0].id]
+        );
+        supirLinked = { action: 'linked', ...(updSupir.rows[0] || {}) };
+      } else {
+        const insSupir = await client.query(
+          `INSERT INTO supir (user_id, nama, telepon, is_active)
+           VALUES ($1, $2, $3, true)
+           RETURNING id, nama, user_id`,
+          [newUser.id, nama, telepon]
+        );
+        supirLinked = { action: 'created', ...(insSupir.rows[0] || {}) };
+      }
+    }
+
     const updated = await client.query(
       `UPDATE account_requests
           SET status = 'approved', catatan_admin = $2, reviewed_by = $3, reviewed_at = NOW(),
@@ -153,7 +182,7 @@ router.put('/:id/approve', async (req, res, next) => {
       tipe: 'master',
       aksi: 'ubah',
       target: `Permintaan akun ${username} (disetujui)`,
-      detail: { request_id: reqRow.id, username, nama, role, email, approved_user_id: newUser.id },
+      detail: { request_id: reqRow.id, username, nama, role, email, approved_user_id: newUser.id, supir: supirLinked },
       req,
       refType: 'account_request',
       refId: reqRow.id,
@@ -171,9 +200,12 @@ router.put('/:id/approve', async (req, res, next) => {
     const mailResult = await sendMail({ to: email, subject: mail.subject, text: mail.text, html: mail.html });
 
     res.json({
-      message: 'Permintaan akun disetujui dan akun berhasil dibuat.',
+      message: role === 'supir'
+        ? 'Permintaan akun disetujui, akun supir dibuat, dan data supir terintegrasi.'
+        : 'Permintaan akun disetujui dan akun berhasil dibuat.',
       data: updated.rows[0],
       user: newUser,
+      supir: supirLinked,
       emailSent: mailResult.sent,
       emailWarning: mailResult.sent ? null : (mailResult.error || 'Email notifikasi tidak terkirim.'),
     });

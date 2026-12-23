@@ -522,6 +522,7 @@ router.put('/:id/verifikasi', roleGate('admin', 'super_admin'), async (req, res,
     }
 
     const { rows: stRows } = await client.query("SELECT value FROM settings WHERE key = 'prefix_pn'");
+    const prefixPn = (stRows[0]?.value || 'PN').trim() || 'PN';
 
     const now = new Date();
     const yy = String(now.getFullYear()).slice(-2);

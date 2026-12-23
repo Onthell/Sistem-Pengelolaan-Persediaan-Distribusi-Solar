@@ -6,6 +6,7 @@ import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
 import Combobox from '../../../components/ui/Combobox';
 import BuktiUpload from '../../../components/ui/BuktiUpload';
+import { canBatalTugas, canReversalVerifikasiTugas } from '../../../utils/statusPolicy';
 
 function DetailModal({ id, onClose, onRefresh }) {
   const { data: t, loading, refresh } = useData(id ? `/api/tugas-pengambilan/${id}` : null, [id]);

@@ -11,9 +11,7 @@ export default function BuktiUpload({ value, onChange, label = 'Bukti', accept =
     setErr('');
     setBusy(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const r = await api.upload('/api/upload', fd);
+      const r = await api.upload('/api/upload', file);
       onChange?.(r.url, r);
     } catch (e) {
       setErr(e.message || 'Gagal upload bukti.');

@@ -27,6 +27,7 @@ export default function RequestAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [showCatatan, setShowCatatan] = useState(false);
 
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -53,6 +54,7 @@ export default function RequestAccount() {
       });
       setSuccess(res?.message || 'Permintaan akun berhasil dikirim.');
       setForm(initial);
+      setShowCatatan(false);
     } catch (err) {
       setError(err.message || 'Gagal mengirim permintaan akun.');
     } finally {
@@ -103,8 +105,8 @@ export default function RequestAccount() {
   }
 
   return (
-    <div className="login-page">
-      <div className="login-card" style={{ maxWidth: 560 }}>
+    <div className="login-page ra-page">
+      <div className="login-card ra-card" style={{ maxWidth: 560 }}>
         <div className="login-head">
           <div className="logo">
             <img src="/logo-jbsm.png" alt="Logo JBSM" className="brand-avatar" />
@@ -118,7 +120,7 @@ export default function RequestAccount() {
         <form className="login-body" onSubmit={submit}>
           {error && <div className="alert alert-danger" style={{ marginBottom: 14 }}><Icon name="alert" size={16} />{error}</div>}
 
-          <div className="form-grid">
+          <div className="form-grid ra-form">
             <div className="field span-2">
               <label>Nama Lengkap *</label>
               <input value={form.nama} onChange={(e) => set('nama', e.target.value)} placeholder="Nama sesuai identitas" required />
@@ -143,24 +145,38 @@ export default function RequestAccount() {
             </div>
             <div className="field">
               <label>Email *</label>
-              <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="nama@email.com" required />
-              <div className="faint" style={{ fontSize: 12, marginTop: 4 }}>Untuk notifikasi persetujuan/penolakan akun. Satu email hanya untuk satu akun.</div>
+              <input type="email" aria-describedby="ra-email-hint" value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="nama@email.com" required />
             </div>
             <div className="field">
               <label>Telepon</label>
               <input value={form.telepon} onChange={(e) => set('telepon', e.target.value)} placeholder="08..." />
             </div>
-            <div className="field span-2">
-              <label>Catatan (opsional)</label>
-              <textarea rows={3} value={form.catatan} onChange={(e) => set('catatan', e.target.value)} placeholder="Contoh: permintaan akun untuk petugas jetty shift pagi" />
+            <div className="span-2 ra-hint" id="ra-email-hint">Untuk notifikasi persetujuan/penolakan akun. Satu email hanya untuk satu akun.</div>
+            <div className="field span-2 ra-optional">
+              <button
+                type="button"
+                className="pl-optional-head ra-optional-head"
+                aria-expanded={showCatatan}
+                aria-controls="ra-catatan-body"
+                onClick={() => setShowCatatan((v) => !v)}
+              >
+                <span className="pl-optional-label"><Icon name="chevronDown" size={14} />Catatan tambahan (opsional)</span>
+                <span className={`pl-optional-state${(showCatatan || form.catatan.trim()) ? ' has-val' : ''}`}>
+                  {showCatatan ? 'Sembunyikan' : form.catatan.trim() ? 'Terisi' : 'Tidak wajib'}
+                </span>
+              </button>
+              <div className={`ra-optional-body${showCatatan ? ' open' : ''}`} id="ra-catatan-body">
+                <label htmlFor="ra-catatan">Catatan (opsional)</label>
+                <textarea id="ra-catatan" rows={3} aria-label="Catatan (opsional)" value={form.catatan} onChange={(e) => set('catatan', e.target.value)} placeholder="Contoh: permintaan akun untuk petugas jetty shift pagi" />
+              </div>
             </div>
           </div>
 
-          <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={busy} style={{ marginTop: 8 }}>
+          <button className="btn btn-primary btn-lg btn-block ra-submit" type="submit" disabled={busy} style={{ marginTop: 8 }}>
             {busy ? 'Mengirim...' : 'Kirim Permintaan Akun'}
           </button>
 
-          <div style={{ marginTop: 14, textAlign: 'center', fontSize: 13 }}>
+          <div className="ra-login-link" style={{ marginTop: 14, textAlign: 'center', fontSize: 13 }}>
             <span className="faint">Sudah punya akun? </span>
             <Link to="/login">Kembali ke login</Link>
           </div>

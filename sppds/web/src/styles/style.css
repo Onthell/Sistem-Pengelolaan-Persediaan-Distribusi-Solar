@@ -439,7 +439,7 @@ table.data-table tbody tr:hover{background:var(--n-50);}
 .field .hint{font-size:11px;color:var(--text-faint);}
 .field .error-msg{font-size:11px;color:var(--danger);font-weight:600;}
 .field input[type=text],.field input[type=number],.field input[type=date],.field input[type=time],
-.field input[type=password],.field input[type=file],.field select,.field textarea{
+.field input[type=password],.field input[type=email],.field input[type=file],.field select,.field textarea{
   border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:9px 11px;font-size:13px;
   color:var(--text);background:var(--surface);outline:none;width:100%;
 }
@@ -900,6 +900,38 @@ table.data-table tbody tr:hover{background:var(--n-50);}
 .login-body{padding:24px 28px 28px;}
 .login-body .field{margin-bottom:16px;}
 .login-body .btn-lg{margin-top:6px;}
+/* Form Permintaan Akun — ringkas di mobile: 2 kolom, catatan opsional dilipat, header/padding dirapatkan */
+.login-body .ra-form .field{margin-bottom:0;}
+.ra-form .field input:not([type]){border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:9px 11px;font-size:13px;color:var(--text);background:var(--surface);outline:none;width:100%;box-sizing:border-box;}
+.ra-form .field input:not([type]):focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-100);}
+.ra-hint.span-2{grid-column:1 / -1;}
+.ra-hint{font-size:11.5px;line-height:1.4;color:var(--text-faint);margin-top:-4px;}
+.ra-optional-head{display:none;}
+.ra-optional-body{display:flex;flex-direction:column;gap:6px;}
+@media (max-width:760px){
+  .ra-page{align-items:flex-start;padding:12px;}
+  .ra-card .login-head{padding:14px 16px;display:flex;align-items:center;gap:10px;}
+  .ra-card .login-head .logo{margin-bottom:0;}
+  .ra-card .login-head .logo .brand-avatar{width:34px;height:34px;}
+  .ra-card .login-head h1{font-size:17px;}
+  .ra-card .login-head p{margin-top:0;}
+  .ra-card .login-body{padding:14px 16px 18px;}
+  .form-grid.ra-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 10px;align-items:start;}
+  .ra-form .field{min-width:0;gap:4px;}
+  .ra-form .field.span-2{grid-column:1 / -1;}
+  .ra-form .field label{font-size:11px;}
+  .ra-form .field input[type=text],.ra-form .field input[type=password],.ra-form .field input[type=email],
+  .ra-form .field input:not([type]),.ra-form .field select{min-width:0;max-width:100%;box-sizing:border-box;padding:8px 9px;font-size:13px;min-height:38px;}
+  .ra-form .field select{padding-right:26px;font-size:12.5px;}
+  .ra-form .ra-hint{font-size:11px;line-height:1.35;margin-top:-2px;}
+  .ra-optional-head{display:flex;}
+  .ra-optional-body{display:none;margin-top:8px;}
+  .ra-optional-body.open{display:flex;}
+  .ra-optional-body label{display:none;}
+  .ra-optional-body textarea{min-height:60px;padding:8px 9px;font-size:13px;}
+  .ra-submit{min-height:44px;margin-top:10px !important;font-size:14px;}
+  .ra-login-link{margin-top:10px !important;}
+}
 .seed-hint{margin-top:14px;padding:10px 12px;background:var(--n-50);border:1px dashed var(--border-strong);border-radius:6px;font-size:11px;color:var(--text-muted);line-height:1.6;}
 
 .chart-bars{display:flex;align-items:flex-end;gap:8px;height:140px;padding:10px 0;}

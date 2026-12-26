@@ -38,9 +38,10 @@ export default function PimpinanDashboard() {
   return (
     <div>
       <PageHead title="Dashboard Pimpinan" subtitle="Ringkasan eksekutif distribusi & persediaan solar" />
-      <div className="grid grid-5" style={{ marginBottom: 14 }}>
+      <div className="grid grid-6 kpi-grid" style={{ marginBottom: 14 }}>
         <KpiCard label="Total Stok" value={`${fmtNum(data.stok?.total_stok)} L`} note={`${data.stok?.tangki_kritis ?? 0} tangki kritis (rendah/kosong)`} icon="tank" tone="primary" />
-        <KpiCard label="Pengiriman Berjalan" value={data.kpi?.pengiriman_berjalan ?? 0} note="truk di jalan" icon="delivery" tone="info" />
+        <KpiCard label="Kuantiti Diterima" value={`${fmtNum(data.kpi?.kuantiti_diterima_hari_ini ?? 0)} L`} note="diterima customer hari ini" icon="delivery" tone="info" />
+        <KpiCard label="Selisih Kuantiti" value={`${Number(data.kpi?.selisih_kuantiti_hari_ini || 0) > 0 ? '+' : ''}${fmtNum(data.kpi?.selisih_kuantiti_hari_ini ?? 0)} L`} note="minus = kurang" icon="percent" tone={Number(data.kpi?.selisih_kuantiti_hari_ini || 0) < 0 ? 'critical' : 'success'} />
         <KpiCard label="Permintaan Baru" value={data.kpi?.permintaan_baru ?? 0} note="belum diproses" icon="clip" tone="warning" />
         <KpiCard label="SPJ Terlambat" value={data.kpi?.spj_terlambat ?? 0} note="perlu verifikasi" icon="alert-circle" tone={data.kpi?.spj_terlambat ? 'critical' : 'success'} />
         <KpiCard label="Selisih Perlu Penjelasan" value={data.kpi?.selisih_perlu_penjelasan ?? 0} note="loss/gain" icon="percent" tone={data.kpi?.selisih_perlu_penjelasan ? 'critical' : 'success'} />
@@ -103,7 +104,7 @@ export default function PimpinanDashboard() {
         <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0,1fr)' }}>
           <div className="card card-pad">
             <div className="card-head"><div><h3>Stok Tangki</h3><div className="desc">Saturasi dan status seluruh tangki</div></div></div>
-            <div className="grid grid-4" style={{ gap: 10 }}>
+            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
               {data.tankSummary?.map((t) => <TankCard key={t.kode} tank={t} />)}
             </div>
           </div>

@@ -17,8 +17,13 @@ router.get('/admin', requireRole('admin', 'super_admin', 'pimpinan'), async (req
     kpi.permintaan_aktif = r1[0].c;
     const { rows: r2 } = await db.query(`SELECT COUNT(*)::int AS c FROM spj WHERE status NOT IN ('draft','dibatalkan','selesai')`);
     kpi.spj_aktif = r2[0].c;
-    const { rows: r3 } = await db.query(`SELECT COUNT(*)::int AS c FROM pengiriman WHERE status IN ('belum_berangkat','dalam_perjalanan','tiba')`);
-    kpi.pengiriman_berjalan = r3[0].c;
+    const { rows: r3 } = await db.query(`
+      SELECT COALESCE(SUM(jumlah_diterima), 0)::numeric AS kuantiti_diterima,
+             COALESCE(SUM(selisih_volume), 0)::numeric AS selisih_kuantiti
+        FROM pengiriman
+       WHERE waktu_tiba IS NOT NULL AND waktu_tiba::date = CURRENT_DATE`);
+    kpi.kuantiti_diterima_hari_ini = Number(r3[0].kuantiti_diterima);
+    kpi.selisih_kuantiti_hari_ini = Number(r3[0].selisih_kuantiti);
     const { rows: r4 } = await db.query(`SELECT COUNT(*)::int AS c FROM penerimaan WHERE status IN ('menunggu','menunggu_validasi_admin','dikonfirmasi')`);
     kpi.penerimaan_menunggu = r4[0].c;
 
@@ -26,11 +31,13 @@ router.get('/admin', requireRole('admin', 'super_admin', 'pimpinan'), async (req
     const stok = { total_stok: Number(st[0].total) };
 
     const { rows: tankSummary } = await db.query(`
-      SELECT kode, stok_saat_ini, kapasitas,
-             ROUND((stok_saat_ini / NULLIF(kapasitas,0)) * 100, 1) AS percentage
-        FROM tangki
-       WHERE COALESCE(is_active, true) = true
-       ORDER BY kode`);
+      SELECT t.kode, t.stok_saat_ini, t.kapasitas, t.batas_minimum, t.status,
+             js.nama AS jenis_solar,
+             ROUND((t.stok_saat_ini / NULLIF(t.kapasitas,0)) * 100, 1) AS percentage
+        FROM tangki t
+        LEFT JOIN jenis_solar js ON js.id = t.jenis_solar_id
+       WHERE COALESCE(t.is_active, true) = true
+       ORDER BY t.kode`);
 
     const { rows: pengirimanBerjalan } = await db.query(`
       SELECT d.id, s.nomor AS spj_nomor, tr.nomor_polisi AS truk, sup.nama AS supir, c.nama AS customer, COALESCE(lc.nama, s.alamat) AS tujuan
@@ -127,14 +134,19 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
     kpi.permintaan_baru = r1[0].c;
     const { rows: r2 } = await db.query(`SELECT COUNT(*)::int AS c FROM spj WHERE status = 'selesai' AND tanggal_pengiriman >= (CURRENT_DATE - INTERVAL '7 days')`);
     kpi.spj_7hari = r2[0].c;
-    const { rows: r3 } = await db.query(`SELECT COUNT(*)::int AS c FROM pengiriman WHERE status IN ('belum_berangkat','dalam_perjalanan','tiba')`);
-    kpi.pengiriman_berjalan = r3[0].c;
+    const { rows: r3 } = await db.query(`
+      SELECT COALESCE(SUM(jumlah_diterima), 0)::numeric AS kuantiti_diterima,
+             COALESCE(SUM(selisih_volume), 0)::numeric AS selisih_kuantiti
+        FROM pengiriman
+       WHERE waktu_tiba IS NOT NULL AND waktu_tiba::date = CURRENT_DATE`);
+    kpi.kuantiti_diterima_hari_ini = Number(r3[0].kuantiti_diterima);
+    kpi.selisih_kuantiti_hari_ini = Number(r3[0].selisih_kuantiti);
 
-    // SPJ terlambat
-    const { rows: spjLate } = await db.query(`SELECT COUNT(*)::int AS c FROM spj WHERE status IN ('dijadwalkan','menunggu_loading','loading') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - tanggal_pengiriman)) > $1`, [spjLateThreshold]);
+    // SPJ terlambat — dihitung dari tanggal_pengiriman + jam_mulai (bukan tengah malam)
+    const { rows: spjLate } = await db.query(`SELECT COUNT(*)::int AS c FROM spj WHERE status IN ('dijadwalkan','menunggu_loading','loading') AND tanggal_pengiriman IS NOT NULL AND (tanggal_pengiriman + COALESCE(jam_mulai, TIME '00:00')) < NOW() - ($1::text || ' seconds')::interval`, [spjLateThreshold]);
     kpi.spj_terlambat = spjLate[0].c;
     if (spjLate[0].c > 0) {
-      const { rows: r } = await db.query(`SELECT s.id, s.nomor, s.tanggal_pengiriman, c.nama AS customer, s.status FROM spj s JOIN customers c ON c.id = s.customer_id WHERE s.status IN ('dijadwalkan','menunggu_loading','loading') AND EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - tanggal_pengiriman)) > $1 ORDER BY s.created_at DESC LIMIT 12`, [spjLateThreshold]);
+      const { rows: r } = await db.query(`SELECT s.id, s.nomor, s.tanggal_pengiriman, s.jam_mulai, c.nama AS customer, s.status FROM spj s JOIN customers c ON c.id = s.customer_id WHERE s.status IN ('dijadwalkan','menunggu_loading','loading') AND s.tanggal_pengiriman IS NOT NULL AND (s.tanggal_pengiriman + COALESCE(s.jam_mulai, TIME '00:00')) < NOW() - ($1::text || ' seconds')::interval ORDER BY s.created_at DESC LIMIT 12`, [spjLateThreshold]);
       r.forEach(item => {
         actionItems.push({
           jenis: 'spj_terlambat', severity: 'critical',
@@ -223,11 +235,13 @@ router.get('/pimpinan', requireRole('pimpinan', 'admin', 'super_admin'), async (
     kpi.stok_kritis = kt[0].c;
 
     const { rows: tankSummary } = await db.query(`
-      SELECT kode, stok_saat_ini, kapasitas,
-             ROUND((stok_saat_ini / NULLIF(kapasitas,0)) * 100, 1) AS percentage
-        FROM tangki
-       WHERE COALESCE(is_active, true) = true
-       ORDER BY kode`);
+      SELECT t.kode, t.stok_saat_ini, t.kapasitas, t.batas_minimum, t.status,
+             js.nama AS jenis_solar,
+             ROUND((t.stok_saat_ini / NULLIF(t.kapasitas,0)) * 100, 1) AS percentage
+        FROM tangki t
+        LEFT JOIN jenis_solar js ON js.id = t.jenis_solar_id
+       WHERE COALESCE(t.is_active, true) = true
+       ORDER BY t.kode`);
 
     const { rows: spjTerbaru } = await db.query(`
       SELECT s.id, s.nomor, c.nama AS customer, s.jumlah_perintah, s.tanggal_pengiriman, s.status

@@ -9,12 +9,11 @@ import BuktiPreview from '../../components/ui/BuktiPreview';
 
 export default function SupirTugas() {
   const { data, loading, refresh } = useData('/api/pengiriman');
-  const { data: settings } = useData('/api/settings');
   const { busy, run } = useMutate();
   const [alert, setAlert] = useState(null);
   const [detail, setDetail] = useState(null);
   const [spjDetail, setSpjDetail] = useState(null);
-  const [tibaForm, setTibaForm] = useState({ jumlah_diterima: '', selisih_alasan: '', selisih_bukti_url: '' });
+  const [tibaForm, setTibaForm] = useState({ jumlah_diterima: '', selisih_alasan: '' });
   const [uploading, setUploading] = useState(false);
 
   const rows = (data?.data || []).filter((d) => !['selesai', 'dibatalkan'].includes(d.status));
@@ -25,7 +24,6 @@ export default function SupirTugas() {
       await run('put', `/api/pengiriman/${detail.id}/konfirmasi-tiba`, {
         jumlah_diterima: Number(tibaForm.jumlah_diterima),
         selisih_alasan: tibaForm.selisih_alasan || null,
-        selisih_bukti_url: tibaForm.selisih_bukti_url || null,
       });
       setAlert({ type: 'success', msg: 'Konfirmasi tiba berhasil.' }); setDetail(null); refresh();
     } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
@@ -76,10 +74,10 @@ export default function SupirTugas() {
               <div className="stat-row"><span className="k">Perintah</span><strong>{fmtNum(d.volume_dibawa ?? d.jumlah_perintah)} L</strong></div>
               <div className="stat-row"><span className="k">Diterima</span><strong>{d.jumlah_diterima !== null && d.jumlah_diterima !== undefined ? `${fmtNum(d.jumlah_diterima)} L` : '—'}</strong></div>
               <div className="stat-row"><span className="k">Truk</span><strong className="mono">{d.truk_plat}</strong></div>
-              {d.bukti_tanda_terima && <div className="stat-row"><span className="k">Bukti Tanda Terima</span><BuktiPreview url={d.bukti_tanda_terima} label="Bukti Tanda Terima" /></div>}
+              {(d.bukti_tanda_terima || d.selisih_bukti_url) && <div className="stat-row"><span className="k">Bukti Serah Terima</span><BuktiPreview url={d.bukti_tanda_terima || d.selisih_bukti_url} label="Bukti Serah Terima" /></div>}
               <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
                 {d.status === 'belum_berangkat' && <button className="btn btn-primary" disabled={busy} onClick={() => berangkat(d)}><Icon name="play" size={14} />Konfirmasi Berangkat</button>}
-                {d.status === 'dalam_perjalanan' && <button className="btn btn-primary" onClick={() => { setDetail(d); setTibaForm({ jumlah_diterima: d.volume_dibawa ?? d.jumlah_perintah, selisih_alasan: '', selisih_bukti_url: '' }); setAlert(null); }}><Icon name="check" size={14} />Konfirmasi Tiba</button>}
+                {d.status === 'dalam_perjalanan' && <button className="btn btn-primary" onClick={() => { setDetail(d); setTibaForm({ jumlah_diterima: d.volume_dibawa ?? d.jumlah_perintah, selisih_alasan: '' }); setAlert(null); }}><Icon name="check" size={14} />Konfirmasi Tiba</button>}
                 {(d.status === 'tiba') && <button className="btn btn-secondary" onClick={() => { setDetail(d); setAlert(null); }}><Icon name="eye" size={14} />Upload Bukti & Selesai</button>}
               </div>
             </div>
@@ -106,22 +104,11 @@ export default function SupirTugas() {
                       <input type="number" value={tibaForm.jumlah_diterima} onChange={(e) => setTibaForm({ ...tibaForm, jumlah_diterima: e.target.value })} required /></div>
                     {selisih !== null && (
                       <div className={`alert ${perlu ? 'alert-warning' : 'alert-success'}`} style={{ marginBottom: 12 }}>
-                        Selisih vs volume dibawa ({fmtNum(acuan)} L): <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? `— ditandai perlu penjelasan bila melewati toleransi.${String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? ' Bukti wajib oleh pengaturan sebelum disimpan.' : ''}` : '— sesuai.'}
+                        Selisih vs volume dibawa ({fmtNum(acuan)} L): <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? '— ditandai perlu penjelasan; unggah bukti serah terima pada tahap berikutnya.' : '— sesuai.'}
                       </div>
                     )}
                     {perlu && (
-                      <>
-                        <div className="field"><label>Alasan Selisih</label><textarea value={tibaForm.selisih_alasan} onChange={(e) => setTibaForm({ ...tibaForm, selisih_alasan: e.target.value })} placeholder="Jelaskan penyebab selisih volume" /></div>
-                        <div className="field">
-                          <BuktiUpload
-                            label={String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? 'Bukti Selisih (wajib oleh pengaturan)' : 'Bukti Selisih (opsional)'}
-                            value={tibaForm.selisih_bukti_url || ''}
-                            accept="image/*,.pdf,application/pdf"
-                            allowClear={true}
-                            onChange={(url) => setTibaForm((p) => ({ ...p, selisih_bukti_url: url }))}
-                          />
-                        </div>
-                      </>
+                      <div className="field"><label>Alasan Selisih</label><textarea value={tibaForm.selisih_alasan} onChange={(e) => setTibaForm({ ...tibaForm, selisih_alasan: e.target.value })} placeholder="Jelaskan penyebab selisih volume" /></div>
                     )}
                   </>
                 );
@@ -145,7 +132,8 @@ export default function SupirTugas() {
               </div>
               <div className="card" style={{ padding: 12 }}>
                 <BuktiUpload
-                  label="Tanda Terima"
+                  label="Bukti Serah Terima"
+                  hint="Bukti ini juga menjadi bukti selisih bila ada (tandai selisih pada bukti serah terima)."
                   value={detail.bukti_tanda_terima || ''}
                   accept="image/*,.pdf,application/pdf"
                   disabled={!!detail.bukti_tanda_terima}
@@ -160,7 +148,7 @@ export default function SupirTugas() {
                   }}
                 />
               </div>
-              <div className="alert alert-info" style={{ marginTop: 12 }}>Jumlah diterima: <strong>{fmtNum(detail.jumlah_diterima)} L</strong>. Upload bukti tanda terima untuk menyelesaikan pengiriman.</div>
+              <div className="alert alert-info" style={{ marginTop: 12 }}>Jumlah diterima: <strong>{fmtNum(detail.jumlah_diterima)} L</strong>. Upload bukti serah terima untuk menyelesaikan pengiriman.</div>
               {detail.selisih_volume != null && Number(detail.selisih_volume) !== 0 && (
                 <div className={`alert ${detail.selisih_status === 'normal' ? 'alert-success' : 'alert-warning'}`} style={{ marginTop: 10 }}>
                   Selisih: <strong>{Number(detail.selisih_volume) > 0 ? '+' : ''}{fmtNum(detail.selisih_volume)} L</strong>

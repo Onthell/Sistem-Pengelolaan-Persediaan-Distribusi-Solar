@@ -84,7 +84,7 @@ export default function KaptenDashboard() {
     <div>
       <PageHead title="Dashboard Kapten" subtitle="Tugas konfirmasi penerimaan solar di jetty/bongkar" />
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
-      <div className="grid grid-4" style={{ marginBottom: 14 }}>
+      <div className="grid grid-4 kpi-grid" style={{ marginBottom: 14 }}>
         <KpiCard label="Menunggu Konfirmasi" value={tugas.filter((t) => t.status === 'menunggu').length} note="perlu tindakan Anda" icon="inbox" tone="warning" />
         <KpiCard label="Dikonfirmasi" value={tugas.filter((t) => t.status === 'dikonfirmasi').length} note="menunggu validasi admin" icon="check" tone="info" />
         <KpiCard label="Validasi Admin" value={riwayat.filter((r) => r.status === 'tervalidasi').length} note="stok sudah bertambah" icon="check" tone="success" />

@@ -19,6 +19,7 @@ const ALLOWED_KEYS = [
   'notif_spj_terlambat', 'notif_loading_terlambat', 'notif_pengiriman_terlambat', 'notif_tugas_menunggu',
   'alert_spj_late_hours', 'alert_loading_wait_hours', 'alert_pengiriman_depart_hours', 'alert_task_pending_hours',
   'selisih_toleransi_liter', 'selisih_toleransi_persen', 'selisih_wajib_alasan', 'selisih_wajib_bukti',
+  'jadwal_buffer_supir_kernet_jam',
   'ttd_dibuat_oleh','ttd_dibuat_jabatan','ttd_diketahui_oleh','ttd_diketahui_jabatan',
 ];
 

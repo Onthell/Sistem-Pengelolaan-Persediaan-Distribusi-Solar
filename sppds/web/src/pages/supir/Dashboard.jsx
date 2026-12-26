@@ -17,7 +17,7 @@ export default function SupirDashboard() {
   return (
     <div>
       <PageHead title="Dashboard Supir" subtitle="SPJ yang ditugaskan kepada Anda" />
-      <div className="grid grid-4" style={{ marginBottom: 14 }}>
+      <div className="grid grid-4 kpi-grid" style={{ marginBottom: 14 }}>
         <KpiCard label="SPJ Aktif" value={spj.length} note="tugas belum selesai" icon="list" tone="primary" />
         <KpiCard label="Di Jetty" value={spj.filter((s) => s.status === 'menunggu_loading' || s.status === 'loading').length} note="menunggu / siap berangkat" icon="loading" tone="warning" />
         <KpiCard label="Dalam Perjalanan" value={spj.filter((s) => s.status === 'dalam_perjalanan' || s.status === 'tiba').length} note="di jalan / tiba" icon="delivery" tone="info" />

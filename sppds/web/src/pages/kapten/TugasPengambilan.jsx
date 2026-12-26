@@ -140,7 +140,7 @@ function DetailModal({ id, onClose, onRefresh }) {
 
 const ACTIVE = new Set(['menunggu_berangkat', 'berangkat', 'tiba_supplier', 'menunggu_verifikasi_admin']);
 
-export default function KaptenTugasPengambilan() {
+export default function KaptenTugasPengambilan({ embedded = false }) {
   const { data, loading, refresh } = useData('/api/tugas-pengambilan');
   const [detailId, setDetailId] = useState(null);
   const rows = Array.isArray(data) ? data : data?.data || [];
@@ -149,7 +149,7 @@ export default function KaptenTugasPengambilan() {
 
   return (
     <div>
-      <PageHead title="Tugas Pengambilan Saya" subtitle="Jalur A — pengambilan solar dari supplier" />
+      {!embedded && <PageHead title="Tugas Pengambilan Saya" subtitle="Jalur A — pengambilan solar dari supplier" />}
       {loading ? <Spinner /> : aktif.length === 0 ? <div className="card"><EmptyState title="Tidak ada tugas aktif" /></div> : (
         <div className="card">
           <div className="table-wrap"><table className="data-table">

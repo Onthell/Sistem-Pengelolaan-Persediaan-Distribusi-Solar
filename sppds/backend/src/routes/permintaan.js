@@ -31,6 +31,14 @@ router.get('/', requireRole('admin', 'pimpinan'), async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/** Jumlah permintaan berstatus baru (badge menu sidebar) */
+router.get('/badge', requireRole('admin', 'pimpinan'), async (req, res, next) => {
+  try {
+    const { rows } = await db.query(`SELECT COUNT(*)::int AS c FROM permintaan WHERE status = 'baru'`);
+    res.json({ baru: rows[0]?.c || 0 });
+  } catch (e) { next(e); }
+});
+
 router.get('/:id', requireRole('admin', 'pimpinan'), async (req, res, next) => {
   try {
     const { rows } = await db.query(`${BASE_SELECT} WHERE p.id = $1`, [req.params.id]);
@@ -42,9 +50,15 @@ router.get('/:id', requireRole('admin', 'pimpinan'), async (req, res, next) => {
 
 router.post('/', requireRole('admin'), async (req, res, next) => {
   try {
-    const { customer_id, lokasi_id, alamat: formAlamat, jenis_solar_id, jumlah, tanggal_dibutuhkan, keterangan } = req.body || {};
+    const { customer_id, lokasi_id, alamat: formAlamat, jenis_solar_id, jumlah, tanggal_dibutuhkan, keterangan, surat_po_url } = req.body || {};
     if (!customer_id || !jenis_solar_id || !jumlah) {
       return res.status(400).json({ error: 'VALIDATION', message: 'customer, jenis solar, dan jumlah wajib diisi.' });
+    }
+    let suratPoUrl = null;
+    if (typeof surat_po_url === 'string' && surat_po_url.trim()) {
+      const v = surat_po_url.trim();
+      if (!v.startsWith('/uploads/')) return res.status(400).json({ error: 'VALIDATION', message: 'Surat PO harus berupa file hasil upload.' });
+      suratPoUrl = v.slice(0, 500);
     }
     const jml = Number(jumlah);
     if (!Number.isFinite(jml) || jml <= 0) {
@@ -70,16 +84,17 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
     const s = await getSettings();
     const nomor = await nextNomor(`${s.prefix_req || 'REQ'}-`, 'permintaan', `${yy}${mm}`);
     const { rows } = await db.query(
-      `INSERT INTO permintaan (nomor, customer_id, lokasi_id, alamat, jenis_solar_id, jumlah, tanggal_dibutuhkan, keterangan, user_id, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'baru') RETURNING *`,
-      [nomor, customer_id, lokasiId, alamatFinal, jenis_solar_id, jml, tanggal_dibutuhkan, keterangan, req.user.id]
+      `INSERT INTO permintaan (nomor, customer_id, lokasi_id, alamat, jenis_solar_id, jumlah, tanggal_dibutuhkan, keterangan, surat_po_url, user_id, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'baru') RETURNING *`,
+      [nomor, customer_id, lokasiId, alamatFinal, jenis_solar_id, jml, tanggal_dibutuhkan, keterangan, suratPoUrl, req.user.id]
     );
     // Notifikasi permintaan baru ke admin
     if (notifOn(s, 'permintaan')) {
       const cust = await db.query('SELECT nama FROM customers WHERE id = $1', [customer_id]);
       const nama = cust.rows[0]?.nama || 'pelanggan';
       await notifyRole(db, 'admin', 'Permintaan baru',
-        `Permintaan baru dari pelanggan ${nama} (${nomor}).`, '/admin/permintaan');
+        `Permintaan baru dari pelanggan ${nama} (${nomor}).`, '/admin/permintaan',
+        { type: 'permintaan', refType: 'permintaan', refId: rows[0].id });
     }
     res.status(201).json(rows[0]);
   } catch (e) { next(e); }
@@ -130,6 +145,26 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
         WHERE id = $8 RETURNING *`,
       [nextCustomerId, nextLokasiId, nextAlamat, jenis_solar_id, (jumlah == null || jumlah === '') ? null : Number(jumlah), tanggal_dibutuhkan, keterangan, req.params.id]
     );
+    res.json(rows[0]);
+  } catch (e) { next(e); }
+});
+
+/** Upload/ganti Surat PO (opsional, boleh menyusul setelah permintaan diproses) */
+router.put('/:id/surat-po', requireRole('admin'), async (req, res, next) => {
+  try {
+    const { surat_po_url } = req.body || {};
+    let url = null;
+    if (typeof surat_po_url === 'string' && surat_po_url.trim()) {
+      const v = surat_po_url.trim();
+      if (!v.startsWith('/uploads/')) return res.status(400).json({ error: 'VALIDATION', message: 'Surat PO harus berupa file hasil upload.' });
+      url = v.slice(0, 500);
+    }
+    const cur = await db.query('SELECT id, status FROM permintaan WHERE id = $1', [req.params.id]);
+    if (!cur.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Permintaan tidak ditemukan.' });
+    if (cur.rows[0].status === 'dibatalkan') {
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'Permintaan yang dibatalkan tidak bisa diubah Surat PO-nya.' });
+    }
+    const { rows } = await db.query('UPDATE permintaan SET surat_po_url = $1, updated_at = NOW() WHERE id = $2 RETURNING *', [url, req.params.id]);
     res.json(rows[0]);
   } catch (e) { next(e); }
 });

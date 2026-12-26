@@ -286,6 +286,7 @@ CREATE TABLE permintaan (
   tanggal_dibutuhkan DATE,
   status          permintaan_status DEFAULT 'baru',
   keterangan      TEXT,
+  surat_po_url    TEXT,
   user_id         UUID REFERENCES users(id),
   created_at      TIMESTAMPTZ DEFAULT NOW(),
   updated_at      TIMESTAMPTZ DEFAULT NOW()

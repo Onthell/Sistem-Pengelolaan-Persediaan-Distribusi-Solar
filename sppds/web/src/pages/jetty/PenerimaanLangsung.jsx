@@ -18,9 +18,12 @@ export default function JettyPenerimaanLangsung() {
   const history = (histData?.data || []).filter((p) => p.sumber_penerimaan === 'sumber_tidak_resmi');
   const [form, setForm] = useState({ tanggal: new Date().toISOString().slice(0,10), asal_kapal: '', nama_pemilik_kapal: '', jenis_solar_id: '', tangki_id: '', jumlah: '', nomor_dokumen: '', keterangan: '' });
   const [jenisText, setJenisText] = useState('');
+  const [showOptional, setShowOptional] = useState(false);
   const [alert, setAlert] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const optionalFilled = [form.nama_pemilik_kapal, form.nomor_dokumen, form.keterangan]
+    .filter((v) => String(v || '').trim()).length;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -37,6 +40,7 @@ export default function JettyPenerimaanLangsung() {
       setAlert({ type: 'success', msg: 'Penerimaan langsung tercatat, menunggu validasi Admin Kantor.' });
       setForm({ tanggal: new Date().toISOString().slice(0,10), asal_kapal: '', nama_pemilik_kapal: '', jenis_solar_id: '', tangki_id: '', jumlah: '', nomor_dokumen: '', keterangan: '' });
       setJenisText('');
+      setShowOptional(false);
       refreshHist();
     } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
   };
@@ -56,43 +60,63 @@ export default function JettyPenerimaanLangsung() {
       <PageHead title="Penerimaan Langsung" subtitle="Jalur B — catat penerimaan dari kapal tidak resmi, pilih tangki tujuan (menunggu validasi admin)" />
       {alert && <Alert type={alert.type}>{alert.msg}</Alert>}
       <div className="card">
-        <form className="form-grid" onSubmit={submit} style={{ padding: 16 }}>
+        <form className="form-grid pl-form" onSubmit={submit}>
           <Field label="Tanggal" required><input type="date" value={form.tanggal} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} required /></Field>
-          <Field label="Asal Kapal" required><input value={form.asal_kapal} onChange={(e) => setForm({ ...form, asal_kapal: e.target.value })} required placeholder="Nama kapal" /></Field>
-          <Field label="Nama Pemilik Kapal"><input value={form.nama_pemilik_kapal} onChange={(e) => setForm({ ...form, nama_pemilik_kapal: e.target.value })} /></Field>
-          <Field label="Nomor Dokumen"><input value={form.nomor_dokumen} onChange={(e) => setForm({ ...form, nomor_dokumen: e.target.value })} /></Field>
-          <Field label="Jenis Solar" required>
-            <Combobox
-              options={jenis}
-              label={(j) => j.nama}
-              placeholder="Ketik nama jenis solar — rekomendasi muncul otomatis"
-              hint="Tidak ada rekomendasi cocok untuk jenis solar."
-              onSelect={(j) => { setJenisText(j.nama); setForm((f) => ({ ...form, jenis_solar_id: j.id })); }}
-              onTyping={(t) => { setJenisText(t); setForm((f) => ({ ...form, jenis_solar_id: '' })); }}
-              onCreate={async (q) => {
-                const existing = jenis.find((j) => (j.nama || '').toLowerCase() === q.toLowerCase());
-                if (existing) { setJenisText(existing.nama); setForm((f) => ({ ...form, jenis_solar_id: existing.id })); return; }
-                if (!confirm(`Tambah jenis solar baru "${q}"?`)) return;
-                try {
-                  const r = await run('post', '/api/master/jenis-solar', { nama: q });
-                  jenisRefresh();
-                  setJenisText(q);
-                  setForm((f) => ({ ...form, jenis_solar_id: r.id }));
-                  setAlert({ type: 'success', msg: `Jenis solar "${r.nama || q}" ditambahkan & dipilih.` });
-                } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
-              }}
-              createLabel={(t) => `Tambah jenis solar baru: "${t}"`}
-            />
-          </Field>
-          <Field label="Tangki Tujuan" required>
-            <select value={form.tangki_id} onChange={(e) => setForm({ ...form, tangki_id: e.target.value })} required>
-              <option value="">Pilih tangki...</option>
-              {tangki.map(tk => <option key={tk.id} value={tk.id}>{tk.kode} (stok: {fmtNum(tk.stok_saat_ini)} / {fmtNum(tk.kapasitas)})</option>)}
-            </select>
-          </Field>
-          <div className="span-2"><Field label="Jumlah (Liter)" required><input type="number" step="0.01" min="0.01" value={form.jumlah} onChange={(e) => setForm({ ...form, jumlah: e.target.value })} required /></Field></div>
-          <div className="span-2"><Field label="Keterangan"><input value={form.keterangan} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} /></Field></div>
-          <div className="span-2" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Field label="Jumlah (Liter)" required><input type="number" step="0.01" min="0.01" inputMode="decimal" value={form.jumlah} onChange={(e) => setForm({ ...form, jumlah: e.target.value })} required /></Field>
+          <div className="span-2"><Field label="Asal Kapal" required><input value={form.asal_kapal} onChange={(e) => setForm({ ...form, asal_kapal: e.target.value })} required placeholder="Nama kapal" /></Field></div>
+          <div className="span-2">
+            <Field label="Jenis Solar" required>
+              <Combobox
+                options={jenis}
+                label={(j) => j.nama}
+                placeholder="Ketik nama jenis solar — rekomendasi muncul otomatis"
+                hint="Tidak ada rekomendasi cocok untuk jenis solar."
+                onSelect={(j) => { setJenisText(j.nama); setForm((f) => ({ ...form, jenis_solar_id: j.id })); }}
+                onTyping={(t) => { setJenisText(t); setForm((f) => ({ ...form, jenis_solar_id: '' })); }}
+                onCreate={async (q) => {
+                  const existing = jenis.find((j) => (j.nama || '').toLowerCase() === q.toLowerCase());
+                  if (existing) { setJenisText(existing.nama); setForm((f) => ({ ...form, jenis_solar_id: existing.id })); return; }
+                  if (!confirm(`Tambah jenis solar baru "${q}"?`)) return;
+                  try {
+                    const r = await run('post', '/api/master/jenis-solar', { nama: q });
+                    jenisRefresh();
+                    setJenisText(q);
+                    setForm((f) => ({ ...form, jenis_solar_id: r.id }));
+                    setAlert({ type: 'success', msg: `Jenis solar "${r.nama || q}" ditambahkan & dipilih.` });
+                  } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+                }}
+                createLabel={(t) => `Tambah jenis solar baru: "${t}"`}
+              />
+            </Field>
+          </div>
+          <div className="span-2">
+            <Field label="Tangki Tujuan" required>
+              <select value={form.tangki_id} onChange={(e) => setForm({ ...form, tangki_id: e.target.value })} required>
+                <option value="">Pilih tangki...</option>
+                {tangki.map(tk => <option key={tk.id} value={tk.id}>{tk.kode} (stok: {fmtNum(tk.stok_saat_ini)} / {fmtNum(tk.kapasitas)})</option>)}
+              </select>
+            </Field>
+          </div>
+          <div className="span-2 pl-optional">
+            <button
+              type="button"
+              className="pl-optional-head"
+              aria-expanded={showOptional}
+              aria-controls="pl-optional-fields"
+              onClick={() => setShowOptional((v) => !v)}
+            >
+              <span className="pl-optional-label"><Icon name="chevronDown" size={14} />Detail Tambahan (opsional)</span>
+              <span className={`pl-optional-state${(showOptional || optionalFilled) ? ' has-val' : ''}`}>{showOptional ? 'Sembunyikan' : optionalFilled ? `${optionalFilled} terisi` : 'Pemilik kapal, no. dokumen, keterangan'}</span>
+            </button>
+            {showOptional && (
+              <div className="pl-optional-body" id="pl-optional-fields">
+                <Field label="Nama Pemilik Kapal"><input value={form.nama_pemilik_kapal} onChange={(e) => setForm({ ...form, nama_pemilik_kapal: e.target.value })} /></Field>
+                <Field label="Nomor Dokumen"><input value={form.nomor_dokumen} onChange={(e) => setForm({ ...form, nomor_dokumen: e.target.value })} /></Field>
+                <div className="span-2"><Field label="Keterangan"><input value={form.keterangan} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} /></Field></div>
+              </div>
+            )}
+          </div>
+          <div className="pl-actions">
             <button className="btn btn-primary" disabled={busy}><Icon name="plus" size={14} />Catat Penerimaan Langsung</button>
           </div>
         </form>

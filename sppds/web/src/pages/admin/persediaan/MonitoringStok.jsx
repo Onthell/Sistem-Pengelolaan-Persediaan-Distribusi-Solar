@@ -16,7 +16,7 @@ export default function MonitoringStok() {
   return (
     <div>
       <PageHead title="Monitoring Stok" subtitle="Status persediaan solar di seluruh tangki depo" />
-      <div className="grid grid-4" style={{ marginBottom: 14 }}>
+      <div className="grid grid-4 kpi-grid" style={{ marginBottom: 14 }}>
         <KpiCard label="Total Stok" value={`${fmtNum(s.total_stok)} L`} note={`dari kapasitas ${fmtNum(s.total_kapasitas)} L (${s.pct}%)`} icon="tank" tone="primary" />
         <KpiCard label="Tangki Normal" value={s.tangki_normal ?? 0} note="stok aman & cukup" icon="check" tone="success" />
         <KpiCard label="Waspada / Rendah" value={(s.tangki_waspada ?? 0) + (s.tangki_rendah ?? 0)} note="perlu re-stock segera" icon="warning" tone="warning" />
@@ -24,7 +24,7 @@ export default function MonitoringStok() {
       </div>
 
       {!data.tanks?.length ? <div className="card"><EmptyState title="Belum ada tangki" desc="Tambahkan tangki pada menu Jetty & Tangki." /></div> : (
-        <div className="grid grid-4">
+        <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
           {data.tanks.map((t) => (
             <div key={t.kode} style={{ cursor: 'pointer' }} onClick={() => setSelectedTank(t)}>
               <TankCard tank={t} />

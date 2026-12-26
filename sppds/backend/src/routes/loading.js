@@ -3,7 +3,7 @@ const db = require('../db');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { menuGate } = require('../middleware/permission');
 const { getSettings, notifOn, notifyRole, calcSelisih } = require('../helpers');
-const { notifyRoles, dayBucket } = require('../services/notifications');
+const { notifyRoles, dayBucket, cleanupSpjNotifications } = require('../services/notifications');
 const { transaksiAudit, logAudit } = require('../audit');
 const { assertTransition } = require('../helpers/statusTransitions');
 
@@ -167,7 +167,8 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
     const water_content = num(body.water_content);
     const bukti_url = body.bukti_url || null;
     const selisih_alasan = body.selisih_alasan ? String(body.selisih_alasan).trim() : null;
-    const selisih_bukti_url = body.selisih_bukti_url || null;
+    // Satu bukti serah terima / loading juga menjadi bukti selisih bila ada selisih volume.
+    const selisih_bukti_url = bukti_url || body.selisih_bukti_url || null;
     const { rows } = await client.query('SELECT * FROM loading WHERE id = $1 FOR UPDATE', [req.params.id]);
     if (!rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Loading tidak ditemukan.' }); }
     const ld = rows[0];
@@ -214,7 +215,7 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
       }
       if (wajibBukti && !String(selisih_bukti_url || '').trim()) {
         await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Bukti selisih wajib diupload.' });
+        return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Bukti serah terima / loading wajib diupload.' });
       }
     }
 
@@ -267,6 +268,7 @@ router.put('/:id/selesai', requireRole('jetty', 'admin'), async (req, res, next)
       if (!unfinished.rows[0]) {
         await client.query(`UPDATE spj SET status = 'selesai', updated_at = NOW() WHERE id = $1`, [ld.spj_id]);
         await client.query(`UPDATE permintaan SET status = 'selesai', updated_at = NOW() WHERE id = (SELECT permintaan_id FROM spj WHERE id = $1)`, [ld.spj_id]);
+        await cleanupSpjNotifications(client, ld.spj_id);
       }
     } else {
       let supirId = ld.supir_id;

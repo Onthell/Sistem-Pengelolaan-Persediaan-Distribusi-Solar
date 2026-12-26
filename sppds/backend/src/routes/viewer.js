@@ -385,7 +385,7 @@ router.get('/dokumen', viewer, async (req, res, next) => {
           FROM loading l
           JOIN spj sp ON sp.id = l.spj_id
           LEFT JOIN users ul ON ul.id = l.jetty_user_id
-         WHERE l.selisih_bukti_url IS NOT NULL
+         WHERE l.selisih_bukti_url IS NOT NULL AND l.selisih_bukti_url IS DISTINCT FROM l.bukti_url
         UNION ALL
         SELECT d.id, 'bukti_selisih_pengiriman' AS jenis_dokumen, 'pengiriman' AS ref_type, d.id AS ref_id,
                sp.nomor AS ref_nomor, d.selisih_bukti_url AS url, d.updated_at AS tgl,
@@ -394,7 +394,7 @@ router.get('/dokumen', viewer, async (req, res, next) => {
           JOIN spj sp ON sp.id = d.spj_id
           LEFT JOIN supir sr ON sr.id = d.supir_id
           LEFT JOIN users ud ON ud.id = sr.user_id
-         WHERE d.selisih_bukti_url IS NOT NULL
+         WHERE d.selisih_bukti_url IS NOT NULL AND d.selisih_bukti_url IS DISTINCT FROM d.bukti_tanda_terima AND d.selisih_bukti_url IS DISTINCT FROM d.bukti_surat_jalan
       )
       SELECT * FROM src
        WHERE ($1::date IS NULL OR tgl::date >= $1) AND ($2::date IS NULL OR tgl::date <= $2)${where}

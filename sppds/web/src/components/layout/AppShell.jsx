@@ -31,7 +31,8 @@ export default function AppShell() {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [notif, setNotif] = useState({ data: [], unread: 0 });
+  const [notif, setNotif] = useState({ data: [], unread: 0, unread_permintaan: 0 });
+  const [permintaanBaru, setPermintaanBaru] = useState(0);
   const [openNotif, setOpenNotif] = useState(false);
   const [pushPerm, setPushPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -49,14 +50,18 @@ export default function AppShell() {
     try { await installPrompt.userChoice; } catch (_) {}
     setInstallPrompt(null);
   };
-  const navData = buildNav(NAV[user?.role] || [], notif.unread)
+  const navData = buildNav(NAV[user?.role] || [], permintaanBaru)
     .map((g) => ({ ...g, items: g.items.filter((it) => perm(it.key, 'view')) }))
     .filter((g) => g.items.length);
 
   useEffect(() => {
     if (!user) return;
     let t;
-    const load = () => { api.get('/api/notifications').then(setNotif).catch(() => {}); };
+    const hasPermintaanMenu = (NAV[user?.role] || []).some((g) => g.items.some((it) => it.key === 'permintaan'));
+    const load = () => {
+      api.get('/api/notifications').then(setNotif).catch(() => {});
+      if (hasPermintaanMenu) api.get('/api/permintaan/badge').then((r) => setPermintaanBaru(Number(r?.baru) || 0)).catch(() => {});
+    };
     load();
     ensurePushSubscription().catch(() => {});
     t = setInterval(load, 15000);

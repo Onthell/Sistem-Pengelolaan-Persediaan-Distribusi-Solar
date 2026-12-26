@@ -122,7 +122,7 @@ function DetailModal({ id, onClose, onRefresh }) {
   );
 }
 
-export default function TugasPengambilanAdmin() {
+export default function TugasPengambilanAdmin({ embedded = false, autoOpenCreate = false, onAutoOpenConsumed } = {}) {
   const { data, loading, refresh } = useData('/api/tugas-pengambilan');
   const { data: suppliersData, refresh: suppliersRefresh } = useData('/api/master/suppliers');
   const suppliers = Array.isArray(suppliersData) ? suppliersData : (suppliersData?.data || []);
@@ -133,6 +133,13 @@ export default function TugasPengambilanAdmin() {
   const [show, setShow] = useState(false);
   const [detailId, setDetailId] = useState(null);
   const [alert, setAlert] = useState(null);
+  useEffect(() => {
+    if (embedded && autoOpenCreate) {
+      setShow(true);
+      setAlert(null);
+      onAutoOpenConsumed?.();
+    }
+  }, [embedded, autoOpenCreate, onAutoOpenConsumed]);
   const [form, setForm] = useState({ assigned_to_id: '', supplier_id: '', jenis_solar_id: '', tangki: [{ tangki_id: '', jumlah_rencana: '' }], jumlah_rencana: '', tanggal_tugas: '', langsung_verifikasi: false, unit: '', estimasi_hari: 0, estimasi_jam: 1 });
   const [buktiUrl, setBuktiUrl] = useState('');
   const [uploadingBukti, setUploadingBukti] = useState(false);
@@ -296,7 +303,7 @@ export default function TugasPengambilanAdmin() {
 
   return (
     <div>
-      <PageHead title="Tugas Pengambilan" subtitle="Buat tugas pengambilan solar untuk Kapten/Supir (Jalur A)" actions={[<button key="add" className="btn btn-primary" onClick={() => { setShow(true); setAlert(null); }}><Icon name="plus" size={14} />Buat Tugas</button>]} />
+      {!embedded && <PageHead title="Tugas Pengambilan" subtitle="Buat tugas pengambilan solar untuk Kapten/Supir (Jalur A)" actions={[<button key="add" className="btn btn-primary" onClick={() => { setShow(true); setAlert(null); }}><Icon name="plus" size={14} />Buat Tugas</button>]} />}
       {alert && <Alert type={alert.type}>{alert.msg}</Alert>}
       {loading ? <Spinner /> : rows.length === 0 ? <div className="card"><EmptyState title="Belum ada tugas pengambilan" /></div> : (
         <div className="card">
@@ -490,27 +497,10 @@ export default function TugasPengambilanAdmin() {
                   </div>
                 </Field>
               </div>
-              <div className="span-2">
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={form.langsung_verifikasi} onChange={(e) => { setForm({ ...form, langsung_verifikasi: e.target.checked }); if (!e.target.checked) setBuktiUrl(''); }} />
-                  Langsung verifikasi (tanpa pengambilan lapangan) — buat penerimaan sekaligus
-                </label>
-              </div>
-                 {form.langsung_verifikasi && (
-                   <div style={{ marginTop: 8, padding: 10, border: '1px dashed var(--border)', borderRadius: 6 }}>
-                     <BuktiUpload
-                       label="Bukti Pengambilan (Nota/Serah Terima) *"
-                       value={buktiUrl || ''}
-                       onChange={(url) => setBuktiUrl(url)}
-                       allowClear={true}
-                       hint="Wajib upload nota/serah terima dari supplier untuk langsung verifikasi."
-                     />
-                   </div>
-                 )}
             </div>
             <div className="modal-foot" style={{}}>
               <button type="button" className="btn btn-secondary" onClick={() => setShow(false)}>Batal</button>
-              <button className="btn btn-primary" disabled={busy || (form.langsung_verifikasi && !buktiUrl)}>Buat Tugas</button>
+              <button className="btn btn-primary" disabled={busy}><Icon name="plus" size={14} />Buat Tugas</button>
             </div>
           </form>
         </div>

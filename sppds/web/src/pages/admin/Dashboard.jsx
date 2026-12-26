@@ -30,10 +30,11 @@ export default function AdminDashboard() {
     <div>
       <PageHead title="Dashboard Admin" subtitle="Ringkasan operasional persediaan & distribusi solar hari ini" />
 
-      <div className="grid grid-4" style={{ marginBottom: 14 }}>
+      <div className="grid grid-5 kpi-grid" style={{ marginBottom: 14 }}>
         <KpiCard label="Permintaan Aktif" value={kpi.permintaan_aktif ?? 0} note="baru / diproses / stok kurang" icon="clip" tone="primary" />
         <KpiCard label="SPJ Aktif" value={kpi.spj_aktif ?? 0} note="menunggu loading s/d tiba" icon="list" tone="info" />
-        <KpiCard label="Pengiriman Berjalan" value={kpi.pengiriman_berjalan ?? 0} note="siap / berangkat / tiba" icon="delivery" tone="warning" />
+        <KpiCard label="Kuantiti Diterima" value={`${fmtNum(kpi.kuantiti_diterima_hari_ini ?? 0)} L`} note="diterima customer hari ini" icon="delivery" tone="info" />
+        <KpiCard label="Selisih Kuantiti" value={`${Number(kpi.selisih_kuantiti_hari_ini || 0) > 0 ? '+' : ''}${fmtNum(kpi.selisih_kuantiti_hari_ini ?? 0)} L`} note="minus = kurang" icon="percent" tone={Number(kpi.selisih_kuantiti_hari_ini || 0) < 0 ? 'critical' : 'success'} />
         <KpiCard label="Penerimaan Menunggu" value={kpi.penerimaan_menunggu ?? 0} note="menunggu konfirmasi & validasi" icon="inbox" tone="danger" />
       </div>
 
@@ -68,7 +69,7 @@ export default function AdminDashboard() {
         <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0,1fr)' }}>
           <div className="card card-pad">
             <div className="card-head"><div><h3>Stok Tangki</h3><div className="desc">Total {fmtNum(data.stok?.total_stok)} L dari seluruh tangki</div></div></div>
-            <div className="grid grid-4" style={{ gap: 10 }}>
+            <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
               {data.tankSummary?.map((t) => <TankCard key={t.kode} tank={t} />)}
             </div>
           </div>

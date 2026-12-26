@@ -45,7 +45,7 @@ export default function MonitoringDistribusi() {
   return (
     <div>
       <PageHead title="Monitoring Distribusi" subtitle="Perbandingan volume terjadwal vs terkirim, riwayat 7 hari terakhir" />
-      <div className="grid grid-4" style={{ marginBottom: 14 }}>
+      <div className="grid grid-4 kpi-grid" style={{ marginBottom: 14 }}>
         <KpiCard label="Permintaan Pending" value={pp.jumlah ?? 0} note={`${fmtNum(pp.volume)} L belum terpenuhi`} icon="clip" tone="warning" />
         <KpiCard label="SPJ Total" value={byStatus.reduce((a, s) => a + (s.jumlah || 0), 0)} note="seluruh status" icon="list" tone="primary" />
         <KpiCard label="SPJ Selesai" value={byStatus.find((s) => s.status === 'selesai')?.jumlah || 0} note="delivery tuntas + bukti" icon="check" tone="success" />

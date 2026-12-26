@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { useData, useMutate, fmtNum, fmtDate } from '../../../hooks/useData';
+import { useData, useMutate, fmtNum, fmtDate, fmtDateTime } from '../../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
 import Combobox from '../../../components/ui/Combobox';
+import BuktiPreview from '../../../components/ui/BuktiPreview';
+import BuktiUpload from '../../../components/ui/BuktiUpload';
 import { usePerm } from '../../../context/PermContext';
 import { SpjModal } from './Spj';
 
@@ -18,12 +20,14 @@ export default function Permintaan() {
   const canCekStokPermintaan = (s) => s === 'baru' || s === 'stok_kurang';
   const canBuatSpjPermintaan = (s) => s === 'stok_cukup' || s === 'diproses';
   const [alert, setAlert] = useState(null);
+  const [formAlert, setFormAlert] = useState(null);
   const [show, setShow] = useState(false);
-  const [form, setForm] = useState({ customer_id: '', lokasi_id: '', jenis_solar_id: '', jumlah: '', tanggal_dibutuhkan: '', keterangan: '' });
+  const [form, setForm] = useState({ customer_id: '', lokasi_id: '', jenis_solar_id: '', jumlah: '', tanggal_dibutuhkan: '', keterangan: '', surat_po_url: '' });
   const [customerText, setCustomerText] = useState('');
   const [lokasiText, setLokasiText] = useState('');
   const [spjForm, setSpjForm] = useState(null); // row permintaan yang dibuatkan SPJ
   const [detail, setDetail] = useState(null);
+  const [poBusy, setPoBusy] = useState(false);
 
   const rows = data?.data || [];
   const customers = custData?.data || [];
@@ -38,7 +42,7 @@ export default function Permintaan() {
       const exact = customers.find((c) => c.nama.toLowerCase() === q.toLowerCase());
       if (exact) cid = exact.id;
       else {
-        setAlert({ type: 'danger', msg: q ? `Pelanggan "${q}" tidak cocok dengan rekomendasi. Pilih salah satu dari daftar yang muncul.` : 'Pelanggan wajib diisi.' });
+        setFormAlert({ type: 'danger', msg: q ? `Pelanggan "${q}" tidak cocok dengan rekomendasi. Pilih salah satu dari daftar yang muncul.` : 'Pelanggan wajib diisi.' });
         return;
       }
     }
@@ -52,16 +56,16 @@ export default function Permintaan() {
       else alamat = lokText; // lokasi bebas
     }
     if (!lid && !alamat) {
-      setAlert({ type: 'danger', msg: 'Lokasi pengiriman wajib diisi. Pilih lokasi master atau ketik lokasi bebas.' });
+      setFormAlert({ type: 'danger', msg: 'Lokasi pengiriman wajib diisi. Pilih lokasi master atau ketik lokasi bebas.' });
       return;
     }
     try {
       await run('post', '/api/permintaan', { ...form, customer_id: cid, lokasi_id: lid, alamat, jumlah: Number(form.jumlah) });
-      setShow(false); setAlert({ type: 'success', msg: 'Permintaan dicatat.' });
-      setForm({ customer_id: '', lokasi_id: '', jenis_solar_id: '', jumlah: '', tanggal_dibutuhkan: '', keterangan: '' });
+      setShow(false); setAlert({ type: 'success', msg: 'Permintaan dicatat.' }); setFormAlert(null);
+      setForm({ customer_id: '', lokasi_id: '', jenis_solar_id: '', jumlah: '', tanggal_dibutuhkan: '', keterangan: '', surat_po_url: '' });
       setCustomerText(''); setLokasiText('');
       refresh();
-    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+    } catch (err) { setFormAlert({ type: 'danger', msg: err.message }); }
   };
 
   // Quick-add: buat pelanggan baru langsung dari form, lalu pilih otomatis.
@@ -74,7 +78,7 @@ export default function Permintaan() {
       setCustomerText(existing.nama);
       setLokasiText('');
       setForm((f) => ({ ...f, customer_id: existing.id, lokasi_id: '' }));
-      setAlert({ type: 'success', msg: `Pelanggan "${existing.nama}" sudah ada & dipilih.` });
+      setFormAlert({ type: 'success', msg: `Pelanggan "${existing.nama}" sudah ada & dipilih.` });
       return;
     }
     if (!confirm(`Tambah pelanggan baru "${q}"? Detail lain bisa dilengkapi di menu Pelanggan & Lokasi.`)) return;
@@ -84,20 +88,20 @@ export default function Permintaan() {
       setCustomerText(q);
       setLokasiText('');
       setForm((f) => ({ ...f, customer_id: c.id, lokasi_id: '' }));
-      setAlert({ type: 'success', msg: `Pelanggan "${c.nama || q}" (${c.kode_pelanggan || 'baru'}) ditambahkan & dipilih.` });
-    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+      setFormAlert({ type: 'success', msg: `Pelanggan "${c.nama || q}" (${c.kode_pelanggan || 'baru'}) ditambahkan & dipilih.` });
+    } catch (err) { setFormAlert({ type: 'danger', msg: err.message }); }
   };
 
   // Quick-add: buat lokasi baru untuk pelanggan terpilih, lalu pilih otomatis.
   const createLocation = async (nama) => {
     const q = (nama || '').trim();
     if (!q) return;
-    if (!form.customer_id) { setAlert({ type: 'danger', msg: 'Pilih pelanggan terlebih dahulu sebelum menambah lokasi.' }); return; }
+    if (!form.customer_id) { setFormAlert({ type: 'danger', msg: 'Pilih pelanggan terlebih dahulu sebelum menambah lokasi.' }); return; }
     const existing = lokasis.find((l) => (l.nama || '').toLowerCase() === q.toLowerCase());
     if (existing) {
       setLokasiText(existing.nama);
       setForm((f) => ({ ...f, lokasi_id: existing.id }));
-      setAlert({ type: 'success', msg: `Lokasi "${existing.nama}" sudah ada & dipilih.` });
+      setFormAlert({ type: 'success', msg: `Lokasi "${existing.nama}" sudah ada & dipilih.` });
       return;
     }
     if (!confirm(`Tambah lokasi baru "${q}"? Koordinat bisa dilengkapi nanti di menu Pelanggan & Lokasi agar muncul di peta.`)) return;
@@ -106,8 +110,8 @@ export default function Permintaan() {
       lokasiRefresh();
       setLokasiText(q);
       setForm((f) => ({ ...f, lokasi_id: l.id }));
-      setAlert({ type: 'success', msg: `Lokasi "${l.nama || q}" ditambahkan & dipilih.` });
-    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+      setFormAlert({ type: 'success', msg: `Lokasi "${l.nama || q}" ditambahkan & dipilih.` });
+    } catch (err) { setFormAlert({ type: 'danger', msg: err.message }); }
   };
 
   const cekStok = async (p) => {
@@ -115,17 +119,29 @@ export default function Permintaan() {
     catch (err) { setAlert({ type: 'danger', msg: err.message }); }
   };
 
+  const saveSuratPo = async (url) => {
+    if (!detail) return;
+    setPoBusy(true);
+    try {
+      const r = await run('put', `/api/permintaan/${detail.id}/surat-po`, { surat_po_url: url || null });
+      setDetail((d) => ({ ...d, surat_po_url: r.surat_po_url || '' }));
+      setAlert({ type: 'success', msg: url ? 'Surat PO berhasil disimpan.' : 'Surat PO dihapus.' });
+      refresh();
+    } catch (err) { setAlert({ type: 'danger', msg: err.message }); }
+    finally { setPoBusy(false); }
+  };
+
   return (
     <div>
       <PageHead title="Permintaan Solar" subtitle="Permintaan solar dari pelanggan — proses hingga dijadwalkan menjadi SPJ"
-        actions={[<button key="add" className="btn btn-primary" onClick={() => { setShow(true); setAlert(null); setCustomerText(''); setLokasiText(''); }}><Icon name="plus" size={14} />Buat Permintaan</button>]} />
+        actions={[<button key="add" className="btn btn-primary" onClick={() => { setShow(true); setAlert(null); setFormAlert(null); setCustomerText(''); setLokasiText(''); }}><Icon name="plus" size={14} />Buat Permintaan</button>]} />
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
 
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada permintaan" /></div> : (
         <div className="card">
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
-              <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Jenis</th><th>Jumlah</th><th>Butuh</th><th>Status</th><th>SPJ</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Jenis</th><th>Jumlah</th><th>Butuh</th><th>Status</th><th>Surat PO</th><th>Aksi</th></tr></thead>
               <tbody>{rows.map((p) => (
                 <tr key={p.id}>
                   <td><strong className="mono"><button type="button" className="link-num" onClick={() => setDetail(p)}>{p.nomor}</button></strong></td>
@@ -133,7 +149,7 @@ export default function Permintaan() {
                   <td>{p.jenis_solar}</td><td>{fmtNum(p.jumlah)} L</td>
                   <td>{fmtDate(p.tanggal_dibutuhkan)}</td>
                   <td><StatusBadge status={p.status} /></td>
-                  <td>{p.spj && p.spj !== null && p.spj.status !== 'draft' ? <a href={`/admin/spj?id=${p.spj.id}`} className="mono">{p.spj.nomor}</a> : '-'}</td>
+                  <td>{p.surat_po_url ? <a href={p.surat_po_url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">Lihat PO</a> : '-'}</td>
                   <td><div className="td-actions">
                     {canCekStokPermintaan(p.status) && (p.status === 'baru' || p.status === 'stok_kurang') && <button className="btn btn-secondary btn-sm" onClick={() => cekStok(p)}><Icon name="gauge" size={12} />Cek Stok</button>}
                     {(p.status === 'stok_cukup' || p.status === 'diproses') && <button className="btn btn-primary btn-sm" onClick={() => { setSpjForm(p); setAlert(null); }}><Icon name="list" size={12} />Buat SPJ</button>}
@@ -156,7 +172,7 @@ export default function Permintaan() {
                   <div><div className="k">Jenis</div><div className="v">{p.jenis_solar || '-'}</div></div>
                   <div><div className="k">Jumlah</div><div className="v">{fmtNum(p.jumlah)} L</div></div>
                   <div><div className="k">Butuh</div><div className="v">{fmtDate(p.tanggal_dibutuhkan)}</div></div>
-                  <div><div className="k">SPJ</div><div className="v">{p.spj && p.spj.status !== 'draft' ? <a href={`/admin/spj?id=${p.spj.id}`} className="mono">{p.spj.nomor}</a> : '-'}</div></div>
+                  <div><div className="k">Surat PO</div><div className="v">{p.surat_po_url ? <a href={p.surat_po_url} target="_blank" rel="noreferrer">Lihat PO</a> : '-'}</div></div>
                 </div>
                 {(canCekStokPermintaan(p.status) || canBuatSpjPermintaan(p.status)) && (
                   <div style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -178,6 +194,7 @@ export default function Permintaan() {
                 <h4>Buat Permintaan</h4>
                 <button type="button" className="btn btn-ghost" onClick={() => setShow(false)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
               </div>
+              {formAlert && <Alert type={formAlert.type}>{formAlert.msg}</Alert>}
               <div className="form-grid">
                 <div className="span-2"><Field label="Pelanggan" required>
                   <Combobox
@@ -212,6 +229,16 @@ export default function Permintaan() {
                 <Field label="Jumlah (L)" required><input type="number" value={form.jumlah} onChange={(e) => setForm({ ...form, jumlah: e.target.value })} required /></Field>
                 <Field label="Tanggal Dibutuhkan" required><input type="date" value={form.tanggal_dibutuhkan} onChange={(e) => setForm({ ...form, tanggal_dibutuhkan: e.target.value })} required /></Field>
                 <div className="span-2"><Field label="Keterangan"><textarea value={form.keterangan} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} /></Field></div>
+                <div className="span-2">
+                  <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Surat PO (opsional)</div>
+                  <BuktiUpload
+                    label="Dokumen Surat PO"
+                    hint="Biasanya berupa PDF (JPG/PNG/WebP/PDF, maks 5 MB)."
+                    value={form.surat_po_url || ''}
+                    onChange={(url) => setForm((f) => ({ ...f, surat_po_url: url }))}
+                    allowClear
+                  />
+                </div>
               </div>
               <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setShow(false)}>Batal</button>
@@ -240,7 +267,25 @@ export default function Permintaan() {
                 <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div><strong>{fmtNum(detail.jumlah)} L</strong></div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Dibutuhkan</div><div>{fmtDate(detail.tanggal_dibutuhkan)}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>SPJ</div><div>{detail.spj?.nomor ? <span className="mono">{detail.spj.nomor}</span> : '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Dibuat Oleh</div><div>{detail.created_by || '—'}{detail.created_at ? <span className="faint"> · {fmtDateTime(detail.created_at)}</span> : null}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '—'}</div></div>
+                <div className="span-2">
+                  {detail.status === 'dibatalkan' ? (
+                    <>
+                      <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Surat PO</div>
+                      {detail.surat_po_url ? <BuktiPreview url={detail.surat_po_url} label="Surat PO" /> : <span className="faint">—</span>}
+                    </>
+                  ) : (
+                    <BuktiUpload
+                      label="Surat PO"
+                      hint="Biasanya berupa PDF (opsional, bisa menyusul)."
+                      value={detail.surat_po_url || ''}
+                      onChange={saveSuratPo}
+                      disabled={poBusy}
+                      allowClear
+                    />
+                  )}
+                </div>
               </div>
             </div>
             <div className="modal-foot">

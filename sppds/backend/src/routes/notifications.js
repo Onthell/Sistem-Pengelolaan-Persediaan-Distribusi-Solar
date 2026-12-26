@@ -20,7 +20,13 @@ router.get('/', async (req, res, next) => {
       `SELECT * FROM notifications WHERE ${where}
        ORDER BY is_read ASC, created_at DESC LIMIT 50`, params);
     const unreadCount = rows.filter((r) => !r.is_read).length;
-    res.json({ data: rows, total: rows.length, unread: unreadCount });
+    const { rows: unreadPermintaan } = await db.query(
+      `SELECT COUNT(*)::int AS c FROM notifications
+        WHERE user_id = $1 AND is_read = FALSE
+          AND (type = 'permintaan' OR link = '/admin/permintaan')`,
+      [req.user.id]
+    );
+    res.json({ data: rows, total: rows.length, unread: unreadCount, unread_permintaan: unreadPermintaan[0]?.c || 0 });
   } catch (e) { next(e); }
 });
 

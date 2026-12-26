@@ -20,7 +20,6 @@ import MasterUser from './pages/admin/master/User';
 import MonitoringStok from './pages/admin/persediaan/MonitoringStok';
 import SolarMasuk from './pages/admin/persediaan/SolarMasuk';
 import MutasiStok from './pages/admin/persediaan/MutasiStok';
-import TugasPengambilanAdmin from './pages/admin/persediaan/TugasPengambilan';
 
 import Permintaan from './pages/admin/distribusi/Permintaan';
 import Spj from './pages/admin/distribusi/Spj';
@@ -50,8 +49,7 @@ import PimpinanDokumen from './pages/pimpinan/Dokumen';
 
 // Kapten
 import KaptenDashboard from './pages/kapten/Dashboard';
-import KaptenTugas from './pages/kapten/Tugas';
-import KaptenTugasPengambilan from './pages/kapten/TugasPengambilan';
+import KaptenTugasSaya from './pages/kapten/TugasSaya';
 import KaptenRiwayat from './pages/kapten/Riwayat';
 
 // Jetty
@@ -112,7 +110,7 @@ export default function App() {
         <Route index element={<Navigate to="/admin/dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboard />} />
         <Route path="monitoring-stok" element={<MonitoringStok />} />
-        <Route path="tugas-pengambilan" element={<TugasPengambilanAdmin />} />
+        <Route path="tugas-pengambilan" element={<Navigate to="/admin/solar-masuk?tab=tugas" replace />} />
 
         <Route path="solar-masuk" element={<SolarMasuk />} />
         <Route path="solar-masuk/:id" element={<SolarMasuk />} />
@@ -154,8 +152,9 @@ export default function App() {
       <Route path="/kapten" element={<Guard role="kapten"><FieldShell /></Guard>}>
         <Route index element={<Navigate to="/kapten/dashboard" replace />} />
         <Route path="dashboard" element={<KaptenDashboard />} />
-        <Route path="tugas-pengambilan" element={<KaptenTugasPengambilan />} />
-        <Route path="tugas" element={<KaptenTugas />} />
+        <Route path="tugas-saya" element={<KaptenTugasSaya />} />
+        <Route path="tugas-pengambilan" element={<Navigate to="/kapten/tugas-saya?tab=ambil" replace />} />
+        <Route path="tugas" element={<Navigate to="/kapten/tugas-saya?tab=konfirmasi" replace />} />
         <Route path="riwayat" element={<KaptenRiwayat />} />
         <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />

@@ -4,7 +4,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { menuGate } = require('../middleware/permission');
 const { transaksiAudit, logAudit } = require('../audit');
 const { notifyRole, getSettings, calcSelisih } = require('../helpers');
-const { notifyRoles, dayBucket } = require('../services/notifications');
+const { notifyRoles, dayBucket, cleanupSpjNotifications } = require('../services/notifications');
 const { assertTransition } = require('../helpers/statusTransitions');
 
 const router = Router();
@@ -148,14 +148,9 @@ router.put('/:id/konfirmasi-tiba', requireRole('supir', 'admin'), async (req, re
     const selisihInfo = volumeAcuan != null ? calcSelisih(volumeAcuan, jml, settings, selisih_alasan, selisih_bukti_url) : { selisih: null, status: null, perluPenjelasan: false };
     if (selisihInfo.perluPenjelasan) {
       const wajibAlasan = String(settings?.selisih_wajib_alasan ?? '1') !== '0';
-      const wajibBukti = String(settings?.selisih_wajib_bukti ?? '0') !== '0';
       if (wajibAlasan && !String(selisih_alasan || '').trim()) {
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Alasan selisih wajib diisi.' });
-      }
-      if (wajibBukti && !String(selisih_bukti_url || '').trim()) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ error: 'VALIDATION', message: 'Selisih volume melebihi toleransi. Bukti selisih wajib diupload.' });
       }
     }
 
@@ -193,28 +188,47 @@ router.put('/:id/konfirmasi-tiba', requireRole('supir', 'admin'), async (req, re
   } finally { client.release(); }
 });
 
-/** Upload bukti — multipart url disimpan setelah upload ke /api/upload */
+/** Upload bukti — multipart url disimpan setelah upload ke /api/upload.
+ *  Satu bukti serah terima juga menjadi bukti selisih bila pengiriman berselisih volume. */
 router.put('/:id/bukti', requireRole('supir', 'admin'), async (req, res, next) => {
+  const client = await db.connect();
   try {
+    await client.query('BEGIN');
     const { bukti_surat_jalan, bukti_tanda_terima } = req.body || {};
-    const existing = await db.query('SELECT supir_id FROM pengiriman WHERE id = $1', [req.params.id]);
-    if (!existing.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' });
-    if (req.user.role === 'supir' && !(await isOwnSupir(req.user.id, existing.rows[0].supir_id))) {
+    const existing = await client.query('SELECT * FROM pengiriman WHERE id = $1 FOR UPDATE', [req.params.id]);
+    const d = existing.rows[0];
+    if (!d) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' }); }
+    if (req.user.role === 'supir' && !(await isOwnSupir(req.user.id, d.supir_id))) {
+      await client.query('ROLLBACK');
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Pengiriman ini bukan milik Anda.' });
     }
     if (!bukti_surat_jalan && !bukti_tanda_terima) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'VALIDATION', message: 'Minimal satu bukti (surat jalan / tanda terima) wajib diupload.' });
     }
-    const { rows } = await db.query(
+    const adaSelisih = d.selisih_volume != null && Number(d.selisih_volume) !== 0;
+    const selisihBukti = bukti_tanda_terima && adaSelisih ? bukti_tanda_terima : d.selisih_bukti_url;
+    let selisihStatus = d.selisih_status;
+    if (bukti_tanda_terima && adaSelisih && d.selisih_status === 'perlu_penjelasan') {
+      const settings = await getSettings();
+      const wajibAlasan = String(settings?.selisih_wajib_alasan ?? '1') !== '0';
+      if (!wajibAlasan || String(d.selisih_alasan || '').trim()) selisihStatus = 'dijelaskan';
+    }
+    const { rows } = await client.query(
       `UPDATE pengiriman SET
          bukti_surat_jalan = COALESCE($1, bukti_surat_jalan),
-         bukti_tanda_terima = COALESCE($2, bukti_tanda_terima)
-       WHERE id = $3 RETURNING *`,
-      [bukti_surat_jalan, bukti_tanda_terima, req.params.id]
+         bukti_tanda_terima = COALESCE($2, bukti_tanda_terima),
+         selisih_bukti_url = $3,
+         selisih_status = $4
+       WHERE id = $5 RETURNING *`,
+      [bukti_surat_jalan || null, bukti_tanda_terima || null, selisihBukti, selisihStatus, req.params.id]
     );
-    if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'Pengiriman tidak ditemukan.' });
+    await client.query('COMMIT');
     res.json(rows[0]);
-  } catch (e) { next(e); }
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
 });
 
 /** Selesai — wajib ada jumlah_diterima & minimal satu bukti */
@@ -254,6 +268,7 @@ router.put('/:id/selesai', requireRole('supir', 'admin'), async (req, res, next)
           `UPDATE permintaan SET status = 'selesai', updated_at = NOW()
             WHERE id = (SELECT permintaan_id FROM spj WHERE id = $1)`, [d.spj_id]
         );
+        await cleanupSpjNotifications(client, d.spj_id);
       }
     }
     await client.query('COMMIT');

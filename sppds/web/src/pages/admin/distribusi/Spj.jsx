@@ -1,32 +1,98 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../../context/AuthContext';
-import { useData, useMutate, fmtNum, fmtDate, fmtListPlus } from '../../../hooks/useData';
+import { useData, useMutate, fmtNum, fmtDate, fmtDateTime, fmtListPlus } from '../../../hooks/useData';
 import { api } from '../../../api/client';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
 import Timeline from '../../../components/ui/Timeline';
+import BuktiPreview from '../../../components/ui/BuktiPreview';
 import { Icon } from '../../../components/ui/Icon';
 import { buildSpjDocument } from '../../../lib/spjPrint';
 
-export function SpjModal({ permintaan, onClose }) {
-  const [form, setForm] = useState({
-    permintaan_id: permintaan.id,
-    tanggal_pengiriman: new Date().toISOString().slice(0, 10),
-    jam_mulai: '08:00', keterangan: '',
-    is_self_pickup: false, customer_vessel: '',
-    estimasi_hari: 0, estimasi_jam: 1,
+function localDateStr(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function localTimeStr(d = new Date()) {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function bentrokLabel(o) {
+  if (!o?.bentrok_spj) return '';
+  let info = '';
+  if (o.bentrok_sampai) {
+    const d = new Date(o.bentrok_sampai);
+    if (!isNaN(d)) info = ` (s.d. ${d.toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })})`;
+  }
+  return ` — bentrok ${o.bentrok_spj}${info}`;
+}
+
+export function SpjModal({ permintaan, spj, onClose }) {
+  const isEdit = !!spj;
+  const [form, setForm] = useState(() => {
+    const now = new Date();
+    if (spj) {
+      return {
+        permintaan_id: spj.permintaan_id || permintaan.id,
+        tanggal_pengiriman: String(spj.tanggal_pengiriman || '').slice(0, 10),
+        jam_mulai: spj.jam_mulai ? String(spj.jam_mulai).slice(0, 5) : '',
+        keterangan: spj.keterangan || '',
+        is_self_pickup: !!spj.is_self_pickup,
+        customer_vessel: spj.customer_vessel || '',
+        estimasi_hari: Number(spj.estimasi_hari || 0),
+        estimasi_jam: spj.estimasi_jam != null ? Number(spj.estimasi_jam) : 1,
+      };
+    }
+    return {
+      permintaan_id: permintaan.id,
+      tanggal_pengiriman: localDateStr(now),
+      jam_mulai: localTimeStr(now), keterangan: '',
+      is_self_pickup: false, customer_vessel: '',
+      estimasi_hari: 0, estimasi_jam: 1,
+    };
   });
-  const [trukRows, setTrukRows] = useState([{ truk_id: '', supir_id: '', kernet_id: '' }]);
-  const { data: trukData } = useData('/api/spj/truk-tersedia/tanggal/' + form.tanggal_pengiriman, [form.tanggal_pengiriman]);
-  const { data: supirData } = useData('/api/spj/supir-tersedia');
-  const { data: kernetData } = useData('/api/spj/kernet-tersedia');
+  const [trukRows, setTrukRows] = useState(() => {
+    if (spj && !spj.is_self_pickup && Array.isArray(spj.truk_list) && spj.truk_list.length) {
+      return spj.truk_list.map((t) => ({ truk_id: t.truk_id || '', supir_id: t.supir_id || '', kernet_id: t.kernet_id || '' }));
+    }
+    return [{ truk_id: '', supir_id: '', kernet_id: '' }];
+  });
+  const excludeQs = isEdit ? `exclude_spj_id=${encodeURIComponent(spj.id)}` : '';
+  const trukUrl = '/api/spj/truk-tersedia/tanggal/' + form.tanggal_pengiriman + (isEdit ? `?${excludeQs}` : '');
+  const { data: trukData } = useData(trukUrl, [form.tanggal_pengiriman, spj?.id]);
+  const jadwalQs = `tanggal=${encodeURIComponent(form.tanggal_pengiriman || '')}&jam_mulai=${encodeURIComponent(form.jam_mulai || '')}&estimasi_hari=${encodeURIComponent(form.estimasi_hari === '' ? 0 : form.estimasi_hari)}&estimasi_jam=${encodeURIComponent(form.estimasi_jam === '' ? 1 : form.estimasi_jam)}${excludeQs ? `&${excludeQs}` : ''}`;
+  const { data: supirData } = useData('/api/spj/supir-tersedia?' + jadwalQs, [form.tanggal_pengiriman, form.jam_mulai, form.estimasi_hari, form.estimasi_jam, spj?.id]);
+  const { data: kernetData } = useData('/api/spj/kernet-tersedia?' + jadwalQs, [form.tanggal_pengiriman, form.jam_mulai, form.estimasi_hari, form.estimasi_jam, spj?.id]);
   const { busy, run } = useMutate();
   const [err, setErr] = useState('');
 
   const truks = trukData?.data || [];
   const supirs = supirData?.data || [];
   const kernets = kernetData?.data || [];
+
+  // Bersihkan pilihan supir/kernet yang menjadi bentrok setelah jadwal form berubah.
+  useEffect(() => {
+    const badSupir = new Set((supirData?.data || []).filter((s) => s.bentrok_spj).map((s) => s.id));
+    const badKernet = new Set((kernetData?.data || []).filter((k) => k.bentrok_spj).map((k) => k.id));
+    if (!badSupir.size && !badKernet.size) return;
+    setTrukRows((prev) => {
+      let changed = false;
+      const next = prev.map((r) => {
+        let nr = r;
+        if (r.supir_id && badSupir.has(r.supir_id)) { nr = { ...nr, supir_id: '' }; changed = true; }
+        if (r.kernet_id && badKernet.has(r.kernet_id)) { nr = { ...nr, kernet_id: '' }; changed = true; }
+        return nr;
+      });
+      return changed ? next : prev;
+    });
+  }, [supirData, kernetData]);
+
+  const supirBentrok = (id) => !!supirs.find((s) => s.id === id)?.bentrok_spj;
+  const kernetBentrok = (id) => !!kernets.find((k) => k.id === id)?.bentrok_spj;
 
   const setRow = (i, patch) => setTrukRows((prev) => prev.map((r, idx) => idx === i ? { ...r, ...patch } : r));
   const addRow = () => setTrukRows((prev) => [...prev, { truk_id: '', supir_id: '', kernet_id: '' }]);
@@ -55,7 +121,7 @@ export function SpjModal({ permintaan, onClose }) {
       setErr('Estimasi durasi wajib diisi (hari >= 0, jam 0-23, total > 0).'); return;
     }
     try {
-      await run('post', '/api/spj', {
+      await run(isEdit ? 'put' : 'post', isEdit ? `/api/spj/${spj.id}` : '/api/spj', {
         ...form,
         estimasi_hari: estHari,
         estimasi_jam: estJam,
@@ -72,12 +138,17 @@ export function SpjModal({ permintaan, onClose }) {
     <div className="modal-overlay open" onClick={() => onClose(null)}>
       <div className="modal-box" onClick={(ev) => ev.stopPropagation()} style={{ maxWidth: 760 }}>
         <div className="modal-head">
-          <h4>Buat SPJ — {permintaan.nomor}</h4>
+          <h4>{isEdit ? `Ubah SPJ — ${spj.nomor}` : `Buat SPJ — ${permintaan.nomor}`}</h4>
           <button type="button" className="btn btn-ghost" onClick={() => onClose(null)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
         </div>
         <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden', flex: 1 }}>
           <div className="modal-body">
           {err && <div className="alert alert-danger" style={{ marginBottom: 12 }}>{err}</div>}
+          {isEdit && Number(spj.loading_menunggu || 0) > 0 && (
+            <div className="alert alert-info" style={{ marginBottom: 12 }}>
+              Terdapat {Number(spj.loading_menunggu)} antrian loading berstatus menunggu. Menyimpan perubahan SPJ akan membatalkan antrian tersebut.
+            </div>
+          )}
           <div className="stat-row" style={{ background: 'var(--n-50)', padding: '8px 10px', borderRadius: 6, marginBottom: 12, border: 'none' }}>
             <span className="k">{permintaan.customer} · {permintaan.jenis_solar}</span>
             <strong>{fmtNum(permintaan.jumlah)} L</strong>
@@ -133,7 +204,11 @@ export function SpjModal({ permintaan, onClose }) {
                       <select value={row.truk_id} onChange={(e) => {
                         const trukId = e.target.value;
                         const t = truks.find((x) => x.id === trukId);
-                        setRow(i, { truk_id: trukId, supir_id: t?.supir_tetap_id || row.supir_id, kernet_id: t?.kernet_tetap_id || row.kernet_id });
+                        const supirTetap = t?.supir_tetap_id && !supirBentrok(t.supir_tetap_id) ? t.supir_tetap_id : '';
+                        const kernetTetap = t?.kernet_tetap_id && !kernetBentrok(t.kernet_tetap_id) ? t.kernet_tetap_id : '';
+                        const supirKeep = supirTetap || (row.supir_id && !supirBentrok(row.supir_id) ? row.supir_id : '');
+                        const kernetKeep = kernetTetap || (row.kernet_id && !kernetBentrok(row.kernet_id) ? row.kernet_id : '');
+                        setRow(i, { truk_id: trukId, supir_id: supirKeep, kernet_id: kernetKeep });
                       }} required>
                         <option value="">— Pilih truk —</option>
                         {truks.map((t) => {
@@ -144,12 +219,20 @@ export function SpjModal({ permintaan, onClose }) {
                     </Field></div>
                     <Field label="Supir" required>
                       <select value={row.supir_id} onChange={(e) => setRow(i, { supir_id: e.target.value })} required>
-                        <option value="">— Pilih supir —</option>{supirs.map((s) => <option key={s.id} value={s.id}>{s.nama}</option>)}
+                        <option value="">— Pilih supir —</option>
+                        {supirs.map((s) => {
+                          const bentrok = !!s.bentrok_spj;
+                          return <option key={s.id} value={s.id} disabled={bentrok}>{s.nama}{bentrok ? bentrokLabel(s) : ''}</option>;
+                        })}
                       </select>
                     </Field>
                     <Field label="Kernet (opsional)">
                       <select value={row.kernet_id || ''} onChange={(e) => setRow(i, { kernet_id: e.target.value })}>
-                        <option value="">— Tanpa kernet —</option>{kernets.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
+                        <option value="">— Tanpa kernet —</option>
+                        {kernets.map((k) => {
+                          const bentrok = !!k.bentrok_spj;
+                          return <option key={k.id} value={k.id} disabled={bentrok}>{k.nama}{bentrok ? bentrokLabel(k) : ''}</option>;
+                        })}
                       </select>
                     </Field>
                   </div>
@@ -160,6 +243,11 @@ export function SpjModal({ permintaan, onClose }) {
               Total kapasitas terpilih: <strong style={{ color: kapasitasKurang ? 'var(--danger)' : 'var(--text)' }}>{fmtNum(totalKap)} L</strong> / kebutuhan {fmtNum(permintaan.jumlah)} L
               {kapasitasKurang ? <span style={{ color: 'var(--danger)' }}> — kapasitas total masih kurang</span> : <span style={{ color: 'var(--success)' }}> — cukup</span>}
             </div>
+            {(supirs.some((s) => s.bentrok_spj) || kernets.some((k) => k.bentrok_spj)) && (
+              <div className="faint" style={{ fontSize: 12, marginTop: 4 }}>
+                Supir/kernet bertanda <strong>bentrok</strong> dinonaktifkan karena masih bertugas pada jadwal lain (termasuk jeda setelah estimasi selesai).
+              </div>
+            )}
           </div>}
 
           <div className="form-grid" style={{ marginTop: 14 }}>
@@ -168,7 +256,7 @@ export function SpjModal({ permintaan, onClose }) {
           </div>
           <div className="modal-foot">
             <button type="button" className="btn btn-secondary" onClick={() => onClose(null)}>Batal</button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : 'Buat SPJ'}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Menyimpan…' : (isEdit ? 'Simpan Perubahan' : 'Buat SPJ')}</button>
           </div>
         </form>
       </div>
@@ -213,6 +301,8 @@ export default function Spj() {
   const [alert, setAlert] = useState(null);
   const [pick, setPick] = useState(false);
   const [spjForm, setSpjForm] = useState(null);
+  const [editSpj, setEditSpj] = useState(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
   const [detail, setDetail] = useState(null);
   const [detailAlert, setDetailAlert] = useState(null);
   const [operasionalSigner, setOperasionalSigner] = useState('');
@@ -222,7 +312,26 @@ export default function Spj() {
 
   const rows = data?.data || [];
 
-  const openDetail = (spj) => {
+  const isAdminRole = user?.role === 'admin';
+  const detailTerminal = !!detail && ['selesai', 'dibatalkan', 'dalam_perjalanan', 'tiba'].includes(detail.status);
+  const detailMenunggu = Number(detail?.loading_menunggu || 0);
+  const detailProses = Number(detail?.loading_proses || 0);
+  const detailSelesai = Number(detail?.loading_selesai || 0);
+  let editReason = '';
+  if (detail && isAdminRole) {
+    if (detailTerminal) editReason = `SPJ berstatus "${detail.status}" tidak dapat diubah.`;
+    else if (detailProses > 0) editReason = 'Masih ada loading berstatus proses; selesaikan dulu atau urungkan di Antrian Loading.';
+    else if (detailSelesai > 0) editReason = 'Sudah ada loading selesai; lakukan reversal di Antrian Loading atau batalkan SPJ terlebih dahulu.';
+  }
+  const cancelReason = !isAdminRole ? '' : detailTerminal
+    ? `SPJ berstatus "${detail.status}" tidak dapat dibatalkan.`
+    : detailProses > 0
+      ? 'Masih ada loading berstatus proses; selesaikan dulu atau urungkan di Antrian Loading.'
+      : '';
+  const canEdit = isAdminRole && !!detail && !editReason;
+  const canCancel = isAdminRole && !!detail && !cancelReason;
+
+  const openDetail = async (spj) => {
     setDetail(spj);
     const signer = spj?.penanggung_jawab || spj?.operasional_nama || '';
     setOperasionalSigner(signer);
@@ -231,11 +340,51 @@ export default function Spj() {
     } else {
       setDetailAlert(null);
     }
+    // Ambil data terbaru agar status loading (menunggu/proses/selesai) akurat saat modal dibuka.
+    try {
+      const fresh = await api.get(`/api/spj/${spj.id}`);
+      if (fresh?.id) {
+        setDetail((cur) => (cur && cur.id === spj.id ? { ...cur, ...fresh } : cur));
+      }
+    } catch (_) { /* pakai data baris yang sudah ada */ }
   };
 
   const closeDetail = () => {
     setDetail(null);
     setDetailAlert(null);
+  };
+
+  const openEdit = (spj) => {
+    setDetail(null);
+    setDetailAlert(null);
+    setEditSpj(spj);
+  };
+
+  const cancelSpj = async (spj) => {
+    const alasan = window.prompt(`Alasan pembatalan SPJ ${spj.nomor} (wajib, minimal 5 karakter):`);
+    if (alasan == null) return;
+    if (alasan.trim().length < 5) {
+      setDetailAlert({ type: 'danger', msg: 'Alasan pembatalan minimal 5 karakter.' });
+      return;
+    }
+    const menunggu = Number(spj.loading_menunggu || 0);
+    const selesai = Number(spj.loading_selesai || 0);
+    const extra = (menunggu > 0 || selesai > 0)
+      ? ` Antrian loading menunggu akan dihapus${selesai > 0 ? ' dan loading selesai akan direversal stoknya' : ''}.`
+      : '';
+    if (!window.confirm(`Batalkan SPJ ${spj.nomor}? Permintaan akan kembali ke antrean diproses.${extra}`)) return;
+    setCancelBusy(true);
+    setDetailAlert(null);
+    try {
+      await api.put(`/api/spj/${spj.id}/batal`, { alasan: alasan.trim() });
+      closeDetail();
+      setAlert({ type: 'success', msg: `SPJ ${spj.nomor} berhasil dibatalkan. Permintaan kembali ke antrean.` });
+      refresh();
+    } catch (err) {
+      setDetailAlert({ type: 'danger', msg: err.message || 'Gagal membatalkan SPJ.' });
+    } finally {
+      setCancelBusy(false);
+    }
   };
 
   const handlePrint = async (spj) => {
@@ -285,7 +434,7 @@ export default function Spj() {
 
   return (
     <div>
-      <PageHead title="Surat Perintah Jalan (SPJ)" subtitle="1 SPJ dapat menggunakan 1 atau lebih truk. Jadwal truk dicek agar tidak overlap."
+      <PageHead title="Surat Perintah Jalan (SPJ)" subtitle="1 SPJ dapat menggunakan 1 atau lebih truk. Jadwal truk, supir, dan kernet dicek agar tidak overlap."
         actions={[<button key="add" className="btn btn-primary" onClick={() => { setPick(true); setAlert(null); }}><Icon name="plus" size={14} />Buat SPJ</button>]} />
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
 
@@ -338,7 +487,28 @@ export default function Spj() {
       )}
 
       {pick && <PilihPermintaanModal onClose={(r) => { setPick(false); if (r?.permintaan) setSpjForm(r.permintaan); }} />}
-      {spjForm && <SpjModal permintaan={spjForm} onClose={(r) => { setSpjForm(null); if (r?.ok) { setAlert({ type: 'success', msg: 'SPJ berhasil dibuat.' }); refresh(); } }} />}
+      {spjForm && <SpjModal key={spjForm.id || spjForm.nomor} permintaan={spjForm} onClose={(r) => { setSpjForm(null); if (r?.ok) { setAlert({ type: 'success', msg: 'SPJ berhasil dibuat.' }); refresh(); } }} />}
+      {editSpj && (
+        <SpjModal
+          key={editSpj.id}
+          permintaan={{
+            id: editSpj.permintaan_id,
+            nomor: editSpj.permintaan_nomor,
+            customer: editSpj.customer,
+            jenis_solar: editSpj.jenis_solar,
+            jumlah: editSpj.jumlah_perintah,
+          }}
+          spj={editSpj}
+          onClose={(r) => {
+            const nomor = editSpj.nomor;
+            setEditSpj(null);
+            if (r?.ok) {
+              setAlert({ type: 'success', msg: `SPJ ${nomor} berhasil diperbarui.` });
+              refresh();
+            }
+          }}
+        />
+      )}
 
       {detail && (
         <div className="modal-overlay open" onClick={closeDetail}>
@@ -350,6 +520,17 @@ export default function Spj() {
             <div className="modal-body">
               {detailAlert && <Alert type={detailAlert.type}>{detailAlert.msg}</Alert>}
               <div style={{ marginBottom: 12 }}><StatusBadge status={detail.status} /></div>
+              {isAdminRole && (editReason || cancelReason) && (
+                <div className="faint" style={{ fontSize: 12, marginBottom: 10 }}>
+                  {editReason && <div>Ubah dinonaktifkan: {editReason}</div>}
+                  {cancelReason && cancelReason !== editReason && <div>Batalkan dinonaktifkan: {cancelReason}</div>}
+                </div>
+              )}
+              {isAdminRole && canEdit && detailMenunggu > 0 && (
+                <div className="alert alert-info" style={{ marginBottom: 10 }}>
+                  Ada {detailMenunggu} antrian loading berstatus menunggu. Menyimpan perubahan SPJ akan membatalkan antrian tersebut.
+                </div>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px' }}>
                 <div><div className="faint" style={{ fontSize: 11 }}>Permintaan</div><div className="mono">{detail.permintaan_nomor || '—'}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Pelanggan</div><div>{detail.customer || '—'}</div></div>
@@ -383,11 +564,25 @@ export default function Spj() {
                 <Timeline refType="spj" refId={detail.id} />
               </div>
             </div>
-            <div className="modal-foot" style={{ justifyContent: 'space-between' }}>
-              <button type="button" className="btn btn-secondary" onClick={closeDetail}>Tutup</button>
-              <button type="button" className="btn btn-primary" onClick={() => handlePrint(detail)} disabled={printing}>
-                <Icon name="print" size={14} /> {printing ? 'Menyiapkan…' : 'Cetak'}
-              </button>
+            <div className="modal-foot" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-secondary" onClick={closeDetail}>Tutup</button>
+                {isAdminRole && (
+                  <button type="button" className="btn btn-danger-outline" onClick={() => cancelSpj(detail)} disabled={!canCancel || cancelBusy} title={cancelReason || 'Batalkan SPJ dan kembalikan permintaan ke antrean'}>
+                    {cancelBusy ? 'Membatalkan…' : 'Batalkan SPJ'}
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {isAdminRole && (
+                  <button type="button" className="btn btn-secondary" onClick={() => openEdit(detail)} disabled={!canEdit} title={editReason || 'Ubah jadwal dan armada SPJ'}>
+                    Ubah
+                  </button>
+                )}
+                <button type="button" className="btn btn-primary" onClick={() => handlePrint(detail)} disabled={printing}>
+                  <Icon name="print" size={14} /> {printing ? 'Menyiapkan…' : 'Cetak'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -409,7 +604,12 @@ export default function Spj() {
                   <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{reqDetail.jenis_solar?.nama || reqDetail.jenis_solar || '—'}</div></div>
                   <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div><strong>{fmtNum(reqDetail.jumlah)} L</strong></div></div>
                   <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Dibutuhkan</div><div>{fmtDate(reqDetail.tanggal_dibutuhkan)}</div></div>
+                  <div><div className="faint" style={{ fontSize: 11 }}>Dibuat Oleh</div><div>{reqDetail.created_by || '—'}{reqDetail.created_at ? <span className="faint"> · {fmtDateTime(reqDetail.created_at)}</span> : null}</div></div>
                   <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{reqDetail.keterangan || '—'}</div></div>
+                  <div className="span-2">
+                    <div className="faint" style={{ fontSize: 11, marginBottom: 4 }}>Surat PO</div>
+                    {reqDetail.surat_po_url ? <BuktiPreview url={reqDetail.surat_po_url} label="Surat PO" /> : <span className="faint">—</span>}
+                  </div>
                 </div>
               </>)}
             </div>

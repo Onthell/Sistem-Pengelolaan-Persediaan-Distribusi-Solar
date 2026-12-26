@@ -296,9 +296,27 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .alert strong{font-weight:700;}
 
 /* ---- Tabs ---- */
-.tabs{display:inline-flex;border-bottom:1px solid var(--border);gap:2px;}
+.tabs{display:inline-flex;border-bottom:1px solid var(--border);gap:2px;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;}
 .tab{padding:9px 14px;font-size:13px;font-weight:600;color:var(--text-muted);border-bottom:2px solid transparent;}
 .tab.active{color:var(--primary);border-bottom-color:var(--primary);}
+button.tab{background:none;border:0;border-bottom:2px solid transparent;font-family:inherit;cursor:pointer;white-space:nowrap;}
+button.tab:hover{color:var(--text);}
+button.tab.active{border-bottom-color:var(--primary);}
+
+/* ---- Pilihan mode tambah penerimaan (Admin / Solar Masuk) ---- */
+.mode-options{display:grid;gap:10px;}
+.mode-option{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius-md);padding:12px 14px;cursor:pointer;font-family:inherit;color:var(--text);}
+.mode-option:hover{border-color:var(--border-strong);}
+.mode-option:focus-visible{outline:2px solid var(--primary);outline-offset:1px;}
+.mode-option.selected{border-color:var(--primary);background:var(--primary-100);}
+.mode-radio{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--border-strong);flex-shrink:0;margin-top:2px;display:flex;align-items:center;justify-content:center;background:var(--surface);}
+.mode-option.selected .mode-radio{border-color:var(--primary);}
+.mode-option.selected .mode-radio::after{content:'';width:8px;height:8px;border-radius:50%;background:var(--primary);}
+.mode-copy{flex:1;min-width:0;}
+.mode-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:700;color:var(--text);}
+.mode-desc{display:block;font-size:11.5px;color:var(--text-muted);margin-top:3px;line-height:1.45;}
+.mode-badge{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 6px;border-radius:999px;background:var(--n-100);color:var(--text-muted);white-space:nowrap;}
+.mode-badge.primary{background:var(--surface);color:var(--primary);}
 
 /* ---- Progress / stock bar ---- */
 .progress-row{margin-bottom:14px;}
@@ -388,6 +406,34 @@ table.data-table tbody tr:hover{background:var(--n-50);}
 .field{display:flex;flex-direction:column;gap:6px;}
 .field.span-2{grid-column:span 2;}
 @media (max-width:760px){.field.span-2{grid-column:span 1;}}
+
+/* Form Penerimaan Langsung — ringkas di mobile (2 kolom + detail opsional lipat + tombol sticky) */
+.form-grid.pl-form{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;padding:16px;}
+.pl-form .field{min-width:0;}
+.pl-form .field input,.pl-form .field select{min-width:0;max-width:100%;box-sizing:border-box;}
+.pl-optional-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin-top:12px;}
+.pl-optional-body .span-2{grid-column:1 / -1;}
+.pl-optional-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;background:var(--n-50);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;font-family:inherit;font-size:12px;font-weight:600;color:var(--text-muted);cursor:pointer;text-align:left;}
+.pl-optional-head:hover{border-color:var(--border-strong);}
+.pl-optional-head:focus-visible{outline:2px solid var(--primary);outline-offset:1px;}
+.pl-optional-head[aria-expanded="true"]{background:var(--surface);border-color:var(--border-strong);color:var(--text);}
+.pl-optional-label{display:inline-flex;align-items:center;gap:7px;min-width:0;}
+.pl-optional-label svg{flex-shrink:0;transition:transform .18s ease;}
+.pl-optional-head[aria-expanded="true"] .pl-optional-label svg{transform:rotate(180deg);}
+.pl-optional-state{font-size:11px;font-weight:500;color:var(--text-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.pl-form .pl-actions{grid-column:1 / -1;display:flex;justify-content:flex-end;}
+.pl-form .pl-actions .btn{min-height:42px;}
+@media (max-width:760px){
+  .form-grid.pl-form{padding:12px;gap:10px 10px;}
+  .pl-form .field{gap:5px;}
+  .pl-form .field label{font-size:11px;}
+  .pl-form .field input[type=text],.pl-form .field input[type=number],.pl-form .field input[type=date],.pl-form .field input[type=time],.pl-form .field select{padding:9px 10px;font-size:13px;min-height:40px;}
+  .pl-optional-body{gap:10px;margin-top:10px;}
+  .pl-optional-state{display:none;}
+  .pl-optional-state.has-val{display:inline;}
+  .pl-form .pl-actions{position:sticky;bottom:0;z-index:5;margin:2px -12px -12px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--surface);border-top:1px solid var(--border);border-radius:0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px);box-shadow:0 -6px 14px -10px rgba(20,24,29,.28);}
+  .pl-form .pl-actions .btn{width:100%;justify-content:center;min-height:44px;}
+}
 .field label{font-size:12px;font-weight:600;color:var(--text);}
 .field .req{color:var(--danger);}
 .field .hint{font-size:11px;color:var(--text-faint);}
@@ -437,6 +483,44 @@ table.data-table tbody tr:hover{background:var(--n-50);}
 .jadwal-num{font-size:13px;font-weight:700;color:var(--text);}
 .jadwal-pill{background:var(--accent);color:#fff;font-size:10.5px;font-weight:700;line-height:1;border-radius:999px;padding:3px 8px;}
 .jadwal-pill.done{background:var(--n-400);}
+.jadwal-month-pick{position:relative;}
+.jadwal-month-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:150px;font-family:inherit;font-size:14px;font-weight:700;color:var(--text);background:transparent;border:1px solid transparent;border-radius:var(--radius-sm);padding:6px 10px;cursor:pointer;}
+.jadwal-month-btn:hover{background:var(--n-100);}
+.jadwal-month-btn svg{color:var(--text-muted);}
+.jadwal-picker-pop{position:absolute;top:calc(100% + 8px);left:0;width:280px;max-width:calc(100vw - 24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-2);z-index:60;padding:12px;display:flex;flex-direction:column;gap:10px;text-align:left;}
+.jadwal-picker-year{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.jadwal-picker-pop .jadwal-picker-year .btn{width:auto;min-width:0;padding:5px 10px;font-size:14px;line-height:1;}
+.jadwal-picker-pop .jadwal-picker-year .jadwal-picker-year-input{width:88px;min-width:0;text-align:center;font-size:14px;font-weight:700;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:5px 6px;font-family:inherit;-moz-appearance:textfield;}
+.jadwal-picker-year-input:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-100);outline:none;}
+.jadwal-picker-year-input::-webkit-outer-spin-button,.jadwal-picker-year-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.jadwal-picker-months{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+.jadwal-month-opt{border:1px solid transparent;background:var(--n-50);color:var(--text);border-radius:var(--radius-sm);padding:7px 4px;font-size:11.5px;font-weight:600;font-family:inherit;cursor:pointer;line-height:1.25;}
+.jadwal-month-opt:hover{border-color:var(--accent);background:var(--surface);}
+.jadwal-month-opt.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+.jadwal-month-opt.now:not(.active){border-color:var(--accent);color:var(--accent);}
+.jadwal-filter-wrap{position:relative;display:flex;align-items:center;gap:8px;}
+.jadwal-filter-pop{position:absolute;top:calc(100% + 8px);right:0;width:340px;max-width:calc(100vw - 24px);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow-2);z-index:60;padding:14px;display:flex;flex-direction:column;gap:12px;text-align:left;}
+.jadwal-filter-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.jadwal-filter-head strong{font-size:13px;color:var(--text);}
+.jadwal-filter-head button{border:none;background:none;color:var(--primary);font-size:11.5px;font-weight:600;padding:0;cursor:pointer;font-family:inherit;}
+.jadwal-filter-head button:disabled{color:var(--text-faint);cursor:default;}
+.jadwal-filter-label{font-size:11px;font-weight:600;color:var(--text-muted);margin-bottom:6px;}
+.jadwal-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.jadwal-chip{border:1px solid var(--border);background:var(--surface);color:var(--text-muted);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;font-family:inherit;cursor:pointer;line-height:1.3;}
+.jadwal-chip:hover{border-color:var(--accent);color:var(--text);}
+.jadwal-chip.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+.jadwal-filter-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.jadwal-filter-field{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.jadwal-filter-field label{font-size:11px;font-weight:600;color:var(--text-muted);}
+.jadwal-filter-field select{width:100%;min-width:0;box-sizing:border-box;background:var(--surface);color:var(--text);}
+.jadwal-filter-badge{display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;border-radius:999px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;padding:0 4px;line-height:1;}
+@media (max-width:760px){
+  .jadwal-filter-wrap{width:100%;justify-content:space-between;flex-wrap:wrap;}
+  .jadwal-filter-pop{position:fixed;top:auto;left:10px;right:10px;width:auto;max-height:calc(100dvh - 120px);overflow:auto;z-index:80;}
+  .jadwal-picker-pop{position:fixed;top:auto;left:10px;right:10px;width:auto;max-height:calc(100dvh - 120px);overflow:auto;z-index:80;}
+  .jadwal-month-pick{width:100%;}
+  .jadwal-month-btn{width:100%;}
+}
 
 .upload-box{border:1.5px dashed var(--border-strong);border-radius:var(--radius-md);padding:22px;text-align:center;color:var(--text-muted);background:var(--n-50);}
 .upload-box svg{width:22px;height:22px;color:var(--text-faint);margin:0 auto 8px;}
@@ -882,6 +966,24 @@ body.compact-table .data-table .btn-sm { padding: 4px 8px; }
  .card canvas,.card svg[viewBox]{max-width:100%;height:auto;}
  .chart-wrap,.rechart-wrap,.chart-box{overflow-x:auto;-webkit-overflow-scrolling:touch;}
  .detail-grid{grid-template-columns:1fr !important;}
+}
+/* KPI dashboard 2 kolom di mobile agar tidak terlalu panjang ke bawah */
+.grid.kpi-grid .kpi-card{min-width:0;}
+.mobile-frame-full .grid.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.mobile-frame-full .grid.kpi-grid .kpi-card{padding:12px;}
+.mobile-frame-full .grid.kpi-grid .kpi-top{gap:6px;align-items:flex-start;}
+.mobile-frame-full .grid.kpi-grid .kpi-label{font-size:10.5px;letter-spacing:.01em;line-height:1.25;}
+.mobile-frame-full .grid.kpi-grid .kpi-icon{width:24px;height:24px;}
+.mobile-frame-full .grid.kpi-grid .kpi-value{font-size:20px;margin-top:6px;line-height:1.15;overflow-wrap:anywhere;}
+.mobile-frame-full .grid.kpi-grid .kpi-note{font-size:10.5px;line-height:1.3;margin-top:4px;}
+@media (max-width:640px){
+ .grid.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+ .grid.kpi-grid .kpi-card{padding:12px;}
+ .grid.kpi-grid .kpi-top{gap:6px;align-items:flex-start;}
+ .grid.kpi-grid .kpi-label{font-size:10.5px;letter-spacing:.01em;line-height:1.25;}
+ .grid.kpi-grid .kpi-icon{width:24px;height:24px;}
+ .grid.kpi-grid .kpi-value{font-size:20px;margin-top:6px;line-height:1.15;overflow-wrap:anywhere;}
+ .grid.kpi-grid .kpi-note{font-size:10.5px;line-height:1.3;margin-top:4px;}
 }
 @media (max-width:420px){
  .modal-box .modal-foot .btn{flex-basis:100%;}

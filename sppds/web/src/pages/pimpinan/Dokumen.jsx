@@ -9,7 +9,7 @@ import { api } from '../../api/client';
 const JENIS_LABEL = {
   bukti_loading: 'Bukti Loading',
   bukti_surat_jalan: 'Bukti Surat Jalan',
-  bukti_tanda_terima: 'Bukti Tanda Terima',
+  bukti_tanda_terima: 'Bukti Serah Terima',
   bukti_selisih_loading: 'Bukti Selisih Loading',
   bukti_selisih_pengiriman: 'Bukti Selisih Pengiriman',
 };

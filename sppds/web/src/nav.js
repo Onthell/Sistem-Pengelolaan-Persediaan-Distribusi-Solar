@@ -19,7 +19,6 @@ export const NAV = {
     { section: null, items: [{ key: 'dashboard', label: 'Dashboard', path: '/admin/dashboard', icon: 'dashboard' }] },
     { section: 'Persediaan', items: [
       { key: 'monitoring-stok', label: 'Monitoring Stok', path: '/admin/monitoring-stok', icon: 'gauge' },
-      { key: 'tugas-pengambilan', label: 'Tugas Pengambilan', path: '/admin/tugas-pengambilan', icon: 'inbox' },
       { key: 'solar-masuk', label: 'Solar Masuk', path: '/admin/solar-masuk', icon: 'inbox' },
       { key: 'mutasi-stok', label: 'Distribusi Solar', path: '/admin/mutasi-stok', icon: 'list' },
     ]},
@@ -61,8 +60,7 @@ export const NAV = {
   kapten: [
     { section: null, items: [{ key: 'dashboard', label: 'Dashboard', path: '/kapten/dashboard', icon: 'dashboard' }] },
     { section: 'Penerimaan', items: [
-      { key: 'tugas-pengambilan', label: 'Tugas Pengambilan', path: '/kapten/tugas-pengambilan', icon: 'inbox' },
-      { key: 'tugas', label: 'Penerimaan Tugas', path: '/kapten/tugas', icon: 'inbox' },
+      { key: 'tugas', label: 'Tugas Saya', path: '/kapten/tugas-saya', icon: 'inbox' },
       { key: 'riwayat', label: 'Riwayat Penerimaan', path: '/kapten/riwayat', icon: 'history' },
     ]},
     { section: 'Lainnya', items: [{ key: 'profil', label: 'Profil', path: '/kapten/profil', icon: 'user' }] },

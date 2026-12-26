@@ -19,7 +19,7 @@ export default function JettyDashboard() {
   return (
     <div>
       <PageHead title="Dashboard Petugas Jetty" subtitle="Antrian loading solar di depo" />
-      <div className="grid grid-4" style={{ marginBottom: 14 }}>
+      <div className="grid grid-4 kpi-grid" style={{ marginBottom: 14 }}>
         <KpiCard label="Antrian" value={menunggu} note="menunggu mulai loading" icon="loading" tone="warning" />
         <KpiCard label="Sedang Proses" value={proses} note="loading berjalan" icon="loading" tone="info" />
         <KpiCard label="Selesai Hari Ini" value={selesai} note="loading selesai" icon="check" tone="success" />

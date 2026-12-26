@@ -94,27 +94,19 @@ export default function JettyAntrian() {
                       {selisih !== null && (
                         <div className="span-2">
                           <div className={`alert ${perlu ? 'alert-warning' : 'alert-success'}`} style={{ marginBottom: 0 }}>
-                            Selisih: <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? `— ditandai perlu penjelasan bila melewati toleransi.${String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? ' Bukti wajib oleh pengaturan sebelum disimpan.' : ''}` : '— sesuai.'}
+                            Selisih: <strong>{selisih > 0 ? '+' : ''}{fmtNum(selisih)} L</strong> {perlu ? `— ditandai perlu penjelasan bila melewati toleransi.${String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? ' Bukti serah terima / loading wajib diupload.' : ''}` : '— sesuai.'}
                           </div>
                         </div>
                       )}
                       {perlu && (
                         <>
                           <div className="span-2"><div className="field"><label>Alasan Selisih {selisih !== null && Math.abs(selisih) > 0.0001 ? '(isi jika perlu penjelasan)' : ''}</label><textarea value={form.selisih_alasan} onChange={(e) => setForm({ ...form, selisih_alasan: e.target.value })} placeholder="Jelaskan penyebab selisih volume" /></div></div>
-                          <div className="span-2"><div className="field">
-                            <BuktiUpload
-                              label={String(settings?.selisih_wajib_bukti ?? '0') !== '0' ? 'Bukti Selisih (wajib oleh pengaturan)' : 'Bukti Selisih (opsional)'}
-                              value={form.selisih_bukti_url || ''}
-                              accept="image/*,.pdf,application/pdf"
-                              allowClear={true}
-                              onChange={(url) => setForm((p) => ({ ...p, selisih_bukti_url: url }))}
-                            />
-                          </div></div>
                         </>
                       )}
                       <div className="span-2"><div className="field">
                         <BuktiUpload
-                          label={`Bukti Serah Terima / Loading ${finishing?.is_self_pickup ? '(disarankan untuk self-pickup)' : '(opsional)'}`}
+                          label={`Bukti Serah Terima / Loading ${finishing?.is_self_pickup ? '(wajib untuk self-pickup)' : (perlu && String(settings?.selisih_wajib_bukti ?? '0') !== '0') ? '(wajib oleh pengaturan)' : '(opsional)'}`}
+                          hint="Bukti ini juga menjadi bukti selisih bila ada — tandai selisih pada bukti serah terima."
                           value={form.bukti_url || ''}
                           accept="image/*,.pdf,application/pdf"
                           allowClear={true}

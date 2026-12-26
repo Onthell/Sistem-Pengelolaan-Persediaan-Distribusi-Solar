@@ -9,8 +9,7 @@ import { ensurePushSubscription, askAndSubscribePush } from '../../lib/push';
 const BOTTOM_NAV = {
   kapten: [
     { key: 'dashboard', label: 'Beranda', path: '/kapten/dashboard', icon: 'dashboard' },
-    { key: 'tugas-pengambilan', label: 'Ambil', path: '/kapten/tugas-pengambilan', icon: 'inbox' },
-    { key: 'tugas', label: 'Tugas', path: '/kapten/tugas', icon: 'inbox' },
+    { key: 'tugas-saya', label: 'Tugas', path: '/kapten/tugas-saya', icon: 'inbox' },
     { key: 'riwayat', label: 'Riwayat', path: '/kapten/riwayat', icon: 'history' },
   ],
   jetty: [

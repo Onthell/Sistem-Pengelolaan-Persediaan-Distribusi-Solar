@@ -44,6 +44,7 @@ const DEFAULT_SYS = {
   selisih_toleransi_persen: '0',
   selisih_wajib_alasan: '1',
   selisih_wajib_bukti: '0',
+  jadwal_buffer_supir_kernet_jam: '2',
 };
 
 const fmtBytes = (n) => {
@@ -251,6 +252,7 @@ export default function Pengaturan() {
         selisih_toleransi_persen: String(sys.selisih_toleransi_persen ?? '0'),
         selisih_wajib_alasan: sys.selisih_wajib_alasan,
         selisih_wajib_bukti: sys.selisih_wajib_bukti,
+        jadwal_buffer_supir_kernet_jam: String(Math.min(24, Math.max(0, parseInt(sys.jadwal_buffer_supir_kernet_jam, 10) || 0))),
       });
       flash(res, 'Pengaturan notifikasi tersimpan.');
     } catch (err) { fail(err); } finally { setBusy(false); }
@@ -526,6 +528,12 @@ export default function Pengaturan() {
               <div className="field"><label>Tugas menunggu aksi (jam)</label><input type="number" min="1" value={sys.alert_task_pending_hours} onChange={(e) => setSys({ ...sys, alert_task_pending_hours: e.target.value })} /></div>
             </div>
             <div className="form-hint" style={{ marginTop: 8 }}>Scheduler mengecek alert secara berkala. Notifikasi duplikat untuk entitas yang sama dibatasi per hari.</div>
+
+            <div style={{ fontSize: 12, fontWeight: 700, margin: '16px 0 8px', color: 'var(--text-muted)' }}>Jadwal & Penugasan</div>
+            <div className="form-grid cols-1">
+              <div className="field"><label>Jeda penugasan supir/kernet setelah estimasi selesai (jam)</label><input type="number" min="0" max="24" step="1" value={sys.jadwal_buffer_supir_kernet_jam} onChange={(e) => setSys({ ...sys, jadwal_buffer_supir_kernet_jam: e.target.value })} /></div>
+            </div>
+            <div className="form-hint" style={{ marginTop: 8 }}>Supir/kernet yang sama tidak dapat ditugaskan pada SPJ lain sampai jeda ini berakhir setelah estimasi selesai SPJ sebelumnya. Isi 0 untuk hanya mencegah jadwal yang overlap.</div>
 
             <div style={{ fontSize: 12, fontWeight: 700, margin: '16px 0 8px', color: 'var(--text-muted)' }}>Selisih Volume</div>
             <div className="form-grid cols-1">

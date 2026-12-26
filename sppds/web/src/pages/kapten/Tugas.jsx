@@ -7,7 +7,7 @@ import BuktiPreview from '../../components/ui/BuktiPreview';
 import BuktiUpload from '../../components/ui/BuktiUpload';
 import { api } from '../../api/client';
 
-export default function KaptenTugas() {
+export default function KaptenTugas({ embedded = false }) {
   const { data, loading, refresh } = useData('/api/penerimaan');
   const { busy, run } = useMutate();
   const [alert, setAlert] = useState(null);
@@ -77,7 +77,7 @@ export default function KaptenTugas() {
 
   return (
     <div>
-      <PageHead title="Penerimaan Tugas" subtitle="Daftar penerimaan solar yang harus Anda konfirmasi" />
+      {!embedded && <PageHead title="Penerimaan Tugas" subtitle="Daftar penerimaan solar yang harus Anda konfirmasi" />}
       {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
       {loading ? <Spinner /> : !tugas.length ? <div className="card"><EmptyState title="Tidak ada tugas" desc="Semua penerimaan sudah ditangani atau belum ada penugasan." /></div> : (
         <div className="card">

@@ -77,6 +77,10 @@ export function PengirimanDetailModal({ id, onClose, onChanged }) {
                 <DetailRow label="Jenis Solar" value={d.jenis_solar} />
                 <DetailRow label="Volume Perintah" value={`${fmtNum(d.jumlah_perintah)} L`} />
                 <DetailRow label="Volume Diterima" value={d.jumlah_diterima != null ? `${fmtNum(d.jumlah_diterima)} L` : '—'} />
+                {d.selisih_volume != null && Number(d.selisih_volume) !== 0 ? (
+                  <DetailRow label="Selisih Volume" value={`${Number(d.selisih_volume) > 0 ? '+' : ''}${fmtNum(d.selisih_volume)} L`} />
+                ) : null}
+                <DetailRow label="Alasan Selisih" value={d.selisih_alasan || '—'} />
                 <DetailRow label="Waktu Berangkat" value={fmtDateTime(d.waktu_berangkat)} />
                 <DetailRow label="Waktu Tiba" value={fmtDateTime(d.waktu_tiba)} />
                 <DetailRow label="Catatan Supir" value={d.keterangan} />
@@ -84,7 +88,7 @@ export function PengirimanDetailModal({ id, onClose, onChanged }) {
               <div className="card">
                 <div className="card-head" style={{ padding: '10px 12px 0' }}><div><h3 style={{ fontSize: 13 }}>Bukti Serah Terima</h3></div></div>
                 <div style={{ padding: '8px 12px 12px' }}>
-                  {d.bukti_tanda_terima ? <BuktiPreview url={d.bukti_tanda_terima} label="Bukti Tanda Terima" /> : <span className="faint" style={{ fontSize: 12 }}>Belum ada bukti diupload.</span>}
+                  {(d.bukti_tanda_terima || d.selisih_bukti_url) ? <BuktiPreview url={d.bukti_tanda_terima || d.selisih_bukti_url} label="Bukti Serah Terima" /> : <span className="faint" style={{ fontSize: 12 }}>Belum ada bukti diupload.</span>}
                 </div>
               </div>
             </div>

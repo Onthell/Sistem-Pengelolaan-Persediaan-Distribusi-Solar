@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useData, useMutate, fmtNum, fmtDate } from '../../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
@@ -7,6 +8,7 @@ import { Icon } from '../../../components/ui/Icon';
 import { api } from '../../../api/client';
 import BuktiPreview from '../../../components/ui/BuktiPreview';
 import { canValidasiPenerimaan, canValidasiLangsung, canTolakLangsung, canBatalValidasiPenerimaan } from '../../../utils/statusPolicy';
+import TugasPengambilanAdmin from './TugasPengambilan';
 
 function highlightMatch(text, q) {
   const t = String(text || '');
@@ -23,6 +25,11 @@ export default function SolarMasuk() {
   const { data: tangkiData } = useData('/api/master/tangki');
   const { data: kaptenData } = useData('/api/penerimaan/kapten-options');
   const { busy, run } = useMutate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab = searchParams.get('tab') === 'tugas' ? 'tugas' : 'penerimaan';
+  const [pendingCreate, setPendingCreate] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
+  const [mode, setMode] = useState('tugas');
   const [alert, setAlert] = useState(null);
   const [show, setShow] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -38,9 +45,42 @@ export default function SolarMasuk() {
   const jenis = jenisData?.data || [];
   const tangki = tangkiData?.data || [];
   const kaptens = kaptenData?.data || [];
+  /** Penerimaan yang dicatat admin tanpa tugas pengambilan (bukan Jalur B Jetty). */
+  const isTanpaTugas = (p) => !p.tugas_pengambilan_id && p.sumber_penerimaan !== 'sumber_tidak_resmi';
+
+  const setTab = (next) => {
+    setAlert(null);
+    const p = new URLSearchParams(searchParams);
+    if (next === 'tugas') p.set('tab', 'tugas'); else p.delete('tab');
+    setSearchParams(p, { replace: true });
+  };
+
+  const openModeChooser = () => {
+    setMode('tugas');
+    setModeOpen(true);
+    setAlert(null);
+  };
+
+  const proceedMode = () => {
+    setModeOpen(false);
+    if (mode === 'tugas') {
+      setPendingCreate(true);
+      setTab('tugas');
+      return;
+    }
+    setShow(true);
+    setAlert(null);
+    setSupplierText('');
+    setSupplierOpen(false);
+    setSupplierActive(0);
+  };
 
   const save = async (e) => {
     e.preventDefault();
+    if (!String(form.keterangan || '').trim()) {
+      setAlert({ type: 'danger', msg: 'Keterangan/alasan wajib diisi untuk penerimaan tanpa tugas (audit).' });
+      return;
+    }
     let sid = form.supplier_id;
     if (!sid) {
       const q = supplierText.trim();
@@ -54,8 +94,15 @@ export default function SolarMasuk() {
       }
     }
     try {
-      await run('post', '/api/penerimaan', { ...form, supplier_id: sid, jumlah: Number(form.jumlah), kapten_id: form.kapten_id || null });
-      setShow(false); setAlert({ type: 'success', msg: 'Penerimaan dicatat, menunggu konfirmasi kapten.' });
+      const kaptenId = form.kapten_id || null;
+      await run('post', '/api/penerimaan', { ...form, supplier_id: sid, jumlah: Number(form.jumlah), kapten_id: kaptenId });
+      setShow(false);
+      setAlert({
+        type: 'success',
+        msg: kaptenId
+          ? 'Penerimaan dicatat, menunggu konfirmasi kapten. Diberi label "Tanpa Tugas".'
+          : 'Penerimaan dicatat. Klik Validasi pada detail untuk menambah stok tangki. Diberi label "Tanpa Tugas".',
+      });
       setForm({ tanggal: new Date().toISOString().slice(0, 10), supplier_id: '', jenis_solar_id: '', tangki_id: '', jumlah: '', nomor_dokumen: '', keterangan: '' });
       setSupplierText(''); setSupplierOpen(false); setSupplierActive(0);
       refresh();
@@ -138,12 +185,20 @@ export default function SolarMasuk() {
 
   return (
     <div>
-      <PageHead title="Solar Masuk" subtitle="Penerimaan solar dari supplier — konfirmasi kapten, lalu validasi admin (stok masuk)"
-        actions={[<button key="add" className="btn btn-primary" onClick={() => { setShow(true); setAlert(null); setSupplierText(''); setSupplierOpen(false); setSupplierActive(0); }}><Icon name="plus" size={14} />Catat Penerimaan</button>]} />
-      {alert && <Alert type={alert.type} >{alert.msg}</Alert>}
-
-
-      {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada penerimaan" /></div> : (
+      <PageHead title="Solar Masuk" subtitle="Penerimaan solar dari supplier — tugas pengambilan Kapten/Supir, catat & validasi penerimaan (stok masuk)"
+        actions={tab === 'penerimaan'
+          ? [<button key="add" className="btn btn-primary" onClick={openModeChooser}><Icon name="plus" size={14} />Tambah Penerimaan</button>]
+          : [<button key="add" className="btn btn-primary" onClick={() => setPendingCreate(true)}><Icon name="plus" size={14} />Buat Tugas Pengambilan</button>]} />
+      <div className="tabs" role="tablist" aria-label="Jenis data solar masuk" style={{ marginBottom: 14 }}>
+        <button type="button" role="tab" aria-selected={tab === 'penerimaan'} className={`tab${tab === 'penerimaan' ? ' active' : ''}`} onClick={() => setTab('penerimaan')}>Daftar Penerimaan</button>
+        <button type="button" role="tab" aria-selected={tab === 'tugas'} className={`tab${tab === 'tugas' ? ' active' : ''}`} onClick={() => setTab('tugas')}>Tugas Pengambilan</button>
+      </div>
+      {tab === 'tugas' ? (
+        <TugasPengambilanAdmin embedded autoOpenCreate={pendingCreate} onAutoOpenConsumed={() => setPendingCreate(false)} />
+      ) : (
+        <>
+          {alert && <Alert type={alert.type}>{alert.msg}</Alert>}
+          {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada penerimaan" /></div> : (
         <>
           <div className="card desktop-table">
             <div className="table-wrap"><table className="data-table">
@@ -159,7 +214,10 @@ export default function SolarMasuk() {
                     <div>{p.petugas_jetty_name || p.created_by || '-'}</div>
                     {p.diverifikasi_oleh_nama ? <div className="faint">Validasi: {p.diverifikasi_oleh_nama}</div> : null}
                   </td>
-                  <td><StatusBadge status={p.status} /></td>
+                  <td>
+                    <StatusBadge status={p.status} />
+                    {isTanpaTugas(p) && <div style={{ marginTop: 4 }}><span className="badge badge-warning" title="Dicatat langsung tanpa tugas pengambilan">Tanpa Tugas</span></div>}
+                  </td>
                 </tr>
               ))}</tbody>
             </table></div>
@@ -173,7 +231,10 @@ export default function SolarMasuk() {
                     <div className="mobile-card-title mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setAlert(null); }}>{p.nomor}</button></div>
                     <div className="mobile-card-meta">{fmtDate(p.tanggal)} ? {p.jenis_solar || '-'}</div>
                   </div>
-                  <StatusBadge status={p.status} />
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                    <StatusBadge status={p.status} />
+                    {isTanpaTugas(p) && <span className="badge badge-warning">Tanpa Tugas</span>}
+                  </div>
                 </div>
                 <div className="mobile-card-grid">
                   <div><div className="k">Supplier / Asal</div><div className="v">{p.sumber_penerimaan === 'sumber_tidak_resmi' ? (p.asal_kapal || p.keterangan || '-') : (p.supplier || '-')}</div></div>
@@ -185,15 +246,51 @@ export default function SolarMasuk() {
             ))}
           </div>
         </>
+          )}
+        </>
+      )}
+      {modeOpen && (
+        <div className="modal-overlay open" onClick={() => setModeOpen(false)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 520 }}>
+            <div className="modal-head">
+              <h4>Tambah Penerimaan</h4>
+              <button type="button" className="btn btn-ghost" onClick={() => setModeOpen(false)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
+            </div>
+            <div className="modal-body">
+              <div className="faint" style={{ fontSize: 12, marginBottom: 10 }}>Pilih cara pencatatan sesuai kondisi solar di lapangan.</div>
+              <div className="mode-options" role="radiogroup" aria-label="Cara pencatatan penerimaan">
+                <button type="button" role="radio" aria-checked={mode === 'tugas'} className={`mode-option${mode === 'tugas' ? ' selected' : ''}`} onClick={() => setMode('tugas')}>
+                  <span className="mode-radio" aria-hidden="true" />
+                  <span className="mode-copy">
+                    <span className="mode-title">Tugaskan Kapten/Supir <span className="mode-badge primary">Utama</span></span>
+                    <span className="mode-desc">Solar belum diterima. Buat tugas pengambilan: kapten/supir berangkat ke supplier, mengunggah bukti &amp; jumlah aktual, lalu admin verifikasi.</span>
+                  </span>
+                </button>
+                <button type="button" role="radio" aria-checked={mode === 'langsung'} className={`mode-option${mode === 'langsung' ? ' selected' : ''}`} onClick={() => setMode('langsung')}>
+                  <span className="mode-radio" aria-hidden="true" />
+                  <span className="mode-copy">
+                    <span className="mode-title">Sudah Diterima — Catat Langsung <span className="mode-badge">Pengecualian</span></span>
+                    <span className="mode-desc">Solar sudah tiba/diterima (mis. diantar supplier atau tanpa tugas). Penerimaan dicatat sekarang dan diberi label “Tanpa Tugas”.</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+            <div className="modal-foot">
+              <button type="button" className="btn btn-secondary" onClick={() => setModeOpen(false)}>Batal</button>
+              <button type="button" className="btn btn-primary" onClick={proceedMode}><Icon name="check" size={14} />Lanjut</button>
+            </div>
+          </div>
+        </div>
       )}
       {show && (
         <div className="modal-overlay open" onClick={() => setShow(false)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 600 }}>
             <form className="modal-body" onSubmit={save}>
               <div className="modal-head" style={{ margin: '-16px -16px 16px' }}>
-                <h4>Catat Penerimaan Solar</h4>
+                <h4>Catat Penerimaan — Sudah Diterima</h4>
                 <button type="button" className="btn btn-ghost" onClick={() => setShow(false)} style={{ padding: 4 }}><Icon name="x" size={16} /></button>
               </div>
+              <div className="faint" style={{ fontSize: 12, marginBottom: 10 }}>Form ini untuk penerimaan yang sudah tiba/diterima tanpa tugas pengambilan. Data akan diberi label “Tanpa Tugas”.</div>
               <div className="form-grid">
                 <Field label="Tanggal Terima" required><input type="date" value={form.tanggal} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} required /></Field>
                 <Field label="Nomor Dokumen"><input type="text" value={form.nomor_dokumen} onChange={(e) => setForm({ ...form, nomor_dokumen: e.target.value })} placeholder="DO/Bill of Lading" /></Field>
@@ -237,7 +334,7 @@ export default function SolarMasuk() {
                 <Field label="Penugasan Kapten"><select value={form.kapten_id || ''} onChange={(e) => setForm({ ...form, kapten_id: e.target.value })}>
                   <option value="">— Otomatis untuk Anda —</option>{kaptens.map((k) => <option key={k.id} value={k.id}>{k.nama}</option>)}
                 </select></Field>
-                <div className="span-2"><Field label="Keterangan"><textarea value={form.keterangan} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} /></Field></div>
+                <div className="span-2"><Field label="Keterangan / Alasan (wajib)" required><textarea value={form.keterangan} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} required placeholder="Contoh: solar diantar supplier langsung / kondisi di lapangan" /></Field></div>
               </div>
               <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setShow(false)}>Batal</button>
@@ -259,6 +356,7 @@ export default function SolarMasuk() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                 <StatusBadge status={detail.status} />
                 {detail.sumber_penerimaan === 'sumber_tidak_resmi' && <span className="badge badge-info">Jalur B — Langsung</span>}
+                {isTanpaTugas(detail) && <span className="badge badge-warning" title="Dicatat langsung tanpa tugas pengambilan">Tanpa Tugas</span>}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px 16px' }}>
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{fmtDate(detail.tanggal)}</div></div>

@@ -94,4 +94,22 @@ async function notifyRoles(executor, roles, opts = {}) {
   return { created };
 }
 
-module.exports = { createNotification, notifyRoles, dayBucket };
+const ALERT_TYPES = ['spj_terlambat', 'loading_terlambat', 'pengiriman_terlambat', 'tugas_menunggu'];
+
+/** Hapus notifikasi peringatan yang merujuk SPJ tertentu (beserta loading/pengirimannya).
+ *  Dipakai saat SPJ dibatalkan/diubah/diselesaikan agar alert lama tidak menggantung. */
+async function cleanupSpjNotifications(executor, spjId) {
+  const exec = executor || db;
+  await exec.query(
+    `DELETE FROM notifications n
+      WHERE n.type = ANY($2::text[])
+        AND (
+          (n.ref_type = 'spj' AND n.ref_id = $1)
+          OR (n.ref_type = 'pengiriman' AND n.ref_id IN (SELECT id FROM pengiriman WHERE spj_id = $1))
+          OR (n.ref_type = 'loading' AND n.ref_id IN (SELECT id FROM loading WHERE spj_id = $1))
+        )`,
+    [spjId, ALERT_TYPES]
+  );
+}
+
+module.exports = { createNotification, notifyRoles, dayBucket, cleanupSpjNotifications, ALERT_TYPES };

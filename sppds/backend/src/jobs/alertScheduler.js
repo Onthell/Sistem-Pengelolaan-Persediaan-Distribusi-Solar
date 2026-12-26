@@ -1,5 +1,5 @@
 const db = require('../db');
-const { createNotification, dayBucket } = require('../services/notifications');
+const { createNotification, dayBucket, ALERT_TYPES } = require('../services/notifications');
 
 let running = false;
 let timer = null;
@@ -55,7 +55,7 @@ async function alertSpjTerlambat(s) {
        LEFT JOIN customers c ON c.id = s.customer_id
       WHERE s.status IN ('dijadwalkan','menunggu_loading','loading','dalam_perjalanan','tiba')
         AND s.tanggal_pengiriman IS NOT NULL
-        AND (s.tanggal_pengiriman::timestamp + ($1::text || ' hours')::interval) < NOW()`,
+        AND ((s.tanggal_pengiriman + COALESCE(s.jam_mulai, TIME '00:00')) + ($1::text || ' hours')::interval) < NOW()`,
     [String(hours)]
   );
   for (const r of rows) {
@@ -135,7 +135,7 @@ async function alertPengirimanTerlambat(s) {
        LEFT JOIN users u ON u.id = su.user_id
       WHERE (
         (p.status = 'belum_berangkat' AND sp.tanggal_pengiriman IS NOT NULL
-          AND (sp.tanggal_pengiriman::timestamp + ($1::text || ' hours')::interval) < NOW())
+          AND ((sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, TIME '00:00')) + ($1::text || ' hours')::interval) < NOW())
         OR
         (p.status IN ('dalam_perjalanan','tiba') AND COALESCE(p.waktu_berangkat, p.created_at) < NOW() - ($1::text || ' hours')::interval)
       )`,
@@ -220,11 +220,55 @@ async function alertTugasMenunggu(s) {
   }
 }
 
+/** Bersihkan notifikasi peringatan yang sudah tidak relevan:
+ *  SPJ dibatalkan/selesai, pengiriman/loading selesai atau dibatalkan, atau data rujukan sudah tidak ada. */
+async function cleanupStaleAlerts(s) {
+  const spjLateHours = asInt(s?.alert_spj_late_hours, 24);
+  await db.query(
+    `DELETE FROM notifications n
+      WHERE n.type = ANY($1::text[])
+        AND (
+          (n.ref_type = 'spj' AND EXISTS (
+            SELECT 1 FROM spj s WHERE s.id = n.ref_id AND s.status IN ('dibatalkan','selesai')))
+          OR (n.ref_type = 'pengiriman' AND EXISTS (
+            SELECT 1 FROM pengiriman p JOIN spj s ON s.id = p.spj_id
+             WHERE p.id = n.ref_id AND (s.status IN ('dibatalkan','selesai') OR p.status IN ('selesai','dibatalkan'))))
+          OR (n.ref_type = 'loading' AND EXISTS (
+            SELECT 1 FROM loading l JOIN spj s ON s.id = l.spj_id
+             WHERE l.id = n.ref_id AND (s.status IN ('dibatalkan','selesai') OR l.status = 'selesai')))
+        )`,
+    [ALERT_TYPES]
+  );
+  await db.query(
+    `DELETE FROM notifications n
+      WHERE n.type = ANY($1::text[])
+        AND (
+          (n.ref_type = 'spj' AND NOT EXISTS (SELECT 1 FROM spj s WHERE s.id = n.ref_id))
+          OR (n.ref_type = 'pengiriman' AND NOT EXISTS (SELECT 1 FROM pengiriman p WHERE p.id = n.ref_id))
+          OR (n.ref_type = 'loading' AND NOT EXISTS (SELECT 1 FROM loading l WHERE l.id = n.ref_id))
+        )`,
+    [ALERT_TYPES]
+  );
+  // SPJ aktif yang ternyata belum/tidak lagi memenuhi ambang terlambat (mis. jadwal diubah atau ambang diubah)
+  await db.query(
+    `DELETE FROM notifications n
+      WHERE n.type = 'spj_terlambat' AND n.ref_type = 'spj'
+        AND EXISTS (
+          SELECT 1 FROM spj s WHERE s.id = n.ref_id
+            AND s.status IN ('dijadwalkan','menunggu_loading','loading','dalam_perjalanan','tiba')
+            AND (s.tanggal_pengiriman IS NULL
+              OR ((s.tanggal_pengiriman + COALESCE(s.jam_mulai, TIME '00:00')) + ($1::text || ' hours')::interval) >= NOW())
+        )`,
+    [String(spjLateHours)]
+  );
+}
+
 async function runAlertScheduler() {
   if (running) return;
   running = true;
   try {
     const s = await getSettings();
+    await cleanupStaleAlerts(s);
     await alertStokMin(s);
     await alertSpjTerlambat(s);
     await alertLoadingTerlambat(s);

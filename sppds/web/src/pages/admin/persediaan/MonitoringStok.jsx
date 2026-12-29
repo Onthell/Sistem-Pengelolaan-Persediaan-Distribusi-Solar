@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useData, fmtNum, fmtDateTime } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState, KpiCard } from '../../../components/ui/common';
 import { TankCard } from '../../../components/ui/TankCard';
 import { Icon } from '../../../components/ui/Icon';
@@ -46,6 +48,7 @@ function TankHistoryModal({ tank, onClose, onDone }) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState('');
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps } = usePagination(rows, { perPage: 25 });
 
   const submitKoreksi = async (e) => {
     e.preventDefault();
@@ -111,27 +114,30 @@ function TankHistoryModal({ tank, onClose, onDone }) {
           )}
 
           {loading ? <Spinner /> : !rows.length ? <EmptyState title="Belum ada transaksi" desc="Transaksi masuk/keluar akan muncul di sini." /> : (
-            <div className="table-wrap">
-              <table className="data-table">
-                <thead><tr><th>Tanggal</th><th>Jenis</th><th>Jumlah (L)</th><th>Saldo Sebelum</th><th>Saldo Sesudah</th><th>Keterangan / Referensi</th></tr></thead>
-                <tbody>{rows.map((m) => (
-                  <tr key={m.id}>
-                    <td>{fmtDateTime(m.tanggal)}</td>
-                    <td><span className={`badge ${m.jenis === 'masuk' ? 'badge-success' : 'badge-danger'}`}>{m.jenis === 'masuk' ? 'Masuk' : 'Keluar'}</span></td>
-                    <td className="mono">{fmtNum(m.jumlah)}</td>
-                    <td className="mono">{fmtNum(m.saldo_sebelum)}</td>
-                    <td className="mono">{fmtNum(m.saldo_sesudah)}</td>
-                    <td style={{ maxWidth: 260, whiteSpace: 'normal', fontSize: 11.5 }}>
-                      {m.referensi_tipe === 'koreksi_stok' ? (m.keterangan || 'Koreksi stok') :
-                        (m.jenis === 'keluar'
-                          ? (m.truk_kode || m.truk_nopol || m.keterangan || '-')
-                          : (m.penerimaan_nomor ? `Penerimaan ${m.penerimaan_nomor}` : (m.supplier || m.keterangan || '-')))}
-                      {m.jenis === 'keluar' && m.customer ? <div className="faint">{m.customer}{m.lokasi ? ` - ${m.lokasi}` : ''}</div> : null}
-                    </td>
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
+            <>
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead><tr><th>Tanggal</th><th>Jenis</th><th>Jumlah (L)</th><th>Saldo Sebelum</th><th>Saldo Sesudah</th><th>Keterangan / Referensi</th></tr></thead>
+                  <tbody>{pagedRows.map((m) => (
+                    <tr key={m.id}>
+                      <td>{fmtDateTime(m.tanggal)}</td>
+                      <td><span className={`badge ${m.jenis === 'masuk' ? 'badge-success' : 'badge-danger'}`}>{m.jenis === 'masuk' ? 'Masuk' : 'Keluar'}</span></td>
+                      <td className="mono">{fmtNum(m.jumlah)}</td>
+                      <td className="mono">{fmtNum(m.saldo_sebelum)}</td>
+                      <td className="mono">{fmtNum(m.saldo_sesudah)}</td>
+                      <td style={{ maxWidth: 260, whiteSpace: 'normal', fontSize: 11.5 }}>
+                        {m.referensi_tipe === 'koreksi_stok' ? (m.keterangan || 'Koreksi stok') :
+                          (m.jenis === 'keluar'
+                            ? (m.truk_kode || m.truk_nopol || m.keterangan || '-')
+                            : (m.penerimaan_nomor ? `Penerimaan ${m.penerimaan_nomor}` : (m.supplier || m.keterangan || '-')))}
+                        {m.jenis === 'keluar' && m.customer ? <div className="faint">{m.customer}{m.lokasi ? ` - ${m.lokasi}` : ''}</div> : null}
+                      </td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <Pagination {...pagerProps} label="transaksi" />
+            </>
           )}
         </div>
         <div className="modal-foot" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>

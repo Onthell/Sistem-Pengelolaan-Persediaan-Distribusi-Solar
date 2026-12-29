@@ -6,6 +6,8 @@ import { Icon } from '../../components/ui/Icon';
 import BuktiPreview from '../../components/ui/BuktiPreview';
 import BuktiUpload from '../../components/ui/BuktiUpload';
 import { api } from '../../api/client';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function KaptenTugas({ embedded = false }) {
   const { data, loading, refresh } = useData('/api/penerimaan');
@@ -18,6 +20,7 @@ export default function KaptenTugas({ embedded = false }) {
   const [confirmFileName, setConfirmFileName] = useState('');
 
   const tugas = (data?.data || []).filter((p) => ['menunggu', 'dikonfirmasi'].includes(p.status));
+  const tugasPager = usePagination(tugas, { perPage: 25 });
 
   const openDetail = async (p) => {
     setDetail(p);
@@ -84,7 +87,7 @@ export default function KaptenTugas({ embedded = false }) {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Status</th><th>Aksi</th></tr></thead>
-              <tbody>{tugas.map((p) => (
+              <tbody>{tugasPager.paged.map((p) => (
                 <tr key={p.id}>
                   <td><button type="button" className="link-num mono" onClick={() => openDetail(p)}>{p.nomor}</button></td><td>{fmtDate(p.tanggal)}</td><td>{p.supplier}</td>
                   <td>{p.jenis_solar}</td><td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
@@ -97,7 +100,7 @@ export default function KaptenTugas({ embedded = false }) {
             </table></div>
           </div>
           <div className="mobile-cards">
-            {tugas.map((p) => (
+            {tugasPager.paged.map((p) => (
               <div key={p.id} className="mobile-card">
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
@@ -116,6 +119,7 @@ export default function KaptenTugas({ embedded = false }) {
               </div>
             ))}
           </div>
+          <Pagination {...tugasPager.pagerProps} label="tugas" />
         </div>
       )}
 

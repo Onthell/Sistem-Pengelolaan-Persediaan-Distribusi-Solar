@@ -2,13 +2,16 @@ import { useData, fmtNum, fmtDate } from '../../hooks/useData';
 import { PageHead, KpiCard, Spinner, EmptyState } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Link } from 'react-router-dom';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function KernetDashboard() {
   const { data, loading } = useData('/api/dashboard/kernet');
+  const tugas = data?.tugas || [];
+  const tugasPager = usePagination(tugas, { perPage: 10 });
   if (loading) return <Spinner />;
   if (!data) return <EmptyState title="Gagal memuat dashboard" />;
 
-  const tugas = data.tugas || [];
   const r = data.ringkasan || { aktif: 0, belum_bukti: 0, selesai: 0 };
 
   return (
@@ -36,7 +39,7 @@ export default function KernetDashboard() {
         {!tugas.length ? <EmptyState title="Belum ada tugas" desc="Anda belum ditugaskan sebagai kernet pada SPJ aktif." /> : (
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>No. SPJ</th><th>Pelanggan</th><th>Tujuan</th><th>Truk</th><th>Supir</th><th>Tanggal</th><th>Status</th></tr></thead>
-            <tbody>{tugas.map((t) => (
+            <tbody>{tugasPager.paged.map((t) => (
               <tr key={t.spj_truk_id}>
                 <td className="mono" style={{ fontWeight: 700 }}>{t.spj_nomor}</td>
                 <td>{t.customer || '-'}</td>
@@ -54,6 +57,7 @@ export default function KernetDashboard() {
             ))}</tbody>
           </table></div>
         )}
+        <Pagination {...tugasPager.pagerProps} perPageOptions={[10, 25, 50, 100]} label="tugas" />
       </div>
     </div>
   );

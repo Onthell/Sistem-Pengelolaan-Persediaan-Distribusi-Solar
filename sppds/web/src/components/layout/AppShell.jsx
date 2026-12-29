@@ -169,9 +169,17 @@ export default function AppShell() {
                   {notif.data.map((n) => {
                     const sev = n.severity || 'info';
                     const refreshNotif = () => api.get('/api/notifications').then(setNotif).catch(() => {});
+                    const klikNotif = () => {
+                      setOpenNotif(false);
+                      if (!n.is_read) api.put(`/api/notifications/${n.id}/read`).catch(() => {}).finally(refreshNotif);
+                      else refreshNotif();
+                      if (n.link) navigate(n.link);
+                    };
                     return (
-                      <div key={n.id} className={`notif-item${n.is_read ? '' : ' unread'}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                        <div onClick={() => { const go = () => { refreshNotif(); setOpenNotif(false); if (n.link) navigate(n.link); }; if (!n.is_read) api.put(`/api/notifications/${n.id}/read`).catch(() => {}).finally(go); else go(); }} style={{ flex: 1, minWidth: 0 }}>
+                      <div key={n.id} className={`notif-item${n.is_read ? '' : ' unread'}`} onClick={klikNotif} role="button" tabIndex={0}
+                        onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); klikNotif(); } }}
+                        style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
                             <strong style={{ flex: 1 }}>{n.judul}</strong>
                             {n.type && <span style={{ fontSize: 10, padding: '1px 6px', borderRadius: 999, background: SEV_BG[sev] || SEV_BG.info, color: SEV_COLOR[sev] || SEV_COLOR.info, fontWeight: 700, whiteSpace: 'nowrap' }}>{sev}</span>}

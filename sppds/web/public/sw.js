@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sppds-shell-v1';
+const CACHE_NAME = 'sppds-shell-v2';
 const SHELL = ['/', '/index.html', '/logo-jbsm.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
@@ -63,16 +63,19 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const link = event.notification?.data?.link || '/';
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      for (const client of list) {
-        if ('focus' in client) {
-          client.navigate(link).catch(() => {});
-          return client.focus();
-        }
-      }
-      return clients.openWindow(link);
-    })
-  );
+  const raw = event.notification?.data?.link || '/';
+  let target;
+  try { target = new URL(raw, self.location.origin).href; } catch { target = self.location.origin + '/'; }
+  event.waitUntil((async () => {
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of list) {
+      try {
+        if (new URL(client.url).origin !== self.location.origin) continue;
+      } catch { continue; }
+      try { await client.navigate(target); } catch { /* fokus saja bila navigasi ditolak */ }
+      if ('focus' in client) return client.focus();
+    }
+    if (clients.openWindow) return clients.openWindow(target);
+    return undefined;
+  })());
 });

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useData, useMutate, fmtNum, fmtDate, fmtDateTime, fmtListPlus } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
 import Timeline from '../../../components/ui/Timeline';
@@ -16,6 +18,7 @@ export default function MonitoringLoading() {
   const { data: spjData } = useData('/api/spj');
 
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps } = usePagination(rows, { perPage: 25 });
   const tangki = tangkiData?.data || [];
   const spjs = (spjData?.data || []).filter((s) => ['dijadwalkan', 'menunggu_loading', 'loading'].includes(s.status));
 
@@ -68,7 +71,7 @@ export default function MonitoringLoading() {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Truk</th><th>Tangki</th><th>Jenis</th><th>Vol Diminta</th><th>Vol Aktual</th><th>Petugas</th><th>Status</th><th>Mulai</th></tr></thead>
-              <tbody>{rows.map((l) => (
+              <tbody>{pagedRows.map((l) => (
                 <tr key={l.id}>
                   <td><strong className="mono"><button type="button" className="link-num" onClick={() => setDetail(l)}>{l.spj_nomor}</button></strong></td>
                   <td title={l.customer || ''}>{l.customer}</td>
@@ -84,7 +87,7 @@ export default function MonitoringLoading() {
             </table></div>
           </div>
           <div className="mobile-cards">
-            {rows.map((l) => {
+            {pagedRows.map((l) => {
               const truk = fmtListPlus(l.loading_truk_plat || l.truk_plat || (l.is_self_pickup ? 'Ambil sendiri' : ''));
               const tangki = fmtListPlus(l.tangki);
               return (
@@ -106,6 +109,7 @@ export default function MonitoringLoading() {
               );
             })}
           </div>
+          <Pagination {...pagerProps} label="loading" />
         </div>
       )}
 

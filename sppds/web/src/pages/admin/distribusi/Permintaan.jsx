@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useData, useMutate, fmtNum, fmtDate, fmtDateTime } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
@@ -30,6 +32,7 @@ export default function Permintaan() {
   const [poBusy, setPoBusy] = useState(false);
 
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps } = usePagination(rows, { perPage: 25 });
   const customers = custData?.data || [];
   const jenis = jenisData?.data || [];
   const lokasis = lokasiData?.data?.filter((l) => l.customer_id === form.customer_id) || [];
@@ -142,7 +145,7 @@ export default function Permintaan() {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Pelanggan</th><th>Jenis</th><th>Jumlah</th><th>Butuh</th><th>Status</th><th>Surat PO</th><th>Aksi</th></tr></thead>
-              <tbody>{rows.map((p) => (
+              <tbody>{pagedRows.map((p) => (
                 <tr key={p.id}>
                   <td><strong className="mono"><button type="button" className="link-num" onClick={() => setDetail(p)}>{p.nomor}</button></strong></td>
                   <td title={`${p.customer || ''}${p.lokasi ? ` · ${p.lokasi}` : ''}`}>{p.customer}{p.lokasi ? ` · ${p.lokasi}` : ''}</td>
@@ -159,7 +162,7 @@ export default function Permintaan() {
             </table></div>
           </div>
           <div className="mobile-cards">
-            {rows.map((p) => (
+            {pagedRows.map((p) => (
               <div key={p.id} className="mobile-card">
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
@@ -183,6 +186,7 @@ export default function Permintaan() {
               </div>
             ))}
           </div>
+          <Pagination {...pagerProps} label="permintaan" />
         </div>
       )}
 

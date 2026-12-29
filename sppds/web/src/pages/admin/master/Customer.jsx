@@ -5,6 +5,8 @@ import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components
 import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
 import { usePerm } from '../../../context/PermContext';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 
 export default function MasterCustomer() {
   const { data: custData, loading, refresh } = useData('/api/master/customers');
@@ -42,6 +44,8 @@ export default function MasterCustomer() {
     if (va > vb) return sortDir === 'asc' ? 1 : -1;
     return 0;
   });
+  const { paged: pagedCustomers, pagerProps: custPagerProps } = usePagination(sortedCustomers, { perPage: 25, resetKey: `${tab}|${sortKey}|${sortDir}` });
+  const { paged: pagedLokasis, pagerProps: lokPagerProps } = usePagination(lokasis, { perPage: 25, resetKey: tab });
 
   const openCustomers = (row) => {
     setTab('lokasi');
@@ -184,7 +188,7 @@ export default function MasterCustomer() {
                 <th style={{ cursor: 'pointer' }} onClick={() => toggleSort('nama')}>Nama{sortKey === 'nama' ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>
                 <th>NPWP</th><th>Kontak PIC</th><th>Telepon</th><th>Status</th><th>Aksi</th>
               </tr></thead>
-              <tbody>{sortedCustomers.map((c) => (
+              <tbody>{pagedCustomers.map((c) => (
                 <tr key={c.id}>
                   <td className="mono" style={{ fontWeight: 700 }}>{c.kode_pelanggan || '—'}</td>
                   <td><strong>{c.nama}</strong></td>
@@ -199,6 +203,7 @@ export default function MasterCustomer() {
                 </tr>
               ))}</tbody>
             </table></div>
+            <Pagination {...custPagerProps} label="pelanggan" />
           </div>
         )
       )}
@@ -214,7 +219,7 @@ export default function MasterCustomer() {
             <div className="card">
               <div className="table-wrap"><table className="data-table">
                 <thead><tr><th>Pelanggan</th><th>Lokasi</th><th>Alamat</th><th>Latitude</th><th>Longitude</th><th>Aksi</th></tr></thead>
-                <tbody>{lokasis.map((l) => (
+                <tbody>{pagedLokasis.map((l) => (
                   <tr key={l.id}>
                     <td><strong>{l.customer}</strong></td><td>{l.nama}</td><td>{l.alamat || '—'}</td>
                     <td className="mono">{l.latitude ?? '-'}</td><td className="mono">{l.longitude ?? '-'}</td>
@@ -226,6 +231,7 @@ export default function MasterCustomer() {
                   </tr>
                 ))}</tbody>
               </table></div>
+              <Pagination {...lokPagerProps} label="lokasi" />
             </div>
           )}
         </div>

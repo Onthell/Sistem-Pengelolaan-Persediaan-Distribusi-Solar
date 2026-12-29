@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData, fmtNum, fmtDateTime } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState } from '../../../components/ui/common';
 import { Icon } from '../../../components/ui/Icon';
 
@@ -25,6 +27,11 @@ export default function MutasiStok() {
     const base = (data?.data || []).filter(Boolean);
     return hanyaKoreksi ? base.filter(isKoreksi) : base;
   }, [data, hanyaKoreksi]);
+
+  const { paged: pagedRows, pagerProps } = usePagination(rows, {
+    perPage: 25,
+    resetKey: `${tanggalAw}|${tanggalAk}|${tangkiId}|${hanyaKoreksi}`,
+  });
 
   const runningTotalMap = {};
   if (!tangkiId) {
@@ -59,7 +66,7 @@ export default function MutasiStok() {
         <div className="card">
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Tanggal</th><th>Tangki (Kapal)</th><th>No. Penerimaan/SPJ</th><th>Pelanggan / Supplier</th><th>Unit / Keterangan</th><th>Masuk (L)</th><th>Keluar (L)</th><th>Stok Akhir (L)</th></tr></thead>
-            <tbody>{rows.map((m) => (
+            <tbody>{pagedRows.map((m) => (
               <tr key={m.id} style={{ cursor: 'pointer' }} onClick={() => setSelected(m)}>
                 <td>{fmtDateTime(m.tanggal)}</td>
                 <td><strong className="mono">{m.tangki}</strong> {isKoreksi(m) && <span className="badge badge-warning" style={{ marginLeft: 6 }}>Koreksi</span>}</td>
@@ -75,6 +82,7 @@ export default function MutasiStok() {
               </tr>
             ))}</tbody>
           </table></div>
+          <Pagination {...pagerProps} label="mutasi" />
         </div>
       )}
 

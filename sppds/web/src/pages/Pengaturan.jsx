@@ -4,6 +4,8 @@ import { api, getToken } from '../api/client';
 import { NAV } from '../nav';
 import { PageHead, Alert } from '../components/ui/common';
 import { Icon } from '../components/ui/Icon';
+import usePagination from '../hooks/usePagination';
+import Pagination from '../components/ui/Pagination';
 
 const ROLE_LABEL = {
   super_admin: 'Super Admin',
@@ -87,6 +89,10 @@ export default function Pengaturan() {
   const [auditCleanupConfirm, setAuditCleanupConfirm] = useState('');
   const [auditCleanupBusy, setAuditCleanupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
+
+  const accessMenuRows = menuKeys(role);
+  const accessMenuPager = usePagination(accessMenuRows, { perPage: 25, resetKey: role });
+  const backupPager = usePagination(backups, { perPage: 25, resetKey: tab });
 
   const minPass = Math.max(4, Number(sys.panjang_password_min) || 6);
   const idleMin = Math.max(0, Number(sys.session_idle_timeout_minutes) || 0);
@@ -475,7 +481,7 @@ export default function Pengaturan() {
                   <tr><th>Menu</th>{PERM_COLS.map((c) => <th key={c.field} style={{ textAlign: 'center' }}>{c.label}</th>)}</tr>
                 </thead>
                 <tbody>
-                  {menuKeys(role).map((m) => (
+                  {accessMenuPager.paged.map((m) => (
                     <tr key={m.key}>
                       <td>{m.label}</td>
                       {PERM_COLS.map((c) => (
@@ -489,6 +495,7 @@ export default function Pengaturan() {
                 </tbody>
               </table>
             </div>
+            <Pagination {...accessMenuPager.pagerProps} label="menu" />
             <div className="form-hint" style={{ marginTop: 8 }}>Perubahan berlaku setelah pengguna login ulang / memuat ulang halaman.</div>
             <div className="modal-foot" style={{ margin: '14px -18px -18px', padding: '0 18px 4px' }}>
               <button className="btn btn-primary" disabled={busy} style={{ marginLeft: 'auto' }}>{busy ? 'Menyimpan…' : 'Simpan Hak Akses'}</button>
@@ -571,7 +578,7 @@ export default function Pengaturan() {
               <tbody>
                 {backups.length === 0 ? (
                   <tr><td colSpan={4} className="faint" style={{ textAlign: 'center', padding: 18 }}>Belum ada file backup.</td></tr>
-                ) : backups.map((b) => (
+                ) : backupPager.paged.map((b) => (
                   <tr key={b.file}>
                     <td className="mono" style={{ fontSize: 12 }}>{b.file}</td>
                     <td>{fmtBytes(b.ukuran)}</td>
@@ -591,6 +598,7 @@ export default function Pengaturan() {
               </tbody>
             </table>
           </div>
+          <Pagination {...backupPager.pagerProps} label="backup" />
 
           {restoreTarget && (
             <div style={{ marginTop: 16, padding: 14, border: '1px solid rgba(220,38,38,0.25)', borderRadius: 10, background: 'rgba(220,38,38,0.03)' }}>

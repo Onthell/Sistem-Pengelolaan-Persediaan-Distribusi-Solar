@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useData, fmtNum, fmtListPlus } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
@@ -164,6 +166,10 @@ export default function JadwalPengiriman() {
 
   const active = rows.filter(isActiveSpj);
   const selList = selIso ? (byDate[selIso] || []) : [];
+  const { paged: pagedSelList, pagerProps: selPagerProps } = usePagination(selList, {
+    perPage: 25,
+    resetKey: `${selIso}|${filter.status}|${filter.truk}|${filter.supir}|${filter.kernet}|${filter.customer}`,
+  });
 
   const shiftMonth = (dir) => { setMonth(new Date(month.getFullYear(), month.getMonth() + dir, 1)); setSelIso(null); };
   const goToday = () => { setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1)); setSelIso(null); };
@@ -340,7 +346,7 @@ export default function JadwalPengiriman() {
               ) : (
                 <div className="table-wrap" style={{ maxHeight: 480, overflow: 'auto' }}><table className="data-table">
                   <thead><tr><th>No SPJ</th><th>Permintaan</th><th>Pelanggan</th><th>Tujuan</th><th>Truk</th><th>Supir</th><th>Kernet</th><th>Jumlah</th><th>Mulai / ETA</th><th>Status</th></tr></thead>
-                  <tbody>{selList.map((s) => (
+                  <tbody>{pagedSelList.map((s) => (
                     <tr key={s.id}>
                       <td><strong className="mono">{s.nomor}</strong></td>
                       <td className="mono">{s.permintaan_nomor || '—'}</td>
@@ -356,6 +362,7 @@ export default function JadwalPengiriman() {
                   ))}</tbody>
                 </table></div>
               )}
+              {selList.length > 0 && <Pagination {...selPagerProps} label="pengiriman" />}
               <div className="modal-foot" style={{ margin: '16px -16px -16px' }}>
                 <button type="button" className="btn btn-secondary" onClick={() => setSelIso(null)}>Tutup</button>
               </div>

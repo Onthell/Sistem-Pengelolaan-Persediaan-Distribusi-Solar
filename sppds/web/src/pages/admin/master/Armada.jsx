@@ -5,6 +5,8 @@ import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/com
 import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
 import { usePerm } from '../../../context/PermContext';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 
 export default function MasterArmada() {
   const { data: trukData, loading: tLoad, refresh: tRefresh } = useData('/api/master/truk');
@@ -56,6 +58,9 @@ export default function MasterArmada() {
     if (va > vb) return supirSortDir === 'asc' ? 1 : -1;
     return 0;
   });
+  const { paged: pagedSupirs, pagerProps: supirPagerProps } = usePagination(sortedSupirs, { perPage: 25, resetKey: `${tab}|${supirSortKey}|${supirSortDir}` });
+  const { paged: pagedTruks, pagerProps: trukPagerProps } = usePagination(sortedTruks, { perPage: 25, resetKey: `${tab}|${trukSortKey}|${trukSortDir}` });
+  const { paged: pagedKernets, pagerProps: kernetPagerProps } = usePagination(kernets, { perPage: 25, resetKey: tab });
 
   const openAdd = (init) => { setForm(init); setAlert(null); };
   const save = async (e, path) => {
@@ -155,7 +160,7 @@ export default function MasterArmada() {
                   <th style={{ cursor: 'pointer' }} onClick={() => toggleSupirSort('nama')}>Nama{supirSortKey === 'nama' ? (supirSortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>
                   <th>NIK</th><th>SIM</th><th>Telepon</th><th>User</th><th>Aksi</th>
                 </tr></thead>
-                <tbody>{sortedSupirs.map((s) => (
+                <tbody>{pagedSupirs.map((s) => (
                   <tr key={s.id}>
                     <td><strong>{s.nama}</strong></td><td className="mono">{s.nik || '—'}</td><td>{s.sim || '—'}</td>
                     <td>{s.telepon || '—'}</td>
@@ -167,6 +172,7 @@ export default function MasterArmada() {
                   </tr>
                 ))}</tbody>
               </table></div>
+              <Pagination {...supirPagerProps} label="supir" />
             </div>
           )}
           {/* modal supir */}
@@ -217,7 +223,7 @@ export default function MasterArmada() {
                   <th style={{ cursor: 'pointer' }} onClick={() => toggleTrukSort('kapasitas')}>Kapasitas{trukSortKey === 'kapasitas' ? (trukSortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>
                   <th>Supir Tetap</th><th>Kernet Tetap</th><th>Status</th><th>Aksi</th>
                 </tr></thead>
-                <tbody>{sortedTruks.map((t) => (
+                <tbody>{pagedTruks.map((t) => (
                   <tr key={t.id}>
                     <td className="mono" style={{ fontWeight: 700 }}>{t.kode_truk || '—'}</td>
                     <td><strong className="mono">{t.nomor_polisi}</strong></td>
@@ -232,6 +238,7 @@ export default function MasterArmada() {
                   </tr>
                 ))}</tbody>
               </table></div>
+              <Pagination {...trukPagerProps} label="truk" />
             </div>
           )}
 
@@ -280,7 +287,7 @@ export default function MasterArmada() {
             <div className="card">
               <div className="table-wrap"><table className="data-table">
                 <thead><tr><th>Nama</th><th>NIK</th><th>Telepon</th><th>Akun Login</th><th>Status</th><th>Aksi</th></tr></thead>
-                <tbody>{kernets.map((k) => (
+                <tbody>{pagedKernets.map((k) => (
                   <tr key={k.id}>
                     <td><strong>{k.nama}</strong></td><td className="mono">{k.nik || '—'}</td><td>{k.telepon || '—'}</td>
                     <td>{k.akun_username ? <span className="badge badge-info mono">@{k.akun_username}</span> : <span className="badge badge-neutral">Belum ada akun</span>}</td>
@@ -292,6 +299,7 @@ export default function MasterArmada() {
                   </tr>
                 ))}</tbody>
               </table></div>
+              <Pagination {...kernetPagerProps} label="kernet" />
             </div>
           )}
           <div id="kernet-modal" className="modal-overlay" onClick={(e) => { if (e.target.id === 'kernet-modal') e.target.style.display = 'none'; }}>

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useData, fmtDateTime } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common';
 import { Icon } from '../../components/ui/Icon';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 const TIPE = [
   { key: '', label: 'Semua Aktivitas' },
@@ -68,6 +70,10 @@ export default function AuditTrail() {
   const url = `/api/audit?${params.toString()}`;
   const { data, loading, error } = useData(url, [q.tipe, q.aksi, q.awal, q.akhir, q.user, q.sukses, q.search, q.sensitive]);
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps } = usePagination(rows, {
+    perPage: 25,
+    resetKey: `${q.tipe}|${q.aksi}|${q.awal}|${q.akhir}|${q.user}|${q.sukses}|${q.search}|${q.sensitive}`,
+  });
 
   const terapkan = (e) => { e.preventDefault(); setQ({ tipe, aksi, awal, akhir, user, sukses, search, sensitive }); };
   const reset = () => {
@@ -159,7 +165,7 @@ export default function AuditTrail() {
                 <tr><th>Waktu</th><th>Pengguna</th><th>Jenis</th><th>Aksi</th><th>Target</th><th>Detail</th><th>IP</th><th>Status</th></tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {pagedRows.map((r) => (
                   <tr key={r.id}>
                     <td className="mono" style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(r.waktu)}</td>
                     <td>
@@ -181,6 +187,7 @@ export default function AuditTrail() {
               </tbody>
             </table>
           </div>
+          <Pagination {...pagerProps} label="catatan" />
           <div className="faint" style={{ fontSize: 12, padding: '8px 2px' }}>{rows.length} catatan - log tidak dapat diubah atau dihapus.</div>
         </div>
       )}

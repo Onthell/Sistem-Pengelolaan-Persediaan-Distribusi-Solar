@@ -3,11 +3,14 @@ import { useData, fmtNum, fmtDateTime, fmtDate } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function SupirRiwayat() {
   const { data, loading } = useData('/api/pengiriman');
   const [detail, setDetail] = useState(null);
   const rows = (data?.data || []).filter((d) => ['selesai', 'dibatalkan'].includes(d.status)).slice(0, 30);
+  const riwayatPager = usePagination(rows, { perPage: 25 });
 
   return (
     <div>
@@ -17,7 +20,7 @@ export default function SupirRiwayat() {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tujuan</th><th>Perintah</th><th>Diterima</th><th>Selisih</th><th>Selesai</th><th>Status</th><th>Bukti</th></tr></thead>
-              <tbody>{rows.map((d) => (
+              <tbody>{riwayatPager.paged.map((d) => (
                 <tr key={d.id}>
                   <td><button type="button" className="link-num mono" onClick={() => setDetail(d)}>{d.spj_nomor}</button></td>
                   <td>{d.customer}</td>
@@ -33,7 +36,7 @@ export default function SupirRiwayat() {
             </table></div>
           </div>
           <div className="mobile-cards">
-            {rows.map((d) => (
+            {riwayatPager.paged.map((d) => (
               <div key={d.id} className="mobile-card">
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
@@ -51,6 +54,7 @@ export default function SupirRiwayat() {
               </div>
             ))}
           </div>
+          <Pagination {...riwayatPager.pagerProps} label="riwayat" />
         </div>
       )}
 

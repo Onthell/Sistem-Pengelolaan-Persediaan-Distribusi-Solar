@@ -123,11 +123,17 @@ export default function MobileShell() {
               {notif.data.length === 0 && <div style={{ padding: 14, fontSize: 12, color: 'var(--text-faint)' }}>Tidak ada notifikasi.</div>}
               {notif.data.map((n) => {
                 const refreshNotif = () => api.get('/api/notifications').then(setNotif).catch(() => {});
-                const go = () => { refreshNotif(); setOpenNotif(false); if (n.link) navigate(n.link); };
-                const klikNotif = () => { if (!n.is_read) api.put(`/api/notifications/${n.id}/read`).catch(() => {}).finally(go); else go(); };
+                const klikNotif = () => {
+                  setOpenNotif(false);
+                  if (!n.is_read) api.put(`/api/notifications/${n.id}/read`).catch(() => {}).finally(refreshNotif);
+                  else refreshNotif();
+                  if (n.link) navigate(n.link);
+                };
                 return (
-                  <div key={n.id} className={`notif-item${n.is_read ? '' : ' unread'}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-                    <div onClick={klikNotif} style={{ flex: 1, minWidth: 0 }}>
+                  <div key={n.id} className={`notif-item${n.is_read ? '' : ' unread'}`} onClick={klikNotif} role="button" tabIndex={0}
+                    onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); klikNotif(); } }}
+                    style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <strong>{n.judul}</strong>
                       <span>{n.pesan}</span>
                       <div className="faint" style={{ fontSize: 10, marginTop: 3 }}>{notifTime(n.created_at)}</div>

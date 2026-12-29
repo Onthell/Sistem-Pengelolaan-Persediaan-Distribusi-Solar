@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useData, fmtNum } from '../../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
 import { StatusBadge, STATUS_LABEL } from '../../../components/ui/Badge';
@@ -6,6 +6,8 @@ import { Icon } from '../../../components/ui/Icon';
 import { exportCSV, exportXLSX } from '../../../lib/export';
 import { api } from '../../../api/client';
 import { useAuth } from '../../../context/AuthContext';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 
 const fmtTgl = (v) => {
   if (!v) return '—';
@@ -88,8 +90,6 @@ export default function Laporan() {
   const [tangkiId, setTangkiId] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [q, setQ] = useState('');
-  const [page, setPage] = useState(1);
-  const pageSize = 100;
   const { data: tangkiData } = useData('/api/master/tangki');
   const tangkis = tangkiData?.data || [];
   const t = TYPES.find((x) => x.key === type);
@@ -105,15 +105,14 @@ export default function Laporan() {
 
   const ringkasan = data?.ringkasan || {};
   const rows = data?.data || [];
-  const totalRows = rows.length;
-  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pageRows = rows.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const { paged: pageRows, pagerProps } = usePagination(rows, {
+    perPage: 25,
+    resetKey: `${type}|${awal}|${akhir}|${tangkiId}|${statusFilter}|${q}`,
+  });
 
   const cellText = (c, r) => (c.export ? c.export(r) : r[c.key] == null ? '' : r[c.key]);
 
   const [selected, setSelected] = useState(null);
-  useEffect(() => { setPage(1); }, [type, awal, akhir, tangkiId, statusFilter, q]);
 
   const catatLaporan = (aksi) => {
     api.post('/api/audit/laporan', {
@@ -207,6 +206,7 @@ export default function Laporan() {
                    <tr key={i} style={{ cursor: "pointer" }} onClick={() => setSelected(r)}>{(t.displayCols || t.cols).map((c) => <td key={c.key}>{c.render ? c.render(r) : (r[c.key] ?? '-')}</td>)}</tr>
                 ))}</tbody>
               </table></div>
+              <div className="no-print"><Pagination {...pagerProps} label="data" /></div>
             </div>
           )}
           <div className="print-signature" style={{ marginTop: 28 }}>

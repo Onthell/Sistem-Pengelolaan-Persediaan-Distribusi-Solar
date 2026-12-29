@@ -3,11 +3,14 @@ import { useData, fmtNum, fmtDate } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function JettyRiwayat() {
   const { data, loading } = useData('/api/loading');
   const [detail, setDetail] = useState(null);
   const selesai = (data?.data || []).filter((l) => l.status === 'selesai').slice(0, 20);
+  const riwayatPager = usePagination(selesai, { perPage: 25 });
 
   return (
     <div>
@@ -17,7 +20,7 @@ export default function JettyRiwayat() {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tangki</th><th>Diminta</th><th>Aktual</th><th>Truk</th><th>Selesai</th><th>Status</th></tr></thead>
-              <tbody>{selesai.map((l) => (
+              <tbody>{riwayatPager.paged.map((l) => (
                 <tr key={l.id}>
                   <td><button type="button" className="link-num mono" onClick={() => setDetail(l)}>{l.spj_nomor}</button></td>
                   <td>{l.customer}</td>
@@ -29,7 +32,7 @@ export default function JettyRiwayat() {
             </table></div>
           </div>
           <div className="mobile-cards">
-            {selesai.map((l) => (
+            {riwayatPager.paged.map((l) => (
               <div key={l.id} className="mobile-card">
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
@@ -47,6 +50,7 @@ export default function JettyRiwayat() {
               </div>
             ))}
           </div>
+          <Pagination {...riwayatPager.pagerProps} label="riwayat" />
         </div>
       )}
 

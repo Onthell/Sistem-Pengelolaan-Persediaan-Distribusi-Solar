@@ -3,15 +3,18 @@ import { useData, fmtNum, fmtDate } from '../../hooks/useData';
 import { PageHead, KpiCard, Spinner, EmptyState } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function JettyDashboard() {
   const { data, loading } = useData('/api/dashboard/jetty');
   const [detail, setDetail] = useState(null);
+  const antrian = data?.antrian || [];
+  const antrianPager = usePagination(antrian, { perPage: 10 });
 
   if (loading) return <Spinner />;
   if (!data) return <EmptyState title="Gagal memuat dashboard" />;
 
-  const antrian = data.antrian || [];
   const menunggu = antrian.filter((a) => a.status === 'menunggu').length;
   const proses = antrian.filter((a) => a.status === 'proses').length;
   const selesai = antrian.filter((a) => a.status === 'selesai').length;
@@ -31,7 +34,7 @@ export default function JettyDashboard() {
         {!antrian.length ? <EmptyState title="Belum ada antrian" /> : (
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Tangki</th><th>Volume</th><th>Tanggal</th><th>Status</th></tr></thead>
-            <tbody>{antrian.map((a) => (
+            <tbody>{antrianPager.paged.map((a) => (
               <tr key={a.id}>
                 <td><button type="button" className="link-num mono" onClick={() => setDetail(a)}>{a.spj_nomor}</button></td>
                 <td>{a.customer}</td>
@@ -41,6 +44,7 @@ export default function JettyDashboard() {
             ))}</tbody>
           </table></div>
         )}
+        <Pagination {...antrianPager.pagerProps} perPageOptions={[10, 25, 50, 100]} label="antrian" />
       </div>
 
       {detail && (

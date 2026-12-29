@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useData, fmtNum, fmtDate, fmtDateTime, fmtListPlus } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../api/client';
 import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
@@ -118,6 +120,7 @@ export default function PengirimanBerjalan() {
   const { data, loading, refresh } = useData(`/api/pengiriman?status=${status}`, [status]);
 
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps } = usePagination(rows, { perPage: 25, resetKey: status });
 
   return (
     <div>
@@ -139,7 +142,7 @@ export default function PengirimanBerjalan() {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>SPJ</th><th>Pelanggan</th><th>Lokasi</th><th>Supir</th><th>Truk</th><th>Jenis</th><th>Perintah</th><th>Diterima</th><th>Status</th><th>Tiba</th></tr></thead>
-              <tbody>{rows.map((d) => (
+              <tbody>{pagedRows.map((d) => (
                 <tr key={d.id}>
                   <td><Link to={`/admin/pengiriman/${d.id}`}><strong className="mono">{d.spj_nomor}</strong></Link></td>
                   <td title={d.customer || ''}>{d.customer}</td>
@@ -156,7 +159,7 @@ export default function PengirimanBerjalan() {
             </table></div>
           </div>
           <div className="mobile-cards">
-            {rows.map((d) => {
+            {pagedRows.map((d) => {
               const sp = fmtListPlus(d.is_self_pickup ? 'Ambil sendiri' : d.supir);
               const tp = fmtListPlus(d.truk_plat);
               return (
@@ -178,6 +181,7 @@ export default function PengirimanBerjalan() {
               );
             })}
           </div>
+          <Pagination {...pagerProps} label="pengiriman" />
         </div>
       )}
 

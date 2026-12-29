@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useData, useMutate, fmtNum, fmtDate } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
 import Timeline from '../../../components/ui/Timeline';
@@ -41,6 +43,7 @@ export default function SolarMasuk() {
   const [supplierActive, setSupplierActive] = useState(0);
 
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps } = usePagination(rows, { perPage: 25, resetKey: tab });
   const suppliers = (suppliersData?.data || []).filter((s) => s.is_active !== false);
   const jenis = jenisData?.data || [];
   const tangki = tangkiData?.data || [];
@@ -203,7 +206,7 @@ export default function SolarMasuk() {
           <div className="card desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier / Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Petugas</th><th>Status</th></tr></thead>
-              <tbody>{rows.map((p) => (
+              <tbody>{pagedRows.map((p) => (
                 <tr key={p.id}>
                   <td><strong className="mono"><button type="button" className="link-num" onClick={() => { setDetail(p); setTolakAlasan(''); setBatalAlasan(''); setAlert(null); }}>{p.nomor}</button></strong></td>
                   <td>{fmtDate(p.tanggal)}</td>
@@ -224,7 +227,7 @@ export default function SolarMasuk() {
           </div>
 
           <div className="mobile-cards">
-            {rows.map((p) => (
+            {pagedRows.map((p) => (
               <div key={p.id} className="mobile-card">
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
@@ -245,6 +248,7 @@ export default function SolarMasuk() {
               </div>
             ))}
           </div>
+          <Pagination {...pagerProps} label="penerimaan" />
         </>
           )}
         </>

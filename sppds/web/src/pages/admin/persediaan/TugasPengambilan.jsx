@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useData, useMutate, fmtNum, fmtDate } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { api } from '../../../api/client';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
@@ -188,6 +190,7 @@ export default function TugasPengambilanAdmin({ embedded = false, autoOpenCreate
     if (va > vb) return sortDir === 'asc' ? 1 : -1;
     return 0;
   });
+  const { paged: pagedRows, pagerProps } = usePagination(sortedRows, { perPage: 25, resetKey: `${sortKey}|${sortDir}` });
   const save = async (e) => {
     e.preventDefault();
     // Resolve supplier_id dari teks
@@ -313,7 +316,7 @@ export default function TugasPengambilanAdmin({ embedded = false, autoOpenCreate
               <th style={{ cursor: 'pointer' }} onClick={() => toggleSort('tanggal_tugas')}>Tanggal{sortIndicator('tanggal_tugas')}</th>
               <th>Ditugaskan</th><th>Unit</th><th>Supplier</th><th>Jenis</th><th>Tangki Tujuan</th><th>Rencana</th><th>Status</th>
             </tr></thead>
-            <tbody>{sortedRows.map(t => (
+            <tbody>{pagedRows.map(t => (
               <tr key={t.id}>
                 <td className="mono"><button type="button" className="link-num" onClick={() => setDetailId(t.id)}>{t.nomor}</button></td>
                 <td>{fmtDate(t.tanggal_tugas)}</td>
@@ -331,6 +334,7 @@ export default function TugasPengambilanAdmin({ embedded = false, autoOpenCreate
               </tr>
             ))}</tbody>
           </table></div>
+          <Pagination {...pagerProps} label="tugas" />
         </div>
       )}
 

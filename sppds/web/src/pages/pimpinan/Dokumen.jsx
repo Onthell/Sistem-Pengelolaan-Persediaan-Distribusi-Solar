@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useData, fmtNum, fmtDate } from '../../hooks/useData';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common';
 import { Icon } from '../../components/ui/Icon';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -43,6 +45,10 @@ export default function Dokumen() {
   const q = `/api/dokumen?${params.toString()}`;
   const { data, loading, error } = useData(q, [jenis, refType, awal, akhir, search]);
   const rows = data?.data || [];
+  const { paged, pagerProps } = usePagination(rows, {
+    perPage: 25,
+    resetKey: `${jenis}|${refType}|${awal}|${akhir}|${search}`,
+  });
 
   const ringkasan = {
     total: rows.length,
@@ -116,7 +122,7 @@ export default function Dokumen() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
+                  {paged.map((r) => (
                     <tr key={`${r.ref_type}-${r.ref_id}-${r.jenis_dokumen}`}>
                       <td className="faint" style={{ fontSize: 11 }}>{fmtDate(r.tgl)}</td>
                       <td><span className="badge badge-info" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{JENIS_LABEL[r.jenis_dokumen] || r.jenis_dokumen}</span></td>
@@ -132,6 +138,7 @@ export default function Dokumen() {
                   ))}
                 </tbody>
               </table></div>
+              <Pagination {...pagerProps} label="dokumen" />
             </div>
           )}
         </>

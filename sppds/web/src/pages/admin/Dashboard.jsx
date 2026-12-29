@@ -4,6 +4,8 @@ import { useLebarElemen } from '../../hooks/useLebarElemen';
 import { PageHead, KpiCard, Spinner, EmptyState } from '../../components/ui/common';
 import { TankCard } from '../../components/ui/TankCard';
 import { StatusBadge } from '../../components/ui/Badge';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 import { Link } from 'react-router-dom';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -14,6 +16,10 @@ export default function AdminDashboard() {
   const [range, setRange] = useState('day');
   const { data: chart, refresh: refreshChart } = useData(`/api/dashboard/chart?range=${range}`, [range]);
   const [chartRef, chartWidth] = useLebarElemen([loading]);
+  const pengirimanRows = data?.pengirimanBerjalan || [];
+  const permintaanRows = data?.permintaanTerbaru || [];
+  const aktivitasRows = data?.aktivitasTerbaru || [];
+  const { paged: pagedPengiriman, pagerProps: pengirimanPagerProps } = usePagination(pengirimanRows, { perPage: 10, resetKey: 'pengiriman' });
 
   if (loading) return <Spinner />;
   if (!data) return <EmptyState title="Gagal memuat dashboard" />;
@@ -84,7 +90,7 @@ export default function AdminDashboard() {
                 <table className="data-table">
                   <thead><tr><th>SPJ</th><th>Truk</th><th>Supir</th><th>Pelanggan</th><th>Tujuan</th></tr></thead>
                   <tbody>
-                    {data.pengirimanBerjalan.map((p) => (
+                    {pagedPengiriman.map((p) => (
                       <tr key={p.id}>
                         <td className="mono">{p.spj_nomor}</td>
                         <td>{p.truk}</td><td>{p.supir}</td><td>{p.customer}</td><td>{p.tujuan || '—'}</td>
@@ -94,6 +100,7 @@ export default function AdminDashboard() {
                 </table>
               </div>
             )}
+            <Pagination {...pengirimanPagerProps} perPageOptions={[10, 25, 50, 100]} label="pengiriman" />
           </div>
         </div>
 
@@ -102,7 +109,7 @@ export default function AdminDashboard() {
             <div className="card-head"><div><h3>Permintaan Terbaru</h3><div className="desc">5 permintaan terakhir</div></div></div>
             {!data.permintaanTerbaru?.length ? <EmptyState title="Belum ada permintaan" /> : (
               <div>
-                {data.permintaanTerbaru.map((p) => (
+                {permintaanRows.map((p) => (
                   <div key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 0', borderBottom: '1px solid var(--border)' }}>
                     <div>
                       <div className="mono" style={{ fontSize: 12, fontWeight: 600 }}>{p.nomor}</div>
@@ -119,7 +126,7 @@ export default function AdminDashboard() {
             <div className="card-head"><div><h3>Aktivitas Terbaru</h3></div></div>
             {!data.aktivitasTerbaru?.length ? <EmptyState title="Belum ada aktivitas" /> : (
               <div className="timeline">
-                {data.aktivitasTerbaru.map((a, i) => (
+                {aktivitasRows.map((a, i) => (
                   <div className="tl-item" key={i}>
                     <div className="t">{a.deskripsi}</div>
                     <div className="d">{a.tipe} · {fmtDate(a.waktu)}</div>

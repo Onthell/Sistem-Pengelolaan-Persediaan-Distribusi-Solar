@@ -654,9 +654,9 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
       if (!x.supir_id) continue;
       await client.query(
         `INSERT INTO notifications (user_id, judul, pesan, link)
-         SELECT user_id, 'SPJ ditugaskan', 'Anda mendapat tugas SPJ ' || $2 || '. Silakan cek SPJ dan pilih kernet pendamping bila diperlukan.', '/supir/dashboard'
+         SELECT user_id, 'SPJ ditugaskan', 'Anda mendapat tugas SPJ ' || $2 || '. Silakan cek SPJ dan pilih kernet pendamping bila diperlukan.', '/supir/dashboard?spj=' || $3::text
            FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
-        [x.supir_id, nomor]
+        [x.supir_id, nomor, rows[0].id]
       );
     }
     // Notifikasi jadwal pengiriman ke admin
@@ -830,16 +830,16 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
       if (oldSupirIds.has(sid)) continue;
       await client.query(
         `INSERT INTO notifications (user_id, judul, pesan, link)
-         SELECT user_id, 'SPJ ditugaskan', 'Anda mendapat tugas SPJ ' || $2 || ' (jadwal diperbarui).', '/supir/tugas'
+         SELECT user_id, 'SPJ ditugaskan', 'Anda mendapat tugas SPJ ' || $2 || ' (jadwal diperbarui).', '/supir/dashboard?spj=' || $3::text
            FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
-        [sid, s.nomor]
+        [sid, s.nomor, s.id]
       );
     }
     for (const sid of oldSupirIds) {
       if (newSupirIds.has(sid)) continue;
       await client.query(
         `INSERT INTO notifications (user_id, judul, pesan, link)
-         SELECT user_id, 'Penugasan SPJ dilepas', 'Penugasan Anda pada SPJ ' || $2 || ' telah dilepas oleh admin.', '/supir/tugas'
+         SELECT user_id, 'Penugasan SPJ dilepas', 'Penugasan Anda pada SPJ ' || $2 || ' telah dilepas oleh admin.', '/supir/dashboard'
            FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
         [sid, s.nomor]
       );
@@ -1025,9 +1025,9 @@ router.put('/:id/batal', requireRole('admin'), async (req, res, next) => {
     }
     await client.query(
       `INSERT INTO notifications (user_id, judul, pesan, link)
-       SELECT user_id, 'SPJ dibatalkan', 'SPJ ' || $2 || ' telah dibatalkan oleh admin: ' || $3, '/supir/tugas'
+       SELECT user_id, 'SPJ dibatalkan', 'SPJ ' || $2 || ' telah dibatalkan oleh admin: ' || $3, '/supir/dashboard?spj=' || $4::text
          FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
-      [s.supir_id, s.nomor, alasan]
+      [s.supir_id, s.nomor, alasan, s.id]
     );
     await client.query('COMMIT');
     await logAudit({ tipe: 'transaksi', aksi: 'status', target: `SPJ — ${s.nomor || s.id}`, req,

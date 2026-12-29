@@ -44,16 +44,85 @@ router.get('/monitoring/armada', viewer, async (req, res, next) => {
       SELECT t.id, t.kode_truk, t.nomor_polisi, t.kapasitas, t.status AS truk_status,
               (SELECT COUNT(DISTINCT k.id) FROM spj k JOIN spj_truk st ON st.spj_id = k.id WHERE st.truk_id = t.id AND k.status NOT IN ('draft','dibatalkan'))::int AS total_spj,
               (SELECT COALESCE(SUM(k.jumlah_perintah),0) FROM spj k JOIN spj_truk st ON st.spj_id = k.id WHERE st.truk_id = t.id AND k.status NOT IN ('draft','dibatalkan')) AS total_volume,
-              (SELECT k.status FROM spj k JOIN spj_truk st ON st.spj_id = k.id WHERE st.truk_id = t.id AND k.status <> 'draft' ORDER BY k.created_at DESC, k.id DESC LIMIT 1) AS spj_kini,
-              COALESCE(
-                (SELECT sup.nama FROM spj k JOIN spj_truk st ON st.spj_id = k.id JOIN supir sup ON sup.id = st.supir_id
-                  WHERE st.truk_id = t.id AND k.status <> 'draft' ORDER BY k.created_at DESC, k.id DESC LIMIT 1),
-                (SELECT sup.nama FROM supir sup WHERE sup.id = t.supir_tetap_id)
-              ) AS supir
+              (SELECT k.status FROM spj k JOIN spj_truk st ON st.spj_id = k.id WHERE st.truk_id = t.id AND k.status <> 'draft' ORDER BY k.created_at DESC, k.id DESC LIMIT 1) AS spj_kini
         FROM truk t
        WHERE t.is_active
        ORDER BY t.kode_truk NULLS LAST, t.nomor_polisi`);
     res.json({ data: rows });
+  } catch (e) { next(e); }
+});
+
+/** Riwayat No. SPJ yang pernah diterima satu truk (seluruh periode, kecuali draft). */
+router.get('/monitoring/armada/riwayat', viewer, async (req, res, next) => {
+  try {
+    const UUID_RE_T = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const id = String(req.query.id || req.query.truk_id || '').trim();
+    if (!UUID_RE_T.test(id)) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'ID truk tidak valid.' });
+    }
+    const master = await db.query(
+      'SELECT id, kode_truk, nomor_polisi, kapasitas, status FROM truk WHERE id = $1', [id]
+    );
+    if (!master.rows[0]) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: 'Truk tidak ditemukan.' });
+    }
+    const perPageRaw = Number.parseInt(req.query.per_page, 10);
+    const pageRaw = Number.parseInt(req.query.page, 10);
+    const perPage = Number.isFinite(perPageRaw) ? Math.min(100, Math.max(5, perPageRaw)) : 10;
+    const countRes = await db.query(
+      `SELECT COUNT(*)::int AS total_tugas, COUNT(DISTINCT st.spj_id)::int AS total_spj
+         FROM spj_truk st
+         JOIN spj s ON s.id = st.spj_id
+        WHERE st.truk_id = $1 AND s.status <> 'draft'`, [id]
+    );
+    const totalTugas = countRes.rows[0]?.total_tugas || 0;
+    const totalSpj = countRes.rows[0]?.total_spj || 0;
+    const totalPages = Math.max(1, Math.ceil(totalTugas / perPage));
+    const page = Number.isFinite(pageRaw) ? Math.min(totalPages, Math.max(1, pageRaw)) : 1;
+    const { rows } = await db.query(`
+      SELECT st.id AS spj_truk_id, st.spj_id, st.truk_id, st.supir_id, st.kernet_id,
+             st.kernet_usulan_id, st.kernet_dipilih_at,
+             st.kernet_bukti_keberangkatan_url, st.kernet_bukti_at,
+             s.nomor, s.tanggal_pengiriman, s.jam_mulai, s.status AS spj_status,
+             c.nama AS customer, COALESCE(lc.nama, s.alamat) AS tujuan,
+             t.nomor_polisi, t.kode_truk AS truk_kode,
+             sp2.nama AS supir, sp2.telepon AS supir_telepon,
+             k.nama AS kernet, k.telepon AS kernet_telepon,
+             ku.nama AS kernet_usulan,
+             COALESCE(d.status::text, 'belum_berangkat') AS pengiriman_status,
+             d.waktu_berangkat, d.waktu_tiba
+        FROM spj_truk st
+        JOIN spj s ON s.id = st.spj_id
+        LEFT JOIN truk t ON t.id = st.truk_id
+        LEFT JOIN supir sp2 ON sp2.id = st.supir_id
+        LEFT JOIN kernet k ON k.id = st.kernet_id
+        LEFT JOIN kernet ku ON ku.id = st.kernet_usulan_id
+        LEFT JOIN customers c ON c.id = s.customer_id
+        LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
+        LEFT JOIN LATERAL (
+          SELECT dr.status, dr.waktu_berangkat, dr.waktu_tiba
+            FROM pengiriman dr
+           WHERE dr.spj_id = s.id AND dr.status <> 'dibatalkan'
+           ORDER BY dr.created_at DESC
+           LIMIT 1
+        ) d ON true
+       WHERE st.truk_id = $1
+         AND s.status <> 'draft'
+       ORDER BY s.tanggal_pengiriman DESC, s.created_at DESC
+       LIMIT $2 OFFSET $3`, [id, perPage, (page - 1) * perPage]);
+    const data = rows.map((r) => {
+      const penanda = derivePenanda(r);
+      return { ...r, penanda, penanda_label: PENANDA_LABEL[penanda] || penanda };
+    });
+    res.json({
+      truk: master.rows[0],
+      total_spj: totalSpj,
+      total_tugas: totalTugas,
+      page,
+      per_page: perPage,
+      total_pages: totalPages,
+      data,
+    });
   } catch (e) { next(e); }
 });
 
@@ -714,14 +783,106 @@ router.get('/monitoring/supir-kernet', viewer, async (req, res, next) => {
       else spjList = spjList.filter((s) => s.truk.some((t) => t.penanda === statusFilter) || s.penanda_utama === statusFilter);
     }
 
+    const spjTotal = spjList.length;
+    const perPageRaw = Number.parseInt(req.query.per_page, 10);
+    const pageRaw = Number.parseInt(req.query.page, 10);
+    const perPage = Number.isFinite(perPageRaw) ? Math.min(100, Math.max(10, perPageRaw)) : 25;
+    const totalPages = Math.max(1, Math.ceil(spjTotal / perPage));
+    const page = Number.isFinite(pageRaw) ? Math.min(totalPages, Math.max(1, pageRaw)) : 1;
+    const spjPage = spjList.slice((page - 1) * perPage, page * perPage);
+
     res.json({
       periode: { dari, sampai },
       ringkasan,
       penanda_options: Object.entries(PENANDA_LABEL).map(([value, label]) => ({ value, label })),
       supir,
       kernet,
-      spj: spjList,
-      total_spj: spjList.length,
+      spj: spjPage,
+      total_spj: spjTotal,
+      spj_page: page,
+      spj_per_page: perPage,
+      spj_total_pages: totalPages,
+    });
+  } catch (e) { next(e); }
+});
+
+/** Riwayat No. SPJ yang pernah diterima seorang supir / kernet (seluruh periode). */
+router.get('/monitoring/supir-kernet/riwayat', viewer, async (req, res, next) => {
+  try {
+    const UUID_RE_S = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const tipe = String(req.query.tipe || '').trim().toLowerCase();
+    const id = String(req.query.id || '').trim();
+    if (!['supir', 'kernet'].includes(tipe)) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'Tipe harus supir atau kernet.' });
+    }
+    if (!UUID_RE_S.test(id)) {
+      return res.status(400).json({ error: 'VALIDATION', message: 'ID tidak valid.' });
+    }
+    const master = tipe === 'supir'
+      ? await db.query('SELECT id, nama, telepon FROM supir WHERE id = $1', [id])
+      : await db.query('SELECT id, nama, telepon FROM kernet WHERE id = $1', [id]);
+    if (!master.rows[0]) {
+      return res.status(404).json({ error: 'NOT_FOUND', message: tipe === 'supir' ? 'Supir tidak ditemukan.' : 'Kernet tidak ditemukan.' });
+    }
+    const kolom = tipe === 'supir' ? 'st.supir_id' : 'st.kernet_id';
+    const perPageRaw = Number.parseInt(req.query.per_page, 10);
+    const pageRaw = Number.parseInt(req.query.page, 10);
+    const perPage = Number.isFinite(perPageRaw) ? Math.min(100, Math.max(5, perPageRaw)) : 10;
+    const countRes = await db.query(
+      `SELECT COUNT(*)::int AS total_tugas, COUNT(DISTINCT st.spj_id)::int AS total_spj
+         FROM spj_truk st
+         JOIN spj s ON s.id = st.spj_id
+        WHERE ${kolom} = $1 AND s.status <> 'draft'`, [id]
+    );
+    const totalTugas = countRes.rows[0]?.total_tugas || 0;
+    const totalSpj = countRes.rows[0]?.total_spj || 0;
+    const totalPages = Math.max(1, Math.ceil(totalTugas / perPage));
+    const page = Number.isFinite(pageRaw) ? Math.min(totalPages, Math.max(1, pageRaw)) : 1;
+    const { rows } = await db.query(`
+      SELECT st.id AS spj_truk_id, st.spj_id, st.truk_id, st.supir_id, st.kernet_id,
+             st.kernet_usulan_id, st.kernet_dipilih_at,
+             st.kernet_bukti_keberangkatan_url, st.kernet_bukti_at,
+             s.nomor, s.tanggal_pengiriman, s.jam_mulai, s.status AS spj_status,
+             c.nama AS customer, COALESCE(lc.nama, s.alamat) AS tujuan,
+             t.nomor_polisi, t.kode_truk AS truk_kode,
+             sp2.nama AS supir, sp2.telepon AS supir_telepon,
+             k.nama AS kernet, k.telepon AS kernet_telepon,
+             ku.nama AS kernet_usulan,
+             COALESCE(d.status::text, 'belum_berangkat') AS pengiriman_status,
+             d.waktu_berangkat, d.waktu_tiba
+        FROM spj_truk st
+        JOIN spj s ON s.id = st.spj_id
+        LEFT JOIN truk t ON t.id = st.truk_id
+        LEFT JOIN supir sp2 ON sp2.id = st.supir_id
+        LEFT JOIN kernet k ON k.id = st.kernet_id
+        LEFT JOIN kernet ku ON ku.id = st.kernet_usulan_id
+        LEFT JOIN customers c ON c.id = s.customer_id
+        LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
+        LEFT JOIN LATERAL (
+          SELECT dr.status, dr.waktu_berangkat, dr.waktu_tiba
+            FROM pengiriman dr
+           WHERE dr.spj_id = s.id AND dr.status <> 'dibatalkan'
+           ORDER BY dr.created_at DESC
+           LIMIT 1
+        ) d ON true
+       WHERE ${kolom} = $1
+         AND s.status <> 'draft'
+       ORDER BY s.tanggal_pengiriman DESC, s.created_at DESC, t.nomor_polisi
+       LIMIT $2 OFFSET $3`, [id, perPage, (page - 1) * perPage]);
+    const data = rows.map((r) => {
+      const penanda = derivePenanda(r);
+      return { ...r, penanda, penanda_label: PENANDA_LABEL[penanda] || penanda };
+    });
+    res.json({
+      tipe, id,
+      nama: master.rows[0].nama,
+      telepon: master.rows[0].telepon || null,
+      total_spj: totalSpj,
+      total_tugas: totalTugas,
+      page,
+      per_page: perPage,
+      total_pages: totalPages,
+      data,
     });
   } catch (e) { next(e); }
 });

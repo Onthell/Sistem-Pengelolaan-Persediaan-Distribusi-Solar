@@ -7,6 +7,8 @@ import BuktiPreview from '../../components/ui/BuktiPreview';
 import BuktiUpload from '../../components/ui/BuktiUpload';
 import { api } from '../../api/client';
 import { useMutate } from '../../hooks/useData';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function KaptenRiwayat() {
   const { data, loading, refresh } = useData('/api/penerimaan');
@@ -15,6 +17,7 @@ export default function KaptenRiwayat() {
   const [alert, setAlert] = useState(null);
   const [uploadingBukti, setUploadingBukti] = useState(false);
   const riwayat = (data?.data || []).filter((p) => ['tervalidasi', 'ditolak'].includes(p.status));
+  const riwayatPager = usePagination(riwayat, { perPage: 25 });
 
   const openDetail = async (p) => {
     setDetail(p);
@@ -43,7 +46,7 @@ export default function KaptenRiwayat() {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Status</th><th>Keterangan</th></tr></thead>
-              <tbody>{riwayat.map((p) => (
+              <tbody>{riwayatPager.paged.map((p) => (
                 <tr key={p.id}>
                   <td><button type="button" className="link-num mono" onClick={() => openDetail(p)}>{p.nomor}</button></td><td>{fmtDate(p.tanggal)}</td><td>{p.supplier}</td>
                   <td>{p.jenis_solar}</td><td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
@@ -54,7 +57,7 @@ export default function KaptenRiwayat() {
             </table></div>
           </div>
           <div className="mobile-cards">
-            {riwayat.map((p) => (
+            {riwayatPager.paged.map((p) => (
               <div key={p.id} className="mobile-card">
                 <div className="mobile-card-head">
                   <div style={{ minWidth: 0 }}>
@@ -72,6 +75,7 @@ export default function KaptenRiwayat() {
               </div>
             ))}
           </div>
+          <Pagination {...riwayatPager.pagerProps} label="riwayat" />
         </div>
       )}
 

@@ -4,6 +4,8 @@ import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/com
 import { StatusBadge } from '../../../components/ui/Badge';
 import { Icon } from '../../../components/ui/Icon';
 import { usePerm } from '../../../context/PermContext';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import * as XLSX from 'xlsx';
 
 export default function MasterJettyTangki() {
@@ -28,6 +30,8 @@ export default function MasterJettyTangki() {
   const jetties = jettiesData?.data || [];
   const tanks = tangkiData?.data || [];
   const jenisList = useData('/api/master/jenis-solar').data?.data || [];
+  const { paged: pagedJetties, pagerProps: jettyPagerProps } = usePagination(jetties, { perPage: 25, resetKey: tab });
+  const { paged: pagedTanks, pagerProps: tankPagerProps } = usePagination(tanks, { perPage: 25, resetKey: tab });
 
   const saveJetty = async (e) => {
     e.preventDefault();
@@ -162,12 +166,13 @@ export default function MasterJettyTangki() {
             <div className="card">
               <div className="table-wrap"><table className="data-table">
                 <thead><tr><th>Nama</th><th>Lokasi</th><th>Jumlah Tangki</th><th>Status</th><th>Aksi</th></tr></thead>
-                <tbody>{jetties.map((j) => (
+                <tbody>{pagedJetties.map((j) => (
                   <tr key={j.id}><td><strong>{j.nama}</strong></td><td>{j.lokasi || '—'}</td><td>{j.jumlah_tangki ?? 0}</td>
                     <td><StatusBadge status={j.is_active ? 'normal' : 'kosong'} /></td>
                     <td>{canEdit && <button className="btn btn-secondary btn-sm" onClick={() => startEditJetty(j)}><Icon name="eye" size={12} />Edit</button>}</td></tr>
                 ))}</tbody>
               </table></div>
+              <Pagination {...jettyPagerProps} label="jetty" />
             </div>
           )}
         </div>
@@ -208,7 +213,7 @@ export default function MasterJettyTangki() {
             <div className="card">
               <div className="table-wrap"><table className="data-table">
                 <thead><tr><th>Kode</th><th>Jetty</th><th>Jenis</th><th>Kapasitas</th><th>Stok</th><th>Min</th><th>Status</th><th>Aksi</th></tr></thead>
-                <tbody>{tanks.map((t) => (
+                <tbody>{pagedTanks.map((t) => (
                   <tr key={t.id}>
                     <td className="mono" style={{ fontWeight: 700 }}>{t.kode}</td>
                     <td>{t.jetty || '—'}</td><td>{t.jenis_solar || '—'}</td>
@@ -218,6 +223,7 @@ export default function MasterJettyTangki() {
                   </tr>
                 ))}</tbody>
               </table></div>
+              <Pagination {...tankPagerProps} label="tangki" />
             </div>
           )}
         </div>

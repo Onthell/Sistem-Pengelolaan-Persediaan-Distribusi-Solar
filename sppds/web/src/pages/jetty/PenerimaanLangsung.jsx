@@ -6,6 +6,8 @@ import { PageHead, Spinner, EmptyState, Alert, Field } from '../../components/ui
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
 import { useAuth } from '../../context/AuthContext';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function JettyPenerimaanLangsung() {
   const { data: jenisData, refresh: jenisRefresh } = useData('/api/master/jenis-solar');
@@ -16,6 +18,7 @@ export default function JettyPenerimaanLangsung() {
   const jenis = Array.isArray(jenisData) ? jenisData : (jenisData?.data || []);
   const tangki = Array.isArray(tangkiData) ? tangkiData : (tangkiData?.data || []);
   const history = (histData?.data || []).filter((p) => p.sumber_penerimaan === 'sumber_tidak_resmi');
+  const historyPager = usePagination(history, { perPage: 25 });
   const [form, setForm] = useState({ tanggal: new Date().toISOString().slice(0,10), asal_kapal: '', nama_pemilik_kapal: '', jenis_solar_id: '', tangki_id: '', jumlah: '', nomor_dokumen: '', keterangan: '' });
   const [jenisText, setJenisText] = useState('');
   const [showOptional, setShowOptional] = useState(false);
@@ -127,7 +130,7 @@ export default function JettyPenerimaanLangsung() {
           {histLoading ? <Spinner /> : !history.length ? <EmptyState title="Belum ada riwayat penerimaan langsung" /> : (
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Tanggal</th><th>Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Dicatat Oleh</th><th>Status</th><th>Aksi</th></tr></thead>
-              <tbody>{history.map((p) => {
+              <tbody>{historyPager.paged.map((p) => {
                 const canCancel = p.status === 'menunggu_validasi_admin' && String(p.dicatat_oleh_jetty_id) === String(user?.id);
                 return (
                   <tr key={p.id}>
@@ -149,6 +152,7 @@ export default function JettyPenerimaanLangsung() {
               })}</tbody>
             </table></div>
           )}
+          <Pagination {...historyPager.pagerProps} label="riwayat" />
         </div>
       </div>
 

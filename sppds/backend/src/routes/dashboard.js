@@ -305,13 +305,15 @@ router.get('/kernet', requireRole('kernet', 'admin', 'super_admin'), async (req,
         LEFT JOIN supir sp2 ON sp2.id = st.supir_id
         LEFT JOIN customers c ON c.id = s.customer_id
         LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
-       WHERE st.kernet_id = $1 AND s.status NOT IN ('selesai','dibatalkan')
-       ORDER BY s.tanggal_pengiriman ASC, s.created_at DESC
+       WHERE st.kernet_id = $1
+         AND s.status <> 'dibatalkan'
+         AND (s.status <> 'selesai' OR st.kernet_bukti_keberangkatan_url IS NULL)
+       ORDER BY (s.status = 'selesai') ASC, s.tanggal_pengiriman ASC, s.created_at DESC
        LIMIT 100`, [kid]);
     const { rows: cnt } = await db.query(`
       SELECT
-        COUNT(*) FILTER (WHERE s.status NOT IN ('selesai','dibatalkan'))::int AS aktif,
-        COUNT(*) FILTER (WHERE s.status NOT IN ('selesai','dibatalkan') AND st.kernet_bukti_keberangkatan_url IS NULL)::int AS belum_bukti,
+        COUNT(*) FILTER (WHERE s.status NOT IN ('selesai','dibatalkan') OR (s.status = 'selesai' AND st.kernet_bukti_keberangkatan_url IS NULL))::int AS aktif,
+        COUNT(*) FILTER (WHERE (s.status NOT IN ('selesai','dibatalkan') OR s.status = 'selesai') AND st.kernet_bukti_keberangkatan_url IS NULL)::int AS belum_bukti,
         COUNT(*) FILTER (WHERE s.status = 'selesai')::int AS selesai
         FROM spj_truk st JOIN spj s ON s.id = st.spj_id
        WHERE st.kernet_id = $1`, [kid]);

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useData, useMutate, fmtDate, fmtDateTime } from '../../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../../components/ui/common';
 import { Icon } from '../../../components/ui/Icon';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 
 const ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin Kantor' },
@@ -43,6 +45,8 @@ export default function MasterUser() {
 
   const users = data?.data || [];
   const filteredUsers = roleFilter ? users.filter((u) => u.role === roleFilter) : users;
+  const { paged: pagedUsers, pagerProps: userPagerProps } = usePagination(filteredUsers, { perPage: 25, resetKey: roleFilter });
+  const { paged: pagedSessions, pagerProps: sessionPagerProps } = usePagination(sessions, { perPage: 10, resetKey: sessUser?.id });
 
   const save = async (e) => {
     e.preventDefault();
@@ -109,7 +113,7 @@ export default function MasterUser() {
           </div>
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Telepon</th><th>Sesi Aktif</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
-            <tbody>{filteredUsers.map((u) => (
+            <tbody>{pagedUsers.map((u) => (
               <tr key={u.id}>
                 <td><strong className="mono">{u.username}</strong></td>
                 <td>{u.nama}</td>
@@ -131,6 +135,7 @@ export default function MasterUser() {
               </tr>
             ))}</tbody>
           </table></div>
+          <Pagination {...userPagerProps} label="akun" />
         </div>
       )}
 
@@ -192,7 +197,7 @@ export default function MasterUser() {
                   <table className="data-table">
                     <thead><tr><th>Perangkat</th><th>IP</th><th>Terakhir Aktif</th><th>Aksi</th></tr></thead>
                     <tbody>
-                      {sessions.map((s) => (
+                      {pagedSessions.map((s) => (
                         <tr key={s.id}>
                           <td>{s.user_agent || s.device_label || 'Browser'}</td>
                           <td className="mono">{s.ip_address || '-'}</td>
@@ -203,6 +208,9 @@ export default function MasterUser() {
                     </tbody>
                   </table>
                 </div>
+              )}
+              {sessions.length > 0 && !sessLoading && (
+                <Pagination {...sessionPagerProps} perPageOptions={[10, 25, 50, 100]} label="sesi" />
               )}
               <div className="modal-foot" style={{ margin: '16px -16px -16px', justifyContent: 'space-between' }}>
                 {sessions.length > 0 ? (

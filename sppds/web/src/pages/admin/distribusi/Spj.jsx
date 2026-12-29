@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { useData, useMutate, fmtNum, fmtDate, fmtDateTime, fmtListPlus } from '../../../hooks/useData';
+import usePagination from '../../../hooks/usePagination';
+import Pagination from '../../../components/ui/Pagination';
 import { api } from '../../../api/client';
 import { PageHead, Spinner, EmptyState, Alert, Field } from '../../../components/ui/common';
 import { StatusBadge } from '../../../components/ui/Badge';
@@ -315,6 +317,9 @@ export default function Spj() {
   const [printDoc, setPrintDoc] = useState(null);
 
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps: spjPagerProps } = usePagination(rows, { perPage: 25 });
+  const detailTrukRows = detail?.truk_list || [];
+  const { paged: pagedTruk, pagerProps: trukPagerProps } = usePagination(detailTrukRows, { perPage: 25, resetKey: detail?.id || '' });
 
   const isAdminRole = user?.role === 'admin';
   const detailTerminal = !!detail && ['selesai', 'dibatalkan', 'dalam_perjalanan', 'tiba'].includes(detail.status);
@@ -490,7 +495,7 @@ export default function Spj() {
           <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Permintaan</th><th>Pelanggan</th><th>Truk</th><th>Supir</th><th>Kernet</th><th>Jumlah</th><th>Tgl Kirim</th><th>Dibuat Oleh</th><th>Status</th></tr></thead>
-              <tbody>{rows.map((s) => (
+              <tbody>{pagedRows.map((s) => (
                 <tr key={s.id}>
                   <td><strong className="mono"><button type="button" className="link-num" onClick={() => openDetail(s)}>{s.nomor}</button></strong></td>
                   <td className="mono">{s.permintaan_nomor ? <button type="button" className="link-num" onClick={async () => { try { const r = await api.get(`/api/permintaan/${s.permintaan_id}`); setReqDetail(r); } catch { setReqDetail({ nomor: s.permintaan_nomor, _error: true }); } }}>{s.permintaan_nomor}</button> : '-'}</td>
@@ -510,7 +515,7 @@ export default function Spj() {
           </div>
 
           <div className="mobile-cards">
-            {rows.map((s) => {
+            {pagedRows.map((s) => {
               const truk = fmtListPlus(s.truk_plat);
               const supir = fmtListPlus(s.supir);
               return (
@@ -532,6 +537,7 @@ export default function Spj() {
               );
             })}
           </div>
+          <Pagination {...spjPagerProps} label="SPJ" />
         </div>
       )}
 
@@ -605,7 +611,7 @@ export default function Spj() {
                   <div className="table-wrap"><table className="data-table">
                     <thead><tr><th>Truk</th><th>Supir</th><th>Kernet Final</th><th>Usulan</th><th>Bukti Keberangkatan</th><th>Cetak Surat Tugas Kernet</th></tr></thead>
                     <tbody>
-                      {detail.truk_list.map((t, i) => (
+                      {pagedTruk.map((t, i) => (
                         <tr key={t.id || i}>
                           <td className="mono"><strong>{t.nomor_polisi || t.truk_id}</strong>{t.kode_truk ? <div className="faint" style={{ fontSize: 11 }}>{t.kode_truk} · {fmtNum(t.kapasitas)} L</div> : null}</td>
                           <td>{t.supir_nama || '—'}</td>
@@ -641,6 +647,7 @@ export default function Spj() {
                       ))}
                     </tbody>
                   </table></div>
+                  <Pagination {...trukPagerProps} label="armada" />
                   {!detail.truk_list.some((t) => t.kernet_id) && !detail.is_self_pickup && (
                     <div className="alert alert-info" style={{ marginTop: 8 }}>Supir belum memilih kernet final. Minta supir memilih kernet di Dashboard Supir sebelum mencetak Surat Tugas Kernet.</div>
                   )}

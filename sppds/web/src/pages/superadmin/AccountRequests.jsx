@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useData, useMutate, fmtDate } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common';
 import { Icon } from '../../components/ui/Icon';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 const ROLE_OPTIONS = [
   { value: 'admin', label: 'Admin Kantor' },
@@ -38,6 +40,7 @@ export default function AccountRequests() {
   const [form, setForm] = useState({});
 
   const rows = data?.data || [];
+  const { paged: pagedRows, pagerProps } = usePagination(rows, { perPage: 25, resetKey: `${status}|${search}` });
 
   const openReview = (row, nextMode) => {
     setSelected(row);
@@ -134,7 +137,7 @@ export default function AccountRequests() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => {
+                {pagedRows.map((r) => {
                   const st = STATUS_META[r.status] || { label: r.status, cls: 'badge-info' };
                   return (
                     <tr key={r.id}>
@@ -172,6 +175,7 @@ export default function AccountRequests() {
             </table>
           </div>
         )}
+        {!loading && rows.length > 0 && <Pagination {...pagerProps} label="permintaan" />}
       </div>
 
       {selected && mode && (

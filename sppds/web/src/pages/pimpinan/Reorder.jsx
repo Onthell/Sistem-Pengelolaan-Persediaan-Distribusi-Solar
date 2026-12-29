@@ -1,4 +1,6 @@
 import { useData, fmtNum } from '../../hooks/useData';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common';
 
 const STATUS_LABEL = {
@@ -15,6 +17,7 @@ const STATUS_TONE = {
 export default function Reorder() {
   const { data, loading, error } = useData('/api/reorder/saran');
   const rows = data?.data || [];
+  const { paged, pagerProps } = usePagination(rows, { perPage: 25 });
   const ringkasan = data?.ringkasan || {};
 
   return (
@@ -53,7 +56,7 @@ export default function Reorder() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => {
+                  {paged.map((r) => {
                     const selisih = Number(r.kapasitas || 0) - Number(r.stok_saat_ini || 0);
                     const warn = r.status_reorder !== 'aman';
                     return (
@@ -72,6 +75,7 @@ export default function Reorder() {
                   })}
                 </tbody>
               </table></div>
+              <Pagination {...pagerProps} label="tangki" />
             </div>
           )}
         </>

@@ -7,6 +7,8 @@ import { Icon } from '../../components/ui/Icon';
 import BuktiPreview from '../../components/ui/BuktiPreview';
 import BuktiUpload from '../../components/ui/BuktiUpload';
 import { api } from '../../api/client';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function KaptenDashboard() {
   const { data, loading, refresh } = useData('/api/dashboard/kapten');
@@ -74,11 +76,11 @@ export default function KaptenDashboard() {
     finally { setUploadingBukti(false); }
   };
 
+  const tugas = data?.tugas || [];
+  const riwayat = data?.riwayat || [];
+  const tugasPager = usePagination(tugas, { perPage: 10 });
   if (loading) return <Spinner />;
   if (!data) return <EmptyState title="Gagal memuat dashboard" />;
-
-  const tugas = data.tugas || [];
-  const riwayat = data.riwayat || [];
 
   return (
     <div>
@@ -96,7 +98,7 @@ export default function KaptenDashboard() {
         {!tugas.length ? <EmptyState title="Tidak ada tugas aktif" desc="Bagus, semua penerimaan sudah ditangani." /> : (
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Nomor</th><th>Supplier</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Status</th><th>Aksi</th></tr></thead>
-            <tbody>{tugas.map((p) => (
+            <tbody>{tugasPager.paged.map((p) => (
               <tr key={p.id}>
                 <td><button type="button" className="link-num mono" onClick={() => openDetail(p)}>{p.nomor}</button></td><td>{p.supplier}</td><td>{p.jenis_solar}</td>
                 <td className="mono">{p.tangki}</td><td>{fmtNum(p.jumlah)} L</td>
@@ -110,6 +112,7 @@ export default function KaptenDashboard() {
             ))}</tbody>
           </table></div>
         )}
+        <Pagination {...tugasPager.pagerProps} perPageOptions={[10, 25, 50, 100]} label="tugas" />
       </div>
 
       {confirming && (

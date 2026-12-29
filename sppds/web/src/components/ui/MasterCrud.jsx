@@ -3,6 +3,8 @@ import { useData, useMutate } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../ui/common';
 import { Icon } from '../ui/Icon';
 import { usePerm } from '../../context/PermContext';
+import usePagination from '../../hooks/usePagination';
+import Pagination from './Pagination';
 import * as XLSX from 'xlsx';
 
 /**
@@ -47,6 +49,7 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
     if (va > vb) return sortDir === 'asc' ? 1 : -1;
     return 0;
   }) : filtered;
+  const { paged: pagedRows, pagerProps } = usePagination(sortedRows, { perPage: 25, resetKey: `${q}|${sortKey}|${sortDir}` });
 
   function openAdd() {
     setEditing(null);
@@ -279,7 +282,7 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
             <table className="data-table">
               <thead><tr>{columns.map((c) => { const isSort = c.sortable === true || (c.sortable !== false && (c.key === 'kode' || c.key === 'nama' || String(c.key).startsWith('kode_') || String(c.key).includes('tanggal'))); return <th key={c.key} style={{ cursor: isSort ? 'pointer' : 'default' }} onClick={isSort ? () => toggleSort(c.key) : undefined}>{c.label}{sortKey === c.key && isSort ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}</th>; })}<th style={{ width: 90 }}>Aksi</th></tr></thead>
                <tbody>
-                 {sortedRows.map((row) => (
+                 {pagedRows.map((row) => (
                   <tr key={row.id}>
                     {columns.map((c) => { const val = c.render ? c.render(row) : row[c.key] ?? '-'; const title = !c.render && val !== '—' && (typeof val === 'string' || typeof val === 'number') ? String(val) : undefined; return <td key={c.key} title={title}>{val}</td>; })}
                     <td>
@@ -295,6 +298,7 @@ export default function MasterCrud({ title, subtitle, apiPath, columns, fields, 
               </tbody>
             </table>
           </div>
+          <Pagination {...pagerProps} label="data" />
         </div>
       )}
 

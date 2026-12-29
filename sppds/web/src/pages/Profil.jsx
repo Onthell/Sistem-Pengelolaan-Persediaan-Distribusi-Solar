@@ -3,6 +3,8 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../api/client';
 import { PageHead, Alert } from '../components/ui/common';
 import { Icon } from '../components/ui/Icon';
+import usePagination from '../hooks/usePagination';
+import Pagination from '../components/ui/Pagination';
 import { askAndSubscribePush, ensurePushSubscription } from '../lib/push';
 
 const ROLE_LABEL = {
@@ -67,6 +69,10 @@ export default function Profil() {
   const [deactOpen, setDeactOpen] = useState(false);
   const [deactPass, setDeactPass] = useState('');
   const [deactBusy, setDeactBusy] = useState(false);
+
+  const loginHistoryPager = usePagination(loginHistory, { perPage: 10, resetKey: tab });
+  const pushSubsPager = usePagination(pushSubs, { perPage: 25, resetKey: tab });
+  const sessionsPager = usePagination(sessions, { perPage: 25, resetKey: tab });
 
   useEffect(() => { applyPrefs(prefs); }, [prefs]);
   useEffect(() => {
@@ -292,17 +298,20 @@ export default function Profil() {
           <div className="card card-pad">
             <div className="card-head"><div><h3>Riwayat Login</h3><div className="desc">10 aktivitas login terakhir akun Anda</div></div></div>
             {!loginHistory.length ? <div className="faint" style={{ fontSize: 12 }}>Belum ada riwayat login.</div> : (
-              <div className="table-wrap"><table className="data-table">
-                <thead><tr><th>Waktu</th><th>Status</th><th>IP</th><th>Perangkat</th></tr></thead>
-                <tbody>{loginHistory.map((h) => (
-                  <tr key={h.id}>
-                    <td>{fmtDateTime(h.created_at)}</td>
-                    <td><span className={`badge ${h.sukses ? 'badge-success' : 'badge-danger'}`}>{h.sukses ? 'Berhasil' : 'Gagal'}</span></td>
-                    <td className="mono" style={{ fontSize: 11.5 }}>{h.ip_address || '—'}</td>
-                    <td style={{ fontSize: 11.5, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={h.user_agent || ''}>{h.user_agent || '—'}</td>
-                  </tr>
-                ))}</tbody>
-              </table></div>
+              <>
+                <div className="table-wrap"><table className="data-table">
+                  <thead><tr><th>Waktu</th><th>Status</th><th>IP</th><th>Perangkat</th></tr></thead>
+                  <tbody>{loginHistoryPager.paged.map((h) => (
+                    <tr key={h.id}>
+                      <td>{fmtDateTime(h.created_at)}</td>
+                      <td><span className={`badge ${h.sukses ? 'badge-success' : 'badge-danger'}`}>{h.sukses ? 'Berhasil' : 'Gagal'}</span></td>
+                      <td className="mono" style={{ fontSize: 11.5 }}>{h.ip_address || '—'}</td>
+                      <td style={{ fontSize: 11.5, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={h.user_agent || ''}>{h.user_agent || '—'}</td>
+                    </tr>
+                  ))}</tbody>
+                </table></div>
+                <Pagination {...loginHistoryPager.pagerProps} perPageOptions={[10, 25, 50, 100]} label="riwayat login" />
+              </>
             )}
           </div>
 
@@ -382,17 +391,20 @@ export default function Profil() {
               {pushPerm === 'denied' && <span className="faint">Ubah izin notifikasi situs ini dari pengaturan browser, lalu klik "Aktifkan di Perangkat Ini".</span>}
             </div>
             {!pushSubs.length ? <div className="faint" style={{ fontSize: 12 }}>Belum ada perangkat push terdaftar untuk akun ini.</div> : (
-              <div className="table-wrap"><table className="data-table">
-                <thead><tr><th>Terdaftar</th><th>Terakhir aktif</th><th>Perangkat</th><th>Aksi</th></tr></thead>
-                <tbody>{pushSubs.map((p) => (
-                  <tr key={p.id}>
-                    <td>{fmtDateTime(p.created_at)}</td>
-                    <td>{fmtDateTime(p.last_seen_at || p.created_at)}</td>
-                    <td style={{ fontSize: 11, maxWidth: 320, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={p.user_agent || ''}>{p.user_agent || '-'}</td>
-                    <td><button className="btn btn-secondary btn-sm" disabled={pushBusy} onClick={async ()=>{ if(!confirm('Hapus perangkat push ini?')) return; setPushBusy(true); try{ await api.del('/api/notifications/push/subscriptions/'+p.id); setPushSubs((prev)=>prev.filter(x=>x.id!==p.id)); } catch(err){ alert(err.message); } finally{ setPushBusy(false); } }}>Hapus</button></td>
-                  </tr>
-                ))}</tbody>
-              </table></div>
+              <>
+                <div className="table-wrap"><table className="data-table">
+                  <thead><tr><th>Terdaftar</th><th>Terakhir aktif</th><th>Perangkat</th><th>Aksi</th></tr></thead>
+                  <tbody>{pushSubsPager.paged.map((p) => (
+                    <tr key={p.id}>
+                      <td>{fmtDateTime(p.created_at)}</td>
+                      <td>{fmtDateTime(p.last_seen_at || p.created_at)}</td>
+                      <td style={{ fontSize: 11, maxWidth: 320, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }} title={p.user_agent || ''}>{p.user_agent || '-'}</td>
+                      <td><button className="btn btn-secondary btn-sm" disabled={pushBusy} onClick={async ()=>{ if(!confirm('Hapus perangkat push ini?')) return; setPushBusy(true); try{ await api.del('/api/notifications/push/subscriptions/'+p.id); setPushSubs((prev)=>prev.filter(x=>x.id!==p.id)); } catch(err){ alert(err.message); } finally{ setPushBusy(false); } }}>Hapus</button></td>
+                    </tr>
+                  ))}</tbody>
+                </table></div>
+                <Pagination {...pushSubsPager.pagerProps} label="perangkat" />
+              </>
             )}
           </div>
         </div>
@@ -407,22 +419,25 @@ export default function Profil() {
           </div>
           {sessionMeta.legacy_session && <div className="faint" style={{ fontSize: 12, marginBottom: 10 }}>Sesi saat ini adalah sesi lama (sebelum pelacakan sesi aktif). Login ulang untuk menandai perangkat ini sebagai sesi saat ini.</div>}
           {!sessions.length ? <div className="faint" style={{ fontSize: 12 }}>Belum ada data sesi perangkat (sesi akan tercatat setelah login berikutnya).</div> : (
-            <div className="table-wrap"><table className="data-table">
-              <thead><tr><th>Perangkat</th><th>IP</th><th>Login</th><th>Terakhir Aktif</th><th>Status</th><th></th></tr></thead>
-              <tbody>{sessions.map((s) => (
-                <tr key={s.id}>
-                  <td style={{ fontSize: 12.5 }}>
-                    <div>{uaLabel(s.user_agent)} {s.is_current ? <span className="badge badge-success" style={{ marginLeft: 6 }}>Perangkat ini</span> : null}</div>
-                    <div className="faint" style={{ fontSize: 11, maxWidth: 340, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.user_agent || ''}>{s.user_agent || '—'}</div>
-                  </td>
-                  <td className="mono" style={{ fontSize: 11.5 }}>{s.ip_address || '—'}</td>
-                  <td style={{ fontSize: 12 }}>{fmtDateTime(s.created_at)}</td>
-                  <td style={{ fontSize: 12 }}>{fmtDateTime(s.last_seen_at)}</td>
-                  <td>{s.is_active ? <span className="badge badge-success">Aktif</span> : <span className="badge badge-muted">Dicabut</span>}</td>
-                  <td>{s.is_active && !s.is_current ? <button className="btn btn-secondary btn-sm" onClick={() => revokeSession(s.id)}>Cabut</button> : null}</td>
-                </tr>
-              ))}</tbody>
-            </table></div>
+            <>
+              <div className="table-wrap"><table className="data-table">
+                <thead><tr><th>Perangkat</th><th>IP</th><th>Login</th><th>Terakhir Aktif</th><th>Status</th><th></th></tr></thead>
+                <tbody>{sessionsPager.paged.map((s) => (
+                  <tr key={s.id}>
+                    <td style={{ fontSize: 12.5 }}>
+                      <div>{uaLabel(s.user_agent)} {s.is_current ? <span className="badge badge-success" style={{ marginLeft: 6 }}>Perangkat ini</span> : null}</div>
+                      <div className="faint" style={{ fontSize: 11, maxWidth: 340, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.user_agent || ''}>{s.user_agent || '—'}</div>
+                    </td>
+                    <td className="mono" style={{ fontSize: 11.5 }}>{s.ip_address || '—'}</td>
+                    <td style={{ fontSize: 12 }}>{fmtDateTime(s.created_at)}</td>
+                    <td style={{ fontSize: 12 }}>{fmtDateTime(s.last_seen_at)}</td>
+                    <td>{s.is_active ? <span className="badge badge-success">Aktif</span> : <span className="badge badge-muted">Dicabut</span>}</td>
+                    <td>{s.is_active && !s.is_current ? <button className="btn btn-secondary btn-sm" onClick={() => revokeSession(s.id)}>Cabut</button> : null}</td>
+                  </tr>
+                ))}</tbody>
+              </table></div>
+              <Pagination {...sessionsPager.pagerProps} label="sesi" />
+            </>
           )}
         </div>
       )}

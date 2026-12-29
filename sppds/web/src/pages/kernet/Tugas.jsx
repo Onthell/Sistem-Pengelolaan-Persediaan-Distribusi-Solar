@@ -52,6 +52,8 @@ export default function KernetTugas() {
               <div className={`alert ${t.kernet_bukti_keberangkatan_url ? 'alert-success' : 'alert-warning'}`} style={{ marginTop: 10 }}>
                 {t.kernet_bukti_keberangkatan_url ? (
                   <>Bukti keberangkatan sudah diunggah{t.kernet_bukti_at ? ` pada ${fmtDateTime(t.kernet_bukti_at)}` : ''}.</>
+                ) : t.spj_status === 'selesai' ? (
+                  <><strong>SPJ sudah selesai, tetapi bukti keberangkatan belum diunggah.</strong> Surat tugas tetap dapat diunggah sebagai bukti keberangkatan.</>
                 ) : (
                   <><strong>Menunggu cetakan surat tugas dari Admin Kantor.</strong> Setelah surat tugas ditandatangani Supir dan Kernet, unggah foto/scan surat tugas di bawah ini.</>
                 )}

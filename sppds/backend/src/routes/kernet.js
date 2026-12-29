@@ -55,8 +55,10 @@ router.get('/tugas', async (req, res, next) => {
     if (!k) return res.json({ data: [], total: 0, profil_kernet: false });
     const { rows } = await db.query(
       `${TASK_SELECT}
-        WHERE st.kernet_id = $1 AND s.status NOT IN ('selesai','dibatalkan')
-        ORDER BY s.tanggal_pengiriman ASC, s.created_at DESC`,
+        WHERE st.kernet_id = $1
+          AND s.status <> 'dibatalkan'
+          AND (s.status <> 'selesai' OR st.kernet_bukti_keberangkatan_url IS NULL)
+        ORDER BY (s.status = 'selesai') ASC, s.tanggal_pengiriman ASC, s.created_at DESC`,
       [k.id]
     );
     res.json({ data: rows, total: rows.length, profil_kernet: true });
@@ -138,9 +140,9 @@ router.put('/tugas/:id/bukti-keberangkatan', async (req, res, next) => {
       await client.query(
         `INSERT INTO notifications (user_id, judul, pesan, link)
          SELECT user_id, 'Bukti keberangkatan kernet diunggah',
-                'Bukti keberangkatan kernet untuk SPJ ' || $2 || ' telah diunggah.', '/supir/tugas'
+                'Bukti keberangkatan kernet untuk SPJ ' || $2 || ' telah diunggah.', '/supir/dashboard?spj=' || $3::text
            FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
-        [row.supir_id, row.spj_nomor]
+        [row.supir_id, row.spj_nomor, row.spj_id]
       );
     }
     await client.query('COMMIT');

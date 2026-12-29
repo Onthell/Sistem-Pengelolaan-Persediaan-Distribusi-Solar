@@ -6,6 +6,8 @@ import { Icon } from '../../components/ui/Icon';
 import { api } from '../../api/client';
 import BuktiPreview from '../../components/ui/BuktiPreview';
 import BuktiUpload from '../../components/ui/BuktiUpload';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 function DetailModal({ id, onClose, onRefresh }) {
   const { data: t, loading, refresh } = useData(id ? `/api/tugas-pengambilan/${id}` : null, [id]);
@@ -146,6 +148,8 @@ export default function SupirTugasPengambilan() {
   const rows = Array.isArray(data) ? data : data?.data || [];
   const aktif = rows.filter((t) => ACTIVE.has(t.status));
   const riwayat = rows.filter((t) => !ACTIVE.has(t.status));
+  const aktifPager = usePagination(aktif, { perPage: 25 });
+  const riwayatPager = usePagination(riwayat, { perPage: 25 });
 
   return (
     <div>
@@ -154,7 +158,7 @@ export default function SupirTugasPengambilan() {
         <div className="card">
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki Tujuan</th><th>Rencana</th><th>Status</th></tr></thead>
-            <tbody>{aktif.map(t => (
+            <tbody>{aktifPager.paged.map(t => (
               <tr key={t.id}>
                 <td className="mono"><button type="button" className="link-num" onClick={() => setDetailId(t.id)}>{t.nomor}</button></td>
                 <td>{fmtDate(t.tanggal_tugas)}</td>
@@ -166,6 +170,7 @@ export default function SupirTugasPengambilan() {
               </tr>
             ))}</tbody>
           </table></div>
+          <Pagination {...aktifPager.pagerProps} label="tugas" />
         </div>
       )}
 
@@ -175,7 +180,7 @@ export default function SupirTugasPengambilan() {
           {loading ? <Spinner /> : !riwayat.length ? <EmptyState title="Belum ada riwayat tugas pengambilan" /> : (
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier</th><th>Jenis</th><th>Tangki Tujuan</th><th>Rencana</th><th>Status</th></tr></thead>
-              <tbody>{riwayat.map(t => (
+              <tbody>{riwayatPager.paged.map(t => (
                 <tr key={t.id}>
                   <td className="mono"><button type="button" className="link-num" onClick={() => setDetailId(t.id)}>{t.nomor}</button></td>
                   <td>{fmtDate(t.tanggal_tugas)}</td>
@@ -188,6 +193,7 @@ export default function SupirTugasPengambilan() {
               ))}</tbody>
             </table></div>
           )}
+          <Pagination {...riwayatPager.pagerProps} label="riwayat" />
         </div>
       </div>
       <DetailModal id={detailId} onClose={() => setDetailId(null)} onRefresh={refresh} />

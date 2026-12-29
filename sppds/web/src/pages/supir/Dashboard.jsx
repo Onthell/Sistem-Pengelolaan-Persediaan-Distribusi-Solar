@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useData, fmtNum, fmtDate, fmtDateTime } from '../../hooks/useData';
 import { PageHead, KpiCard, Spinner, EmptyState, Alert } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Icon } from '../../components/ui/Icon';
 import { api } from '../../api/client';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import usePagination from '../../hooks/usePagination';
+import Pagination from '../../components/ui/Pagination';
 
 export default function SupirDashboard() {
   const { data, loading, refresh } = useData('/api/dashboard/supir');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [detail, setDetail] = useState(null);
   const [opts, setOpts] = useState(null);
   const [optsLoading, setOptsLoading] = useState(false);
@@ -15,10 +18,8 @@ export default function SupirDashboard() {
   const [savingTruk, setSavingTruk] = useState(null);
   const [saveAlert, setSaveAlert] = useState(null);
 
-  if (loading) return <Spinner />;
-  if (!data) return <EmptyState title="Gagal memuat dashboard" />;
-
-  const spj = data.spj || [];
+  const spj = data?.spj || [];
+  const tugasPager = usePagination(spj, { perPage: 10 });
 
   const loadOpts = async (spjId) => {
     setOptsLoading(true);
@@ -39,6 +40,44 @@ export default function SupirDashboard() {
     setSaveAlert(null);
     loadOpts(s.id);
   };
+
+  // Deep link dari notifikasi: /supir/dashboard?spj=<id> membuka detail SPJ terkait.
+  const deepSpjId = searchParams.get('spj');
+  useEffect(() => {
+    if (!deepSpjId || loading) return undefined;
+    let cancelled = false;
+    const clearDeepLink = () => {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('spj');
+        return next;
+      }, { replace: true });
+    };
+    const row = (data?.spj || []).find((x) => x.id === deepSpjId);
+    if (row) {
+      openDetail(row);
+      clearDeepLink();
+      return undefined;
+    }
+    api.get(`/api/spj/${deepSpjId}`)
+      .then((fresh) => {
+        if (cancelled || !fresh?.id) return;
+        openDetail({
+          ...fresh,
+          tujuan: fresh.tujuan || fresh.lokasi || fresh.alamat || '',
+          truk: fresh.truk_plat || (Array.isArray(fresh.truk_list)
+            ? fresh.truk_list.map((t) => t.nomor_polisi).filter(Boolean).join(', ')
+            : ''),
+        });
+        clearDeepLink();
+      })
+      .catch(() => { if (!cancelled) clearDeepLink(); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deepSpjId, loading, data, setSearchParams]);
+
+  if (loading) return <Spinner />;
+  if (!data) return <EmptyState title="Gagal memuat dashboard" />;
 
   const pilihKernet = async (truk, value) => {
     if (!detail) return;
@@ -86,7 +125,7 @@ export default function SupirDashboard() {
         {!spj.length ? <EmptyState title="Tidak ada tugas aktif" desc="Anda tidak memiliki SPJ aktif saat ini." /> : (
           <div className="table-wrap"><table className="data-table">
             <thead><tr><th>No. SPJ</th><th>Pelanggan</th><th>Tujuan</th><th>Truk</th><th>Jumlah</th><th>Tanggal</th><th>Status</th></tr></thead>
-            <tbody>{spj.map((s) => (
+            <tbody>{tugasPager.paged.map((s) => (
               <tr key={s.id}>
                 <td><button type="button" className="link-num mono" onClick={() => openDetail(s)}>{s.nomor}</button></td>
                 <td>{s.customer}</td><td>{s.tujuan || '-'}</td>
@@ -96,6 +135,7 @@ export default function SupirDashboard() {
             ))}</tbody>
           </table></div>
         )}
+        <Pagination {...tugasPager.pagerProps} perPageOptions={[10, 25, 50, 100]} label="tugas" />
       </div>
 
       {detail && (

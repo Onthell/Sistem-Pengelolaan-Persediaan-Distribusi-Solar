@@ -12,6 +12,7 @@ const ROLE_LABEL = {
   kapten: 'Kapten Kapal',
   jetty: 'Petugas Jetty',
   supir: 'Supir Truk',
+  kernet: 'Kernet',
 };
 
 const PREF_KEY = 'sppds_profile_prefs';

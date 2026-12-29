@@ -5,7 +5,7 @@ const { menuGate } = require('../middleware/permission');
 const { nextNomor, getSettings, notifOn, notifyRole } = require('../helpers');
 const { transaksiAudit, logAudit } = require('../audit');
 const { assertTransition } = require('../helpers/statusTransitions');
-const { cleanupSpjNotifications } = require('../services/notifications');
+const { cleanupSpjNotifications, createNotification } = require('../services/notifications');
 
 const router = Router();
 router.use(requireAuth);
@@ -72,9 +72,25 @@ const BASE_SELECT = `
          js.nama AS jenis_solar,
          js.kode AS jenis_solar_kode,
          COALESCE((SELECT string_agg(t2.nomor_polisi, ', ' ORDER BY t2.nomor_polisi) FROM spj_truk st2 JOIN truk t2 ON t2.id = st2.truk_id WHERE st2.spj_id = s.id), '') AS truk_plat,
-         COALESCE((SELECT json_agg(json_build_object('truk_id', st2.truk_id, 'nomor_polisi', t2.nomor_polisi, 'kapasitas', t2.kapasitas, 'supir_id', st2.supir_id, 'kernet_id', st2.kernet_id) ORDER BY t2.nomor_polisi) FROM spj_truk st2 JOIN truk t2 ON t2.id = st2.truk_id WHERE st2.spj_id = s.id), '[]') AS truk_list,
+         COALESCE((SELECT json_agg(json_build_object(
+             'id', st2.id,
+             'truk_id', st2.truk_id,
+             'nomor_polisi', t2.nomor_polisi,
+             'kode_truk', t2.kode_truk,
+             'kapasitas', t2.kapasitas,
+             'supir_id', st2.supir_id,
+             'supir_nama', (SELECT nama FROM supir sx WHERE sx.id = st2.supir_id),
+             'kernet_id', st2.kernet_id,
+             'kernet_nama', (SELECT nama FROM kernet kk WHERE kk.id = st2.kernet_id),
+             'kernet_usulan_id', st2.kernet_usulan_id,
+             'kernet_usulan_nama', (SELECT nama FROM kernet ku WHERE ku.id = st2.kernet_usulan_id),
+             'kernet_dipilih_at', st2.kernet_dipilih_at,
+             'kernet_bukti_keberangkatan_url', st2.kernet_bukti_keberangkatan_url,
+             'kernet_bukti_at', st2.kernet_bukti_at
+           ) ORDER BY t2.nomor_polisi) FROM spj_truk st2 JOIN truk t2 ON t2.id = st2.truk_id WHERE st2.spj_id = s.id), '[]') AS truk_list,
          CASE WHEN s.is_self_pickup THEN 'Ambil sendiri' ELSE COALESCE((SELECT string_agg(sup2.nama, ', ' ORDER BY sup2.nama) FROM spj_truk st3 JOIN supir sup2 ON sup2.id = st3.supir_id WHERE st3.spj_id = s.id), sup.nama) END AS supir,
          k.nama AS kernet,
+         COALESCE((SELECT string_agg(DISTINCT ku2.nama, ', ') FROM spj_truk st4 JOIN kernet ku2 ON ku2.id = st4.kernet_usulan_id WHERE st4.spj_id = s.id), '') AS kernet_usulan,
          p.nomor AS permintaan_nomor,
          u.nama AS created_by,
          (SELECT COUNT(*)::int FROM loading l WHERE l.spj_id = s.id AND l.status='menunggu') AS loading_menunggu,
@@ -200,10 +216,11 @@ const PERSON_AVAIL_SQL = {
       ) b ON true
      WHERE s.is_active ORDER BY s.nama`,
   kernet: `
-    SELECT k.*,
+    SELECT k.*, u.username AS akun_username, u.nama AS user_nama,
            b.nomor AS bentrok_spj, b.mulai AS bentrok_mulai,
            CASE WHEN b.nomor IS NULL THEN NULL ELSE b.selesai + make_interval(hours => $5::int) END AS bentrok_sampai
       FROM kernet k
+      JOIN users u ON u.id = k.user_id AND u.is_active
       LEFT JOIN LATERAL (
         SELECT sp.nomor,
                (sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, '00:00'::time))::timestamp AS mulai,
@@ -242,7 +259,11 @@ router.get('/kernet-tersedia', requireRole('admin'), async (req, res, next) => {
   try {
     const sch = parseScheduleQuery(req.query);
     if (!sch) {
-      const { rows } = await db.query('SELECT * FROM kernet WHERE is_active ORDER BY nama');
+      const { rows } = await db.query(`
+        SELECT k.*, u.username AS akun_username, u.nama AS user_nama
+          FROM kernet k
+          JOIN users u ON u.id = k.user_id AND u.is_active
+         WHERE k.is_active ORDER BY k.nama`);
       return res.json({ data: rows, total: rows.length });
     }
     const buffer = bufferJamFromSettings(await getSettings());
@@ -265,6 +286,245 @@ router.get('/:id', requireRole('admin', 'pimpinan', 'supir'), async (req, res, n
     const d = await db.query('SELECT * FROM pengiriman WHERE spj_id = $1', [req.params.id]);
     res.json({ ...rows[0], loading: l.rows[0] || null, pengiriman: d.rows[0] || null });
   } catch (e) { next(e); }
+});
+
+function hhmm(v) {
+  if (!v) return '00:00';
+  if (typeof v === 'string') return v.slice(0, 5);
+  const d = new Date(v);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Status apakah supir masih boleh memilih/mengganti kernet (belum berangkat). */
+async function kernetPickState(executor, s) {
+  if (['dalam_perjalanan', 'tiba', 'selesai', 'dibatalkan'].includes(s.status)) {
+    return { boleh: false, alasan: s.status === 'dibatalkan' ? 'SPJ sudah dibatalkan.' : 'SPJ sudah berangkat / selesai.' };
+  }
+  const d = await executor.query(
+    `SELECT status FROM pengiriman
+      WHERE spj_id = $1 AND status NOT IN ('belum_berangkat','dibatalkan')
+      LIMIT 1`, [s.id]
+  );
+  if (d.rows[0]) return { boleh: false, alasan: `Pengiriman sudah berstatus "${d.rows[0].status}"; kernet tidak dapat diubah.` };
+  return { boleh: true, alasan: null };
+}
+
+/** GET /:id/kernet-options — data truk SPJ + daftar kernet yang bisa dipilih supir. */
+router.get('/:id/kernet-options', requireRole('admin', 'pimpinan', 'supir'), async (req, res, next) => {
+  try {
+    const params = [req.params.id];
+    let own = '';
+    if (req.user.role === 'supir') {
+      own = ` AND (s.supir_id = (SELECT id FROM supir WHERE user_id = $${params.length + 1}) OR EXISTS (SELECT 1 FROM spj_truk stx JOIN supir sx ON sx.id = stx.supir_id WHERE stx.spj_id = s.id AND sx.user_id = $${params.length + 1}))`;
+      params.push(req.user.id);
+    }
+    const sp = await db.query(`SELECT s.* FROM spj s WHERE s.id = $1${own}`, params);
+    if (!sp.rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' });
+    const s = sp.rows[0];
+    const state = await kernetPickState(db, s);
+    const { rows: truk } = await db.query(
+      `SELECT st.id, st.spj_id, st.truk_id, st.supir_id, st.kernet_id, st.kernet_usulan_id,
+              st.kernet_dipilih_at, st.kernet_dipilih_oleh, st.kernet_bukti_keberangkatan_url, st.kernet_bukti_at,
+              t.nomor_polisi, t.kode_truk, t.kapasitas,
+              sp2.nama AS supir_nama,
+              k.nama AS kernet_nama, ku.nama AS kernet_usulan_nama
+         FROM spj_truk st
+         JOIN truk t ON t.id = st.truk_id
+         LEFT JOIN supir sp2 ON sp2.id = st.supir_id
+         LEFT JOIN kernet k ON k.id = st.kernet_id
+         LEFT JOIN kernet ku ON ku.id = st.kernet_usulan_id
+        WHERE st.spj_id = $1
+        ORDER BY t.nomor_polisi`, [s.id]
+    );
+    const settings = await getSettings();
+    const buffer = bufferJamFromSettings(settings);
+    const estHari = Number(s.estimasi_hari) || 0;
+    const estJam = Number(s.estimasi_jam) || 1;
+    const { rows: kernetTersedia } = await db.query(
+      `SELECT k.id, k.nama, k.telepon, u.username AS akun_username
+         FROM kernet k
+         JOIN users u ON u.id = k.user_id AND u.is_active
+        WHERE k.is_active
+          AND NOT EXISTS (
+            SELECT 1 FROM spj_truk stx
+             WHERE stx.spj_id = $1 AND stx.kernet_id = k.id
+               AND ($7::uuid IS NULL OR stx.id <> $7::uuid)
+          )
+          AND NOT EXISTS (
+            SELECT 1 FROM spj sp
+             WHERE sp.status NOT IN ('selesai','dibatalkan')
+               AND sp.id <> $1
+               AND (sp.kernet_id = k.id OR EXISTS (SELECT 1 FROM spj_truk st WHERE st.spj_id = sp.id AND st.kernet_id = k.id))
+               AND ($2::date + $3::time) < (sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, '00:00'::time)
+                     + make_interval(days => COALESCE(sp.estimasi_hari,0)::int, hours => COALESCE(sp.estimasi_jam,1)::int)
+                     + make_interval(hours => $6::int))
+               AND (($2::date + $3::time) + make_interval(days => $4::int, hours => $5::int) + make_interval(hours => $6::int))
+                   > (sp.tanggal_pengiriman + COALESCE(sp.jam_mulai, '00:00'::time))
+          )
+        ORDER BY k.nama`,
+      [s.id, s.tanggal_pengiriman, hhmm(s.jam_mulai), estHari, estJam, buffer, req.query.truk_id && UUID_RE.test(String(req.query.truk_id)) ? String(req.query.truk_id) : null]
+    );
+    res.json({
+      spj_id: s.id,
+      nomor: s.nomor,
+      status: s.status,
+      tanggal_pengiriman: s.tanggal_pengiriman,
+      jam_mulai: s.jam_mulai,
+      estimasi_hari: s.estimasi_hari,
+      estimasi_jam: s.estimasi_jam,
+      boleh_pilih: state.boleh,
+      alasan: state.alasan,
+      buffer_jam: buffer,
+      truk,
+      kernet_tersedia: kernetTersedia,
+    });
+  } catch (e) { next(e); }
+});
+
+/** PUT /:id/kernet-pilihan — supir memilih/mengganti/mengosongkan kernet per truk.
+ *  Tanpa approval: pilihan langsung final. Hanya selama belum berangkat. */
+router.put('/:id/kernet-pilihan', requireRole('supir', 'admin'), async (req, res, next) => {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const sp = await client.query('SELECT * FROM spj WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (!sp.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'SPJ tidak ditemukan.' }); }
+    const s = sp.rows[0];
+    if (s.status === 'dibatalkan') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: 'SPJ sudah dibatalkan.' });
+    }
+    if (req.user.role === 'supir') {
+      const own = await client.query(
+        `SELECT 1 FROM spj s
+          WHERE s.id = $1 AND (
+            s.supir_id = (SELECT id FROM supir WHERE user_id = $2)
+            OR EXISTS (SELECT 1 FROM spj_truk stx JOIN supir sx ON sx.id = stx.supir_id WHERE stx.spj_id = s.id AND sx.user_id = $2)
+          )`, [s.id, req.user.id]
+      );
+      if (!own.rows[0]) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'FORBIDDEN', message: 'SPJ ini bukan milik Anda.' }); }
+    }
+    const state = await kernetPickState(client, s);
+    if (!state.boleh) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'INVALID_STATE', message: state.alasan });
+    }
+    const body = req.body || {};
+    const trukKey = UUID_RE.test(String(body.spj_truk_id || '')) ? String(body.spj_truk_id)
+      : UUID_RE.test(String(body.truk_id || '')) ? String(body.truk_id) : null;
+    if (!trukKey) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'VALIDATION', message: 'Truk tidak valid.' }); }
+    const tr = await client.query(
+      `SELECT st.*, t.nomor_polisi FROM spj_truk st JOIN truk t ON t.id = st.truk_id
+        WHERE st.spj_id = $1 AND (st.id::text = $2 OR st.truk_id::text = $2)
+        FOR UPDATE OF st`, [s.id, trukKey]
+    );
+    if (!tr.rows[0]) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'NOT_FOUND', message: 'Truk pada SPJ tidak ditemukan.' }); }
+    const row = tr.rows[0];
+    const rawKernet = body.kernet_id;
+    const newKernetId = rawKernet && UUID_RE.test(String(rawKernet)) ? String(rawKernet) : null;
+    if (rawKernet && !newKernetId) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'VALIDATION', message: 'Kernet tidak valid.' });
+    }
+    const oldKernetId = row.kernet_id || null;
+    if (newKernetId === oldKernetId) {
+      await client.query('COMMIT');
+      return res.json({ ok: true, unchanged: true, spj_truk_id: row.id, kernet_id: oldKernetId });
+    }
+    let newKernet = null;
+    if (newKernetId) {
+      const kr = await client.query(
+        `SELECT k.id, k.nama, k.user_id, u.username
+           FROM kernet k JOIN users u ON u.id = k.user_id AND u.is_active
+          WHERE k.id = $1 AND k.is_active`, [newKernetId]
+      );
+      if (!kr.rows[0]) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'VALIDATION', message: 'Kernet tidak aktif atau belum memiliki akun login.' });
+      }
+      newKernet = kr.rows[0];
+      const usedOther = await client.query(
+        `SELECT t.nomor_polisi FROM spj_truk stx JOIN truk t ON t.id = stx.truk_id
+          WHERE stx.spj_id = $1 AND stx.kernet_id = $2 AND stx.id <> $3 LIMIT 1`,
+        [s.id, newKernetId, row.id]
+      );
+      if (usedOther.rows[0]) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'KERNET_USED', message: `Kernet ${newKernet.nama} sudah dipilih pada truk ${usedOther.rows[0].nomor_polisi} di SPJ ini.` });
+      }
+      const settings = await getSettings();
+      const buffer = bufferJamFromSettings(settings);
+      const bentrok = await findPersonOverlap(
+        client, 'kernet', newKernetId, s.tanggal_pengiriman, hhmm(s.jam_mulai),
+        Number(s.estimasi_hari) || 0, Number(s.estimasi_jam) || 1, buffer, s.id
+      );
+      if (bentrok) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'KERNET_SCHEDULE_OVERLAP', message: `Kernet ${newKernet.nama} bentrok dengan SPJ ${bentrok.nomor} (termasuk jeda ${buffer} jam setelah estimasi selesai).` });
+      }
+    }
+    const upd = await client.query(
+      `UPDATE spj_truk
+          SET kernet_id = $2,
+              kernet_dipilih_oleh = CASE WHEN $2::uuid IS NULL THEN NULL ELSE $3::uuid END,
+              kernet_dipilih_at = CASE WHEN $2::uuid IS NULL THEN NULL ELSE NOW() END,
+              kernet_bukti_keberangkatan_url = NULL,
+              kernet_bukti_at = NULL
+        WHERE id = $1
+        RETURNING id, spj_id, truk_id, kernet_id, kernet_dipilih_oleh, kernet_dipilih_at,
+                  kernet_bukti_keberangkatan_url, kernet_bukti_at`,
+      [row.id, newKernetId, req.user.id]
+    );
+    await client.query(
+      `UPDATE spj SET kernet_id = (
+          SELECT kernet_id FROM spj_truk WHERE spj_id = $1 ORDER BY created_at ASC, id ASC LIMIT 1
+        ), updated_at = NOW() WHERE id = $1`, [s.id]
+    );
+    // Notifikasi kernet lama (bila diganti/dikosongkan)
+    if (oldKernetId) {
+      await client.query(
+        `INSERT INTO notifications (user_id, judul, pesan, link)
+         SELECT k.user_id,
+                $3,
+                CASE WHEN $2::uuid IS NULL
+                     THEN 'Penugasan Anda sebagai kernet pada SPJ ' || $4 || ' (truk ' || $5 || ') dikosongkan oleh supir.'
+                     ELSE 'Penugasan Anda sebagai kernet pada SPJ ' || $4 || ' (truk ' || $5 || ') diganti oleh supir.' END,
+                '/kernet/tugas'
+           FROM kernet k WHERE k.id = $1 AND k.user_id IS NOT NULL`,
+        [oldKernetId, newKernetId, newKernetId ? 'Penugasan kernet diganti' : 'Penugasan kernet dikosongkan', s.nomor, row.nomor_polisi]
+      );
+    }
+    // Notifikasi kernet baru + admin (siap cetak)
+    if (newKernet) {
+      const supRows = await client.query(
+        `SELECT COALESCE(sp2.nama, 'Supir') AS nama FROM spj_truk st LEFT JOIN supir sp2 ON sp2.id = st.supir_id WHERE st.id = $1`,
+        [row.id]
+      );
+      const supirNama = supRows.rows[0]?.nama || 'Supir';
+      await createNotification(client, {
+        userId: newKernet.user_id,
+        judul: 'Anda ditugaskan sebagai kernet',
+        pesan: `Supir ${supirNama} memilih Anda sebagai kernet pendamping SPJ ${s.nomor} (truk ${row.nomor_polisi}). Tunggu surat tugas dicetak Admin Kantor, lalu unggah bukti keberangkatan.`,
+        link: '/kernet/tugas',
+      });
+      await createNotification(client, {
+        role: 'admin',
+        judul: 'SPJ siap cetak surat tugas kernet',
+        pesan: `Kernet ${newKernet.nama} telah dipilih untuk SPJ ${s.nomor} (truk ${row.nomor_polisi}, supir ${supirNama}). Silakan cetak Surat Tugas Kernet.`,
+        link: '/admin/monitoring-supir-kernet',
+      });
+    }
+    await client.query('COMMIT');
+    await logAudit({
+      tipe: 'transaksi', aksi: 'ubah', target: `SPJ ${s.nomor} — kernet truk ${row.nomor_polisi}`, req,
+      refType: 'spj', refId: s.id,
+      detail: { spj_truk_id: row.id, truk_id: row.truk_id, kernet_lama: oldKernetId, kernet_baru: newKernetId, oleh: req.user.username || req.user.nama },
+    });
+    res.json({ ok: true, ...upd.rows[0] });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    next(e);
+  } finally { client.release(); }
 });
 
 /** POST — buat SPJ dari permintaan. Validasi: belum punya SPJ, truk tidak overlap, kapasitas cukup.
@@ -348,12 +608,16 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
             return res.status(409).json({ error: 'SUPIR_SCHEDULE_OVERLAP', message: `Supir ${sp.rows[0]?.nama || 'tersebut'} bentrok dengan SPJ ${bentrok.nomor} (termasuk jeda ${bufferJam} jam setelah estimasi selesai).` });
           }
         }
+        // Kernet pada form admin hanya USULAN (rekomendasi); tidak memblokir jadwal.
+        // Penugasan final dilakukan supir saat mengecek SPJ.
         if (x.kernet_id) {
-          const bentrok = await findPersonOverlap(client, 'kernet', x.kernet_id, tanggal_pengiriman, startNew, estHari, estJam, bufferJam, null);
-          if (bentrok) {
-            const kr = await client.query('SELECT nama FROM kernet WHERE id = $1', [x.kernet_id]);
+          const kr = await client.query(
+            `SELECT k.id FROM kernet k JOIN users u ON u.id = k.user_id AND u.is_active
+              WHERE k.id = $1 AND k.is_active`, [x.kernet_id]
+          );
+          if (!kr.rows[0]) {
             await client.query('ROLLBACK');
-            return res.status(409).json({ error: 'KERNET_SCHEDULE_OVERLAP', message: `Kernet ${kr.rows[0]?.nama || 'tersebut'} bentrok dengan SPJ ${bentrok.nomor} (termasuk jeda ${bufferJam} jam setelah estimasi selesai).` });
+            return res.status(400).json({ error: 'VALIDATION', message: 'Kernet usulan tidak valid atau belum memiliki akun aktif.' });
           }
         }
       }
@@ -371,14 +635,15 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
                         is_self_pickup, customer_vessel, estimasi_hari, estimasi_jam, penanggung_jawab)
         VALUES ($1,NOW()::date,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'dijadwalkan',$16,$17,$18,$19,$20) RETURNING *`,
       [nomor, permintaan_id, perm.customer_id, perm.lokasi_id, perm.alamat || null, perm.jenis_solar_id, perm.jumlah,
-       first.truk_id || null, first.supir_id || null, first.kernet_id || null, tanggal_pengiriman, jam_mulai || null, null, keterangan, req.user.id,
+       first.truk_id || null, first.supir_id || null, null, tanggal_pengiriman, jam_mulai || null, null, keterangan, req.user.id,
        selfPickup, selfPickup ? (customer_vessel || null) : null, estHari, estJam, (penanggung_jawab ? String(penanggung_jawab).trim() : null)]
     );
-    // Simpan semua truk ke pivot spj_truk (hanya jika bukan self-pickup)
+    // Simpan semua truk ke pivot spj_truk (hanya jika bukan self-pickup).
+    // kernet_id = penugasan final (diisi supir), kernet_usulan_id = usulan admin.
     if (!selfPickup) {
       for (let i = 0; i < trukList.length; i++) {
         await client.query(
-          `INSERT INTO spj_truk (spj_id, truk_id, supir_id, kernet_id) VALUES ($1,$2,$3,$4)`,
+          `INSERT INTO spj_truk (spj_id, truk_id, supir_id, kernet_id, kernet_usulan_id) VALUES ($1,$2,$3,NULL,$4)`,
           [rows[0].id, trukList[i].truk_id, trukList[i].supir_id, trukList[i].kernet_id || null]
         );
       }
@@ -389,7 +654,7 @@ router.post('/', requireRole('admin'), async (req, res, next) => {
       if (!x.supir_id) continue;
       await client.query(
         `INSERT INTO notifications (user_id, judul, pesan, link)
-         SELECT user_id, 'SPJ ditugaskan', 'Anda mendapat tugas SPJ ' || $2 || '.', '/supir/tugas'
+         SELECT user_id, 'SPJ ditugaskan', 'Anda mendapat tugas SPJ ' || $2 || '. Silakan cek SPJ dan pilih kernet pendamping bila diperlukan.', '/supir/dashboard'
            FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
         [x.supir_id, nomor]
       );
@@ -510,12 +775,15 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'SUPIR_SCHEDULE_OVERLAP', message: `Supir ${sp.rows[0]?.nama || 'tersebut'} bentrok dengan SPJ ${supirOverlap.nomor} (termasuk jeda ${bufferJam} jam setelah estimasi selesai).` });
       }
+      // Kernet admin = usulan saja (tidak memblokir jadwal, bukan penugasan final).
       if (x.kernet_id) {
-        const kernetOverlap = await findPersonOverlap(client, 'kernet', x.kernet_id, tanggal_pengiriman, startNew, estHari, estJam, bufferJam, s.id);
-        if (kernetOverlap) {
-          const kr = await client.query('SELECT nama FROM kernet WHERE id = $1', [x.kernet_id]);
+        const kr = await client.query(
+          `SELECT k.id FROM kernet k JOIN users u ON u.id = k.user_id AND u.is_active
+            WHERE k.id = $1 AND k.is_active`, [x.kernet_id]
+        );
+        if (!kr.rows[0]) {
           await client.query('ROLLBACK');
-          return res.status(409).json({ error: 'KERNET_SCHEDULE_OVERLAP', message: `Kernet ${kr.rows[0]?.nama || 'tersebut'} bentrok dengan SPJ ${kernetOverlap.nomor} (termasuk jeda ${bufferJam} jam setelah estimasi selesai).` });
+          return res.status(400).json({ error: 'VALIDATION', message: 'Kernet usulan tidak valid atau belum memiliki akun aktif.' });
         }
       }
     }
@@ -526,6 +794,7 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
 
     const oldPivot = await client.query('SELECT truk_id, supir_id, kernet_id FROM spj_truk WHERE spj_id = $1', [s.id]);
     const oldSupirIds = new Set([s.supir_id, ...oldPivot.rows.map((r) => r.supir_id)].filter(Boolean));
+    const oldKernetIds = new Set([s.kernet_id, ...oldPivot.rows.map((r) => r.kernet_id)].filter(Boolean));
 
     // Alert keterlambatan lama tidak relevan setelah jadwal/armada diubah
     await cleanupSpjNotifications(client, s.id);
@@ -535,8 +804,8 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
     await client.query('DELETE FROM spj_truk WHERE spj_id = $1', [s.id]);
     for (const x of trukList) {
       await client.query(
-        `INSERT INTO spj_truk (spj_id, truk_id, supir_id, kernet_id) VALUES ($1,$2,$3,$4)`,
-        [s.id, x.truk_id, x.supir_id, x.kernet_id || null]
+        `INSERT INTO spj_truk (spj_id, truk_id, supir_id, kernet_id, kernet_usulan_id) VALUES ($1,$2,$3,$4,$5)`,
+        [s.id, x.truk_id, x.supir_id, null, x.kernet_id || null]
       );
     }
     const first = trukList[0] || {};
@@ -546,7 +815,7 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
           is_self_pickup = $8, customer_vessel = $9, estimasi_hari = $10, estimasi_jam = $11,
           status = 'dijadwalkan', updated_at = NOW()
         WHERE id = $1 RETURNING *`,
-      [s.id, tanggal_pengiriman, jam_mulai || null, first.truk_id || null, first.supir_id || null, first.kernet_id || null,
+      [s.id, tanggal_pengiriman, jam_mulai || null, first.truk_id || null, first.supir_id || null, null,
        keterangan ?? null, selfPickup, selfPickup ? (customer_vessel || null) : null, estHari, estJam]
     );
     if (s.permintaan_id) {
@@ -573,6 +842,15 @@ router.put('/:id', requireRole('admin'), async (req, res, next) => {
          SELECT user_id, 'Penugasan SPJ dilepas', 'Penugasan Anda pada SPJ ' || $2 || ' telah dilepas oleh admin.', '/supir/tugas'
            FROM supir WHERE id = $1 AND user_id IS NOT NULL`,
         [sid, s.nomor]
+      );
+    }
+    // Penugasan kernet final dibersihkan saat admin mengubah armada/jadwal.
+    for (const kid of oldKernetIds) {
+      await client.query(
+        `INSERT INTO notifications (user_id, judul, pesan, link)
+         SELECT k.user_id, 'Penugasan kernet dilepas', 'Penugasan Anda sebagai kernet pada SPJ ' || $2 || ' telah dilepas karena jadwal/armada diubah admin.', '/kernet/tugas'
+           FROM kernet k WHERE k.id = $1 AND k.user_id IS NOT NULL`,
+        [kid, s.nomor]
       );
     }
     await client.query('COMMIT');
@@ -718,8 +996,23 @@ router.put('/:id/batal', requireRole('admin'), async (req, res, next) => {
       );
     }
 
+    // Bersihkan penugasan kernet (final) & beri tahu kernet terkait.
+    const oldKernets = await client.query(
+      `SELECT DISTINCT k.id, k.user_id, k.nama FROM spj_truk st JOIN kernet k ON k.id = st.kernet_id WHERE st.spj_id = $1`,
+      [s.id]
+    );
+    await client.query('UPDATE spj_truk SET kernet_id = NULL, kernet_dipilih_oleh = NULL, kernet_dipilih_at = NULL WHERE spj_id = $1', [s.id]);
+    for (const kr of oldKernets.rows) {
+      if (!kr.user_id) continue;
+      await createNotification(client, {
+        userId: kr.user_id,
+        judul: 'SPJ dibatalkan',
+        pesan: `SPJ ${s.nomor} yang menugaskan Anda sebagai kernet telah dibatalkan oleh admin: ${alasan}`,
+        link: '/kernet/tugas',
+      });
+    }
     const upd = await client.query(
-      `UPDATE spj SET status = 'dibatalkan', keterangan_batal = $2, dibatalkan_oleh = $3,
+      `UPDATE spj SET status = 'dibatalkan', kernet_id = NULL, keterangan_batal = $2, dibatalkan_oleh = $3,
           dibatalkan_at = NOW(), updated_at = NOW() WHERE id = $1 RETURNING *`,
       [s.id, alasan, req.user.id]
     );

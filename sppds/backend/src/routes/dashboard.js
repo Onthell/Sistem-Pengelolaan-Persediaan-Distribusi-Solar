@@ -288,6 +288,37 @@ router.get('/supir', requireRole('supir', 'admin', 'super_admin'), async (req, r
   } catch (e) { next(e); }
 });
 
+router.get('/kernet', requireRole('kernet', 'admin', 'super_admin'), async (req, res, next) => {
+  try {
+    const kr = await db.query('SELECT id, nama FROM kernet WHERE user_id = $1 LIMIT 1', [req.user.id]);
+    if (!kr.rows[0]) return res.json({ tugas: [], ringkasan: { aktif: 0, belum_bukti: 0, selesai: 0 }, profil_kernet: false });
+    const kid = kr.rows[0].id;
+    const { rows: tugas } = await db.query(`
+      SELECT st.id AS spj_truk_id, st.spj_id, st.kernet_bukti_keberangkatan_url, st.kernet_bukti_at,
+             s.id AS id_spj, s.nomor AS spj_nomor, s.status AS spj_status, s.tanggal_pengiriman,
+             s.jam_mulai, s.status AS status_singkat,
+             c.nama AS customer, COALESCE(lc.nama, s.alamat) AS tujuan,
+             t.nomor_polisi AS truk_plat, t.kode_truk, sp2.nama AS supir
+        FROM spj_truk st
+        JOIN spj s ON s.id = st.spj_id
+        LEFT JOIN truk t ON t.id = st.truk_id
+        LEFT JOIN supir sp2 ON sp2.id = st.supir_id
+        LEFT JOIN customers c ON c.id = s.customer_id
+        LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
+       WHERE st.kernet_id = $1 AND s.status NOT IN ('selesai','dibatalkan')
+       ORDER BY s.tanggal_pengiriman ASC, s.created_at DESC
+       LIMIT 100`, [kid]);
+    const { rows: cnt } = await db.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE s.status NOT IN ('selesai','dibatalkan'))::int AS aktif,
+        COUNT(*) FILTER (WHERE s.status NOT IN ('selesai','dibatalkan') AND st.kernet_bukti_keberangkatan_url IS NULL)::int AS belum_bukti,
+        COUNT(*) FILTER (WHERE s.status = 'selesai')::int AS selesai
+        FROM spj_truk st JOIN spj s ON s.id = st.spj_id
+       WHERE st.kernet_id = $1`, [kid]);
+    res.json({ tugas, ringkasan: cnt[0] || { aktif: 0, belum_bukti: 0, selesai: 0 }, profil_kernet: true });
+  } catch (e) { next(e); }
+});
+
 router.get('/kapten', requireRole('kapten', 'admin', 'super_admin'), async (req, res, next) => {
   try {
     const { rows: tugas } = await db.query(`

@@ -24,6 +24,11 @@ const BOTTOM_NAV = {
     { key: 'tugas', label: 'Tugas', path: '/supir/tugas', icon: 'delivery' },
     { key: 'riwayat', label: 'Riwayat', path: '/supir/riwayat', icon: 'history' },
   ],
+  kernet: [
+    { key: 'dashboard', label: 'Beranda', path: '/kernet/dashboard', icon: 'dashboard' },
+    { key: 'tugas', label: 'Tugas', path: '/kernet/tugas', icon: 'delivery' },
+    { key: 'riwayat', label: 'Riwayat', path: '/kernet/riwayat', icon: 'history' },
+  ],
 };
 
 function notifTime(v) {

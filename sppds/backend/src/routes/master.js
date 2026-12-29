@@ -116,9 +116,52 @@ router.get('/truk', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// kernet GET with info akun login (username / status aktif)
+router.get('/kernet', async (req, res, next) => {
+  try {
+    const search = String(req.query.search || '').trim();
+    const params = [];
+    let where = '';
+    if (search) {
+      params.push(`%${search}%`);
+      where = `WHERE (k.nama ILIKE $1 OR COALESCE(k.telepon, '') ILIKE $1 OR COALESCE(k.nik, '') ILIKE $1 OR COALESCE(u.username, '') ILIKE $1)`;
+    }
+    const { rows } = await db.query(`
+      SELECT k.*, u.username AS akun_username, u.nama AS akun_nama,
+             u.is_active AS akun_active, u.role AS akun_role
+        FROM kernet k
+        LEFT JOIN users u ON u.id = k.user_id
+        ${where}
+       ORDER BY k.created_at DESC`, params);
+    res.json({ data: rows });
+  } catch (e) { next(e); }
+});
+
+/** Buat / tautkan baris master kernet untuk akun user ber-role kernet. */
+async function ensureKernetForUser(executor, user) {
+  const nama = user.nama || user.username;
+  const existing = await executor.query(
+    `SELECT id FROM kernet WHERE user_id IS NULL AND LOWER(nama) = LOWER($1) AND is_active = true ORDER BY created_at ASC LIMIT 1`,
+    [nama]
+  );
+  if (existing.rows[0]) {
+    const upd = await executor.query(
+      `UPDATE kernet SET user_id = $1, nama = $2, telepon = COALESCE($3, telepon), is_active = true, updated_at = NOW()
+        WHERE id = $4 RETURNING id, nama, user_id`,
+      [user.id, nama, user.telepon || null, existing.rows[0].id]
+    );
+    return { action: 'linked', ...(upd.rows[0] || {}) };
+  }
+  const ins = await executor.query(
+    `INSERT INTO kernet (user_id, nama, telepon, is_active) VALUES ($1, $2, $3, true) RETURNING id, nama, user_id`,
+    [user.id, nama, user.telepon || null]
+  );
+  return { action: 'created', ...(ins.rows[0] || {}) };
+}
+
 function crud(resource, table, cols) {
-  // skip GET for tangki, lokasi-customer, truk (handled above with joins)
-  if (resource !== 'jetties' && resource !== 'tangki' && resource !== 'lokasi-customer' && resource !== 'truk') {
+  // skip GET for tangki, lokasi-customer, truk, kernet (handled above with joins)
+  if (resource !== 'jetties' && resource !== 'tangki' && resource !== 'lokasi-customer' && resource !== 'truk' && resource !== 'kernet') {
     router.get('/' + resource, async (req, res, next) => {
       try {
         const rows = await listTable(table, { search: req.query.search, searchCols: cols.filter((c) => ['nama','kode','kode_supplier','kode_truk','nomor_polisi','kode_pelanggan'].includes(c)) });
@@ -254,8 +297,12 @@ router.post('/users', async (req, res, next) => {
         supir = { action: 'created', ...(ins.rows[0] || {}) };
       }
     }
+    let kernet = null;
+    if (newUser.role === 'kernet') {
+      kernet = await ensureKernetForUser(client, newUser);
+    }
     await client.query('COMMIT');
-    res.status(201).json(supir ? { ...newUser, supir } : newUser);
+    res.status(201).json({ ...newUser, ...(supir ? { supir } : {}), ...(kernet ? { kernet } : {}) });
   } catch (e) {
     try { await client.query('ROLLBACK'); } catch (_) {}
     next(e);
@@ -308,6 +355,14 @@ router.put('/users/:id', async (req, res, next) => {
               [rows[0].id, rows[0].nama || rows[0].username, rows[0].telepon || null]
             );
           }
+        }
+      } catch (_) { /* jangan gagalkan update user */ }
+    }
+    if (rows[0].role === 'kernet') {
+      try {
+        const existing = await db.query('SELECT id FROM kernet WHERE user_id = $1 LIMIT 1', [rows[0].id]);
+        if (!existing.rows[0]) {
+          await ensureKernetForUser(db, rows[0]);
         }
       } catch (_) { /* jangan gagalkan update user */ }
     }

@@ -497,4 +497,233 @@ router.get('/peta/truk', viewer, async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+/* ============================================================
+   MONITORING SUPIR & KERNET
+   ============================================================ */
+const PENANDA_LABEL = {
+  belum_pilih: 'Belum pilih kernet',
+  siap_cetak: 'Siap cetak',
+  menunggu_bukti: 'Menunggu bukti',
+  bukti_terunggah: 'Bukti terunggah',
+  selesai_tanpa_bukti: 'Selesai tanpa bukti',
+  selesai_tanpa_kernet: 'Selesai tanpa kernet',
+  dibatalkan: 'Dibatalkan',
+};
+const PENANDA_PRIORITY = ['siap_cetak', 'belum_pilih', 'menunggu_bukti', 'bukti_terunggah', 'selesai_tanpa_bukti', 'selesai_tanpa_kernet', 'dibatalkan'];
+
+function derivePenanda(row) {
+  if (row.spj_status === 'dibatalkan') return 'dibatalkan';
+  if (row.kernet_bukti_keberangkatan_url) return 'bukti_terunggah';
+  if (row.spj_status === 'selesai') return row.kernet_id ? 'selesai_tanpa_bukti' : 'selesai_tanpa_kernet';
+  if (!row.kernet_id) return 'belum_pilih';
+  const berangkat = ['dalam_perjalanan', 'tiba', 'selesai'].includes(row.pengiriman_status) || ['dalam_perjalanan', 'tiba'].includes(row.spj_status);
+  return berangkat ? 'menunggu_bukti' : 'siap_cetak';
+}
+
+router.get('/monitoring/supir-kernet', viewer, async (req, res, next) => {
+  try {
+    const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+    const today = new Date();
+    const defFrom = new Date(today.getTime() - 29 * 24 * 60 * 60 * 1000);
+    const fmt = (d) => d.toISOString().slice(0, 10);
+    const dari = isoDate(req.query.dari) || fmt(defFrom);
+    const sampai = isoDate(req.query.sampai) || fmt(today);
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const statusFilter = String(req.query.status || '').trim();
+
+    const { rows: rawRows } = await db.query(`
+      SELECT st.id AS spj_truk_id, st.spj_id, st.truk_id, st.supir_id, st.kernet_id,
+             st.kernet_usulan_id, st.kernet_dipilih_at,
+             st.kernet_bukti_keberangkatan_url, st.kernet_bukti_at,
+             s.nomor, s.tanggal_pengiriman, s.jam_mulai, s.status AS spj_status,
+             s.is_self_pickup, s.jumlah_perintah, s.alamat,
+             c.nama AS customer, COALESCE(lc.nama, s.alamat) AS tujuan,
+             js.nama AS jenis_solar,
+             t.nomor_polisi, t.kode_truk AS truk_kode,
+             sp2.nama AS supir, sp2.telepon AS supir_telepon,
+             k.nama AS kernet, k.telepon AS kernet_telepon,
+             ku.nama AS kernet_usulan,
+             COALESCE(d.status::text, 'belum_berangkat') AS pengiriman_status,
+             d.waktu_berangkat, d.waktu_tiba
+        FROM spj_truk st
+        JOIN spj s ON s.id = st.spj_id
+        LEFT JOIN truk t ON t.id = st.truk_id
+        LEFT JOIN supir sp2 ON sp2.id = st.supir_id
+        LEFT JOIN kernet k ON k.id = st.kernet_id
+        LEFT JOIN kernet ku ON ku.id = st.kernet_usulan_id
+        LEFT JOIN customers c ON c.id = s.customer_id
+        LEFT JOIN lokasi_customer lc ON lc.id = s.lokasi_id
+        LEFT JOIN jenis_solar js ON js.id = s.jenis_solar_id
+        LEFT JOIN LATERAL (
+          SELECT dr.status, dr.waktu_berangkat, dr.waktu_tiba
+            FROM pengiriman dr
+           WHERE dr.spj_id = s.id AND dr.status <> 'dibatalkan'
+           ORDER BY dr.created_at DESC
+           LIMIT 1
+        ) d ON true
+       WHERE s.tanggal_pengiriman >= $1::date
+         AND s.tanggal_pengiriman <= $2::date
+         AND s.status <> 'draft'
+       ORDER BY s.tanggal_pengiriman DESC, s.created_at DESC, t.nomor_polisi`, [dari, sampai]);
+
+    const rows = rawRows.map((r) => {
+      const penanda = derivePenanda(r);
+      return { ...r, penanda, penanda_label: PENANDA_LABEL[penanda] || penanda, berangkat: ['dalam_perjalanan', 'tiba', 'selesai'].includes(r.pengiriman_status) };
+    });
+
+    // Ringkasan (berdasarkan periode)
+    const spjIds = new Set(rows.map((r) => r.spj_id));
+    const ringkasan = {
+      total_spj: spjIds.size,
+      total_truk: rows.length,
+      spj_dengan_kernet: new Set(rows.filter((r) => r.kernet_id).map((r) => r.spj_id)).size,
+      spj_belum_pilih: new Set(rows.filter((r) => r.penanda === 'belum_pilih').map((r) => r.spj_id)).size,
+      siap_cetak: rows.filter((r) => r.penanda === 'siap_cetak').length,
+      menunggu_bukti: rows.filter((r) => r.penanda === 'menunggu_bukti').length,
+      bukti_terunggah: rows.filter((r) => r.penanda === 'bukti_terunggah').length,
+      selesai_tanpa_bukti: rows.filter((r) => r.penanda === 'selesai_tanpa_bukti').length,
+      selesai_tanpa_kernet: rows.filter((r) => r.penanda === 'selesai_tanpa_kernet').length,
+      dibatalkan: rows.filter((r) => r.penanda === 'dibatalkan').length,
+    };
+
+    // Kinerja Supir
+    const supirMap = new Map();
+    for (const r of rows) {
+      const key = r.supir_id || `nama:${r.supir || '-'}`;
+      if (!supirMap.has(key)) {
+        supirMap.set(key, {
+          supir_id: r.supir_id, nama: r.supir || '-', telepon: r.supir_telepon || null,
+          total_tugas: 0, selesai: 0, berjalan: 0, belum_berangkat: 0, dibatalkan: 0,
+          dengan_kernet: 0, bukti_terunggah: 0, tanpa_bukti: 0,
+        });
+      }
+      const st = supirMap.get(key);
+      if (r.spj_status === 'dibatalkan') { st.dibatalkan += 1; continue; }
+      st.total_tugas += 1;
+      if (r.spj_status === 'selesai') st.selesai += 1;
+      else if (['dalam_perjalanan', 'tiba'].includes(r.spj_status) || r.berangkat) st.berjalan += 1;
+      else st.belum_berangkat += 1;
+      if (r.kernet_id) st.dengan_kernet += 1;
+      if (r.kernet_bukti_keberangkatan_url) st.bukti_terunggah += 1;
+      else if (r.spj_status === 'selesai' && r.kernet_id) st.tanpa_bukti += 1;
+    }
+    const { rows: supirMaster } = await db.query(
+      `SELECT id, nama, telepon FROM supir WHERE is_active ORDER BY nama`
+    );
+    for (const sm of supirMaster) {
+      if (!supirMap.has(sm.id)) {
+        supirMap.set(sm.id, {
+          supir_id: sm.id, nama: sm.nama, telepon: sm.telepon || null,
+          total_tugas: 0, selesai: 0, berjalan: 0, belum_berangkat: 0, dibatalkan: 0,
+          dengan_kernet: 0, bukti_terunggah: 0, tanpa_bukti: 0,
+        });
+      }
+    }
+    const supir = [...supirMap.values()].sort((a, b) => (b.total_tugas - a.total_tugas) || a.nama.localeCompare(b.nama));
+
+    // Kinerja Kernet
+    const kernetMap = new Map();
+    for (const r of rows) {
+      if (!r.kernet_id) continue;
+      if (!kernetMap.has(r.kernet_id)) {
+        kernetMap.set(r.kernet_id, {
+          kernet_id: r.kernet_id, nama: r.kernet || '-', telepon: r.kernet_telepon || null,
+          total_tugas: 0, aktif: 0, selesai: 0, dibatalkan: 0,
+          bukti_terunggah: 0, belum_bukti: 0, selesai_tanpa_bukti: 0, terakhir_ditugaskan: null,
+        });
+      }
+      const kt = kernetMap.get(r.kernet_id);
+      if (r.kernet_dipilih_at && (!kt.terakhir_ditugaskan || String(r.kernet_dipilih_at) > String(kt.terakhir_ditugaskan))) {
+        kt.terakhir_ditugaskan = r.kernet_dipilih_at;
+      }
+      if (r.spj_status === 'dibatalkan') { kt.dibatalkan += 1; continue; }
+      kt.total_tugas += 1;
+      if (r.spj_status === 'selesai') kt.selesai += 1; else kt.aktif += 1;
+      if (r.kernet_bukti_keberangkatan_url) kt.bukti_terunggah += 1;
+      else {
+        kt.belum_bukti += 1;
+        if (r.spj_status === 'selesai') kt.selesai_tanpa_bukti += 1;
+      }
+    }
+    const { rows: kernetMaster } = await db.query(`
+      SELECT k.id, k.nama, k.telepon, k.is_active, k.user_id, u.username, u.is_active AS akun_active
+        FROM kernet k
+        LEFT JOIN users u ON u.id = k.user_id
+       ORDER BY k.nama`);
+    const kernet = kernetMaster.map((km) => {
+      const stat = kernetMap.get(km.id) || {
+        total_tugas: 0, aktif: 0, selesai: 0, dibatalkan: 0,
+        bukti_terunggah: 0, belum_bukti: 0, selesai_tanpa_bukti: 0, terakhir_ditugaskan: null,
+      };
+      return {
+        kernet_id: km.id, nama: km.nama, telepon: km.telepon || null,
+        aktif_master: km.is_active, punya_akun: !!km.user_id && km.akun_active === true, username: km.username || null,
+        ...stat,
+      };
+    }).filter((k) => k.total_tugas > 0 || k.punya_akun || k.aktif_master)
+      .sort((a, b) => (b.total_tugas - a.total_tugas) || a.nama.localeCompare(b.nama));
+
+    // Pantauan per SPJ (grup truk)
+    let filteredRows = rows;
+    if (search) {
+      filteredRows = filteredRows.filter((r) => {
+        const hay = [r.nomor, r.customer, r.tujuan, r.supir, r.kernet, r.kernet_usulan, r.nomor_polisi, r.truk_kode]
+          .filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(search);
+      });
+    }
+    const spjMap = new Map();
+    for (const r of filteredRows) {
+      if (!spjMap.has(r.spj_id)) {
+        spjMap.set(r.spj_id, {
+          spj_id: r.spj_id, nomor: r.nomor, tanggal_pengiriman: r.tanggal_pengiriman,
+          jam_mulai: r.jam_mulai, status: r.spj_status, customer: r.customer,
+          tujuan: r.tujuan, jumlah_perintah: r.jumlah_perintah, jenis_solar: r.jenis_solar,
+          truk: [],
+        });
+      }
+      spjMap.get(r.spj_id).truk.push({
+        spj_truk_id: r.spj_truk_id, truk_id: r.truk_id, nomor_polisi: r.nomor_polisi, kode_truk: r.truk_kode,
+        supir_id: r.supir_id, supir: r.supir || '-',
+        kernet_id: r.kernet_id, kernet: r.kernet || null, kernet_usulan: r.kernet_usulan || null,
+        kernet_dipilih_at: r.kernet_dipilih_at, kernet_bukti_keberangkatan_url: r.kernet_bukti_keberangkatan_url,
+        kernet_bukti_at: r.kernet_bukti_at, pengiriman_status: r.pengiriman_status,
+        waktu_berangkat: r.waktu_berangkat, waktu_tiba: r.waktu_tiba,
+        penanda: r.penanda, penanda_label: r.penanda_label,
+      });
+    }
+    let spjList = [...spjMap.values()].map((spj) => {
+      const tags = spj.truk.map((t) => t.penanda);
+      let utama = tags[0] || 'belum_pilih';
+      for (const p of PENANDA_PRIORITY) {
+        if (tags.includes(p)) { utama = p; break; }
+      }
+      return {
+        ...spj,
+        penanda_utama: utama,
+        penanda_utama_label: PENANDA_LABEL[utama] || utama,
+        penanda_list: [...new Set(tags.map((t) => PENANDA_LABEL[t] || t))],
+        kernet_summary: [...new Set(spj.truk.map((t) => t.kernet || t.kernet_usulan).filter(Boolean))].join(', ') || null,
+        supir_summary: [...new Set(spj.truk.map((t) => t.supir).filter(Boolean))].join(', ') || null,
+        truk_summary: spj.truk.map((t) => t.nomor_polisi).filter(Boolean).join(', '),
+      };
+    });
+    if (statusFilter) {
+      if (statusFilter === 'bukti') spjList = spjList.filter((s) => s.truk.some((t) => t.penanda === 'bukti_terunggah'));
+      else if (statusFilter === 'aktif') spjList = spjList.filter((s) => s.truk.some((t) => ['belum_pilih', 'siap_cetak', 'menunggu_bukti'].includes(t.penanda)));
+      else spjList = spjList.filter((s) => s.truk.some((t) => t.penanda === statusFilter) || s.penanda_utama === statusFilter);
+    }
+
+    res.json({
+      periode: { dari, sampai },
+      ringkasan,
+      penanda_options: Object.entries(PENANDA_LABEL).map(([value, label]) => ({ value, label })),
+      supir,
+      kernet,
+      spj: spjList,
+      total_spj: spjList.length,
+    });
+  } catch (e) { next(e); }
+});
+
 module.exports = router;

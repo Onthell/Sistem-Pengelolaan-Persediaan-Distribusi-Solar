@@ -9,7 +9,7 @@ const router = Router();
 router.use(requireAuth, requireRole('super_admin'));
 router.use(menuGate('account-requests'));
 
-const ALLOWED_ROLES = new Set(['admin', 'pimpinan', 'kapten', 'jetty', 'supir']);
+const ALLOWED_ROLES = new Set(['admin', 'pimpinan', 'kapten', 'jetty', 'supir', 'kernet']);
 const ROLE_LABEL = {
   super_admin: 'Super Admin',
   admin: 'Admin Kantor',
@@ -17,6 +17,7 @@ const ROLE_LABEL = {
   kapten: 'Kapten Kapal',
   jetty: 'Petugas Jetty',
   supir: 'Supir Truk',
+  kernet: 'Kernet',
 };
 
 function isValidEmail(email) {
@@ -166,6 +167,35 @@ router.put('/:id/approve', async (req, res, next) => {
       }
     }
 
+    let kernetLinked = null;
+    if (role === 'kernet') {
+      const existingKernet = await client.query(
+        `SELECT id, user_id FROM kernet
+          WHERE user_id IS NULL AND LOWER(nama) = LOWER($1) AND is_active = true
+          ORDER BY created_at ASC
+          LIMIT 1`,
+        [nama]
+      );
+      if (existingKernet.rows[0]) {
+        const updKernet = await client.query(
+          `UPDATE kernet
+              SET user_id = $1, nama = $2, telepon = COALESCE($3, telepon), is_active = true, updated_at = NOW()
+            WHERE id = $4
+            RETURNING id, nama, user_id`,
+          [newUser.id, nama, telepon, existingKernet.rows[0].id]
+        );
+        kernetLinked = { action: 'linked', ...(updKernet.rows[0] || {}) };
+      } else {
+        const insKernet = await client.query(
+          `INSERT INTO kernet (user_id, nama, telepon, is_active)
+           VALUES ($1, $2, $3, true)
+           RETURNING id, nama, user_id`,
+          [newUser.id, nama, telepon]
+        );
+        kernetLinked = { action: 'created', ...(insKernet.rows[0] || {}) };
+      }
+    }
+
     const updated = await client.query(
       `UPDATE account_requests
           SET status = 'approved', catatan_admin = $2, reviewed_by = $3, reviewed_at = NOW(),
@@ -182,7 +212,7 @@ router.put('/:id/approve', async (req, res, next) => {
       tipe: 'master',
       aksi: 'ubah',
       target: `Permintaan akun ${username} (disetujui)`,
-      detail: { request_id: reqRow.id, username, nama, role, email, approved_user_id: newUser.id, supir: supirLinked },
+      detail: { request_id: reqRow.id, username, nama, role, email, approved_user_id: newUser.id, supir: supirLinked, kernet: kernetLinked },
       req,
       refType: 'account_request',
       refId: reqRow.id,
@@ -202,10 +232,13 @@ router.put('/:id/approve', async (req, res, next) => {
     res.json({
       message: role === 'supir'
         ? 'Permintaan akun disetujui, akun supir dibuat, dan data supir terintegrasi.'
-        : 'Permintaan akun disetujui dan akun berhasil dibuat.',
+        : role === 'kernet'
+          ? 'Permintaan akun disetujui, akun kernet dibuat, dan data kernet terintegrasi.'
+          : 'Permintaan akun disetujui dan akun berhasil dibuat.',
       data: updated.rows[0],
       user: newUser,
       supir: supirLinked,
+      kernet: kernetLinked,
       emailSent: mailResult.sent,
       emailWarning: mailResult.sent ? null : (mailResult.error || 'Email notifikasi tidak terkirim.'),
     });

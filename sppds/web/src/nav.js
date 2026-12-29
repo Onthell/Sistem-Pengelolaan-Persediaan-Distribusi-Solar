@@ -32,6 +32,7 @@ export const NAV = {
     { section: 'Monitoring & Laporan', items: [
       { key: 'monitoring-distribusi', label: 'Monitoring Distribusi', path: '/admin/monitoring-distribusi', icon: 'monitor' },
       { key: 'monitoring-armada', label: 'Monitoring Armada', path: '/admin/monitoring-armada', icon: 'truck' },
+      { key: 'monitoring-supir-kernet', label: 'Monitoring Supir & Kernet', path: '/admin/monitoring-supir-kernet', icon: 'user' },
 
       { key: 'laporan', label: 'Laporan', path: '/admin/laporan', icon: 'report' },
       { key: 'peta', label: 'Peta Truk', path: '/admin/peta', icon: 'map', disabled: true }, // dinonaktifkan sementara - dilanjutkan proyek mendatang
@@ -83,6 +84,14 @@ export const NAV = {
     ]},
     { section: 'Lainnya', items: [{ key: 'profil', label: 'Profil', path: '/supir/profil', icon: 'user' }] },
   ],
+  kernet: [
+    { section: null, items: [{ key: 'dashboard', label: 'Dashboard', path: '/kernet/dashboard', icon: 'dashboard' }] },
+    { section: 'Tugas', items: [
+      { key: 'tugas', label: 'Tugas Saya', path: '/kernet/tugas', icon: 'delivery' },
+      { key: 'riwayat', label: 'Riwayat', path: '/kernet/riwayat', icon: 'history' },
+    ]},
+    { section: 'Lainnya', items: [{ key: 'profil', label: 'Profil', path: '/kernet/profil', icon: 'user' }] },
+  ],
 };
 
 export const ROLE_LABEL = {
@@ -92,6 +101,7 @@ export const ROLE_LABEL = {
   kapten: 'Kapten Kapal',
   jetty: 'Petugas Jetty',
   supir: 'Supir Truk',
+  kernet: 'Kernet',
 };
 
 /**

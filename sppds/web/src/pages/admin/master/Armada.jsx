@@ -279,10 +279,12 @@ export default function MasterArmada() {
           {kLoad ? <Spinner /> : !kernets.length ? <div className="card"><EmptyState title="Belum ada kernet" /></div> : (
             <div className="card">
               <div className="table-wrap"><table className="data-table">
-                <thead><tr><th>Nama</th><th>NIK</th><th>Telepon</th><th>Aksi</th></tr></thead>
+                <thead><tr><th>Nama</th><th>NIK</th><th>Telepon</th><th>Akun Login</th><th>Status</th><th>Aksi</th></tr></thead>
                 <tbody>{kernets.map((k) => (
                   <tr key={k.id}>
                     <td><strong>{k.nama}</strong></td><td className="mono">{k.nik || '—'}</td><td>{k.telepon || '—'}</td>
+                    <td>{k.akun_username ? <span className="badge badge-info mono">@{k.akun_username}</span> : <span className="badge badge-neutral">Belum ada akun</span>}</td>
+                    <td>{k.is_active === false ? <span className="badge badge-neutral">Nonaktif</span> : <span className="badge badge-success">Aktif</span>}</td>
                     <td><div className="td-actions">
                       <button className="btn btn-secondary btn-sm" onClick={() => { openAdd({}); setForm(k); document.getElementById('kernet-modal').style.display = 'flex'; }}><Icon name="eye" size={12} />Edit</button>
                       <button className="btn btn-secondary btn-sm" style={{ color: 'var(--danger)' }} onClick={() => deactivate(k, '/api/master/kernet', kRefresh)}><Icon name="x" size={12} /></button>

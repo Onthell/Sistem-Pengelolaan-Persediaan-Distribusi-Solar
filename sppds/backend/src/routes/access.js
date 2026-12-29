@@ -30,7 +30,7 @@ router.put('/', requireRole('super_admin'), async (req, res, next) => {
     const { role, items } = req.body || {};
     // super_admin sengaja TIDAK dapat diatur di sini: haknya penuh dan tetap,
     // agar tidak ada jalur yang bisa mengunci super_admin dari sistem.
-    const validRoles = ['admin', 'pimpinan', 'kapten', 'jetty', 'supir'];
+    const validRoles = ['admin', 'pimpinan', 'kapten', 'jetty', 'supir', 'kernet'];
     if (!validRoles.includes(role) || !Array.isArray(items)) {
       return res.status(400).json({ error: 'VALIDATION', message: 'role dan items (array) wajib diisi.' });
     }

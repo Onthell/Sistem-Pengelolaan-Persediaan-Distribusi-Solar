@@ -12,7 +12,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- ENUM TYPES
 -- ============================================================
 CREATE TYPE user_role AS ENUM (
-  'super_admin', 'admin', 'pimpinan', 'kapten', 'jetty', 'supir'
+  'super_admin', 'admin', 'pimpinan', 'kapten', 'jetty', 'supir', 'kernet'
 );
 
 CREATE TYPE penerimaan_status AS ENUM (
@@ -171,6 +171,7 @@ CREATE TABLE lokasi_customer (
 -- ============================================================
 CREATE TABLE kernet (
   id         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id    UUID REFERENCES users(id) ON DELETE SET NULL,
   nama       VARCHAR(100) NOT NULL,
   telepon    VARCHAR(20),
   nik        VARCHAR(30),
@@ -178,6 +179,7 @@ CREATE TABLE kernet (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS uq_kernet_user_id ON kernet(user_id) WHERE user_id IS NOT NULL;
 
 -- ============================================================
 -- SUPIR (linked to users for login)
@@ -324,6 +326,26 @@ CREATE TABLE spj (
   created_at          TIMESTAMPTZ DEFAULT NOW(),
   updated_at          TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- ============================================================
+-- SPJ TRUK (pivot multi-truk + penugasan kernet per truk)
+-- ============================================================
+CREATE TABLE spj_truk (
+  id                            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  spj_id                        UUID NOT NULL REFERENCES spj(id) ON DELETE CASCADE,
+  truk_id                       UUID NOT NULL REFERENCES truk(id),
+  supir_id                      UUID REFERENCES supir(id),
+  kernet_id                     UUID REFERENCES kernet(id),
+  kernet_usulan_id              UUID REFERENCES kernet(id),
+  kernet_dipilih_oleh           UUID REFERENCES users(id) ON DELETE SET NULL,
+  kernet_dipilih_at             TIMESTAMPTZ,
+  kernet_bukti_keberangkatan_url VARCHAR(500),
+  kernet_bukti_at               TIMESTAMPTZ,
+  created_at                    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (spj_id, truk_id)
+);
+CREATE INDEX IF NOT EXISTS idx_spj_truk_kernet ON spj_truk(kernet_id);
+CREATE INDEX IF NOT EXISTS idx_spj_truk_kernet_usulan ON spj_truk(kernet_usulan_id);
 
 -- ============================================================
 -- LOADING

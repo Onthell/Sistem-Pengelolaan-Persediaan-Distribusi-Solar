@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useData, useMutate, fmtNum, fmtDate } from '../../hooks/useData';
 import { PageHead, Spinner, EmptyState, Alert } from '../../components/ui/common';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -8,6 +9,7 @@ import BuktiUpload from '../../components/ui/BuktiUpload';
 import BuktiPreview from '../../components/ui/BuktiPreview';
 
 export default function SupirTugas() {
+  const navigate = useNavigate();
   const { data, loading, refresh } = useData('/api/pengiriman');
   const { busy, run } = useMutate();
   const [alert, setAlert] = useState(null);
@@ -186,8 +188,16 @@ export default function SupirTugas() {
                 <div><div className="faint" style={{ fontSize: 11 }}>Tanggal Kirim</div><div>{fmtDate(spjDetail.tanggal_pengiriman)}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Supir</div><div>{spjDetail.supir || '-'}</div></div>
               </div>
+              <div className="alert alert-info" style={{ marginTop: 12 }}>
+                Kernet pendamping dipilih langsung oleh supir (tanpa approval admin) saat mengecek SPJ di Dashboard Supir.
+              </div>
             </div>
-            <div className="modal-foot"><button type="button" className="btn btn-secondary" onClick={() => setSpjDetail(null)}>Tutup</button></div>
+            <div className="modal-foot">
+              <button type="button" className="btn btn-secondary" onClick={() => setSpjDetail(null)}>Tutup</button>
+              <button type="button" className="btn btn-primary" onClick={() => { setSpjDetail(null); navigate('/supir/dashboard'); }}>
+                <Icon name="user" size={14} />Pilih Kernet di Dashboard
+              </button>
+            </div>
           </div>
         </div>
       )}

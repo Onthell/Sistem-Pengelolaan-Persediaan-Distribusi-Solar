@@ -9,6 +9,7 @@ const ROLE_OPTIONS = [
   { value: 'kapten', label: 'Kapten Kapal' },
   { value: 'jetty', label: 'Petugas Jetty' },
   { value: 'supir', label: 'Supir Truk' },
+  { value: 'kernet', label: 'Kernet' },
 ];
 
 export default function MasterUser() {

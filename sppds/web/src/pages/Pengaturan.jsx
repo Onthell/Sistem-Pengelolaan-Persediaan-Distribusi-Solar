@@ -12,6 +12,7 @@ const ROLE_LABEL = {
   kapten: 'Kapten Kapal',
   jetty: 'Petugas Jetty',
   supir: 'Supir Truk',
+  kernet: 'Kernet',
 };
 
 const DEFAULT_SYS = {

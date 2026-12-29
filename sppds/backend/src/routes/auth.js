@@ -54,9 +54,10 @@ router.post('/login', loginIpLimiter, loginUserLimiter, async (req, res, next) =
     }
     const { rows } = await db.query(
       `SELECT u.id, u.username, u.password_hash, u.nama, u.role, u.telepon, u.is_active, u.must_change_password, u.avatar_url, u.last_login_at, u.created_at,
-              s.id AS supir_id
+              s.id AS supir_id, kr.id AS kernet_id
          FROM users u
          LEFT JOIN supir s ON s.user_id = u.id
+         LEFT JOIN kernet kr ON kr.user_id = u.id
         WHERE u.username = $1`, [username]
     );
     const user = rows[0];
@@ -123,7 +124,7 @@ router.post('/login', loginIpLimiter, loginUserLimiter, async (req, res, next) =
   } catch (e) { next(e); }
 });
 
-const SELF_REQUEST_ROLES = new Set(['admin', 'pimpinan', 'kapten', 'jetty', 'supir']);
+const SELF_REQUEST_ROLES = new Set(['admin', 'pimpinan', 'kapten', 'jetty', 'supir', 'kernet']);
 const ROLE_LABEL = {
   super_admin: 'Super Admin',
   admin: 'Admin Kantor',
@@ -131,6 +132,7 @@ const ROLE_LABEL = {
   kapten: 'Kapten Kapal',
   jetty: 'Petugas Jetty',
   supir: 'Supir Truk',
+  kernet: 'Kernet',
 };
 
 function isValidEmail(email) {
@@ -243,8 +245,10 @@ router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await db.query(
       `SELECT u.id, u.username, u.nama, u.role, u.telepon, u.email, u.is_active, u.must_change_password, u.created_at, u.avatar_url, u.last_login_at,
-              s.id AS supir_id
-         FROM users u LEFT JOIN supir s ON s.user_id = u.id
+              s.id AS supir_id, kr.id AS kernet_id
+         FROM users u
+         LEFT JOIN supir s ON s.user_id = u.id
+         LEFT JOIN kernet kr ON kr.user_id = u.id
         WHERE u.id = $1`, [req.user.id]
     );
     if (!rows[0]) return res.status(404).json({ error: 'NOT_FOUND', message: 'User tidak ditemukan.' });
@@ -413,6 +417,7 @@ function notifKeysForRole(role) {
     kapten:      ['tugas_pengambilan','penerimaan'],
     jetty:       ['tugas_pengambilan','loading_baru','penerimaan'],
     supir:       ['tugas_pengambilan','selisih_volume','pengiriman_terlambat'],
+    kernet:      ['pengiriman_terlambat','spj_terlambat'],
   };
   const allowed = new Set(map[role] || map.admin);
   return NOTIF_PREF_ALL.filter((k) => allowed.has(k.key));

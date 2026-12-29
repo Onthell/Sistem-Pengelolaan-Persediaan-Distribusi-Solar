@@ -9,6 +9,7 @@ import Timeline from '../../../components/ui/Timeline';
 import BuktiPreview from '../../../components/ui/BuktiPreview';
 import { Icon } from '../../../components/ui/Icon';
 import { buildSpjDocument } from '../../../lib/spjPrint';
+import { buildKernetSuratTugasDocument } from '../../../lib/kernetPrint';
 
 function localDateStr(d = new Date()) {
   const y = d.getFullYear();
@@ -57,7 +58,7 @@ export function SpjModal({ permintaan, spj, onClose }) {
   });
   const [trukRows, setTrukRows] = useState(() => {
     if (spj && !spj.is_self_pickup && Array.isArray(spj.truk_list) && spj.truk_list.length) {
-      return spj.truk_list.map((t) => ({ truk_id: t.truk_id || '', supir_id: t.supir_id || '', kernet_id: t.kernet_id || '' }));
+      return spj.truk_list.map((t) => ({ truk_id: t.truk_id || '', supir_id: t.supir_id || '', kernet_id: t.kernet_usulan_id || t.kernet_id || '' }));
     }
     return [{ truk_id: '', supir_id: '', kernet_id: '' }];
   });
@@ -226,7 +227,7 @@ export function SpjModal({ permintaan, spj, onClose }) {
                         })}
                       </select>
                     </Field>
-                    <Field label="Kernet (opsional)">
+                    <Field label="Usulan Kernet (opsional)">
                       <select value={row.kernet_id || ''} onChange={(e) => setRow(i, { kernet_id: e.target.value })}>
                         <option value="">— Tanpa kernet —</option>
                         {kernets.map((k) => {
@@ -242,6 +243,9 @@ export function SpjModal({ permintaan, spj, onClose }) {
             <div className="faint" style={{ fontSize: 12, marginTop: 4 }}>
               Total kapasitas terpilih: <strong style={{ color: kapasitasKurang ? 'var(--danger)' : 'var(--text)' }}>{fmtNum(totalKap)} L</strong> / kebutuhan {fmtNum(permintaan.jumlah)} L
               {kapasitasKurang ? <span style={{ color: 'var(--danger)' }}> — kapasitas total masih kurang</span> : <span style={{ color: 'var(--success)' }}> — cukup</span>}
+            </div>
+            <div className="faint" style={{ fontSize: 12, marginTop: 4 }}>
+              Kernet yang dipilih di sini hanya <strong>usulan/rekomendasi</strong>. Supir menentukan kernet pendamping final saat mengecek SPJ di Dashboard Supir.
             </div>
             {(supirs.some((s) => s.bentrok_spj) || kernets.some((k) => k.bentrok_spj)) && (
               <div className="faint" style={{ fontSize: 12, marginTop: 4 }}>
@@ -432,6 +436,49 @@ export default function Spj() {
     }
   };
 
+  const handlePrintKernet = async (spj, truk) => {
+    if (!isAdminRole) {
+      setDetailAlert({ type: 'danger', msg: 'Hanya admin yang dapat mencetak Surat Tugas Kernet.' });
+      return;
+    }
+    if (!truk?.kernet_id) {
+      setDetailAlert({ type: 'danger', msg: 'Kernet belum dipilih oleh supir untuk truk ini. Surat tugas belum dapat dicetak.' });
+      return;
+    }
+    setPrinting(true);
+    try {
+      const doc = await buildKernetSuratTugasDocument({ ...spj, truk_list: spj.truk_list }, {
+        ...truk,
+        supir_nama: truk.supir_nama || spj.supir || '-',
+        kernet_nama: truk.kernet_nama || '-',
+      }, settings || {});
+      setPrintDoc(doc);
+      setDetailAlert(null);
+      api.post('/api/audit/laporan', {
+        nama: `SPJ ${spj.nomor || spj.id} - Cetak Surat Tugas Kernet (${truk.kernet_nama || '-'}, ${truk.nomor_polisi || '-'})`,
+        filter: { spj_id: spj.id, spj_truk_id: truk.id || null, nomor: spj.nomor, kernet_id: truk.kernet_id, jenis: 'surat_tugas_kernet', aksi: 'cetak' },
+      }).catch(() => {});
+      const cleanup = () => {
+        document.body.classList.remove('print-spj-active');
+        setPrintDoc(null);
+        window.removeEventListener('afterprint', cleanup);
+      };
+      window.addEventListener('afterprint', cleanup);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.body.classList.add('print-spj-active');
+          window.print();
+        });
+      });
+    } catch (err) {
+      setDetailAlert({ type: 'danger', msg: err.message || 'Gagal mencetak Surat Tugas Kernet.' });
+      document.body.classList.remove('print-spj-active');
+      setPrintDoc(null);
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   return (
     <div>
       <PageHead title="Surat Perintah Jalan (SPJ)" subtitle="1 SPJ dapat menggunakan 1 atau lebih truk. Jadwal truk, supir, dan kernet dicek agar tidak overlap."
@@ -450,7 +497,9 @@ export default function Spj() {
                   <td title={s.customer || ''}>{s.customer}</td>
                   {(() => { const tp = fmtListPlus(s.truk_plat); return <td className="mono" title={tp.title}><strong>{tp.text}</strong></td>; })()}
                   {(() => { const sp = fmtListPlus(s.supir); return <td title={sp.title}>{sp.text}</td>; })()}
-                  <td title={s.kernet || ''}>{s.kernet || '-'}</td>
+                  <td title={s.kernet ? s.kernet : (s.kernet_usulan ? `Usulan: ${s.kernet_usulan} (menunggu pilihan supir)` : '')}>
+                    {s.kernet || (s.kernet_usulan ? <span className="faint">Usulan: {s.kernet_usulan}</span> : '-')}
+                  </td>
                   <td>{fmtNum(s.jumlah_perintah)} L</td>
                   <td>{fmtDate(s.tanggal_pengiriman)}</td>
                   <td style={{ fontSize: 11.5 }}>{s.created_by || '-'}</td>
@@ -545,17 +594,56 @@ export default function Spj() {
                 {detail.is_self_pickup && <div><div className="faint" style={{ fontSize: 11 }}>Kapal / Kendaraan Customer</div><div>{detail.customer_vessel || '—'}</div></div>}
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Truk</div><div className="mono">{detail.truk_plat || (detail.is_self_pickup ? '— (ambil sendiri)' : '—')}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Supir</div><div>{detail.supir || '—'}</div></div>
-                <div><div className="faint" style={{ fontSize: 11 }}>Kernet</div><div>{detail.kernet || '—'}</div></div>
+                <div><div className="faint" style={{ fontSize: 11 }}>Kernet (Final)</div><div>{detail.kernet || (detail.is_self_pickup ? '—' : 'Belum dipilih supir')}</div></div>
                 <div><div className="faint" style={{ fontSize: 11 }}>Admin Pembuat SPJ</div><div>{detail.created_by || '—'}</div></div>
                 <div className="span-2"><div className="faint" style={{ fontSize: 11 }}>Keterangan</div><div>{detail.keterangan || '—'}</div></div>
                 <div className="span-2"><Field label="Penanggung Jawab / TTD Operasional (Cetak)"><input type="text" value={operasionalSigner} onChange={(e) => setOperasionalSigner(e.target.value)} placeholder="Nama admin yang bertanggung jawab & menandatangani" /></Field></div>
               </div>
               {Array.isArray(detail.truk_list) && detail.truk_list.length > 0 && (
                 <div style={{ marginTop: 14 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Daftar Armada</div>
-                  <div className="table-wrap"><table className="data-table"><thead><tr><th>Truk</th><th>Kapasitas</th></tr></thead><tbody>
-                    {detail.truk_list.map((t, i) => <tr key={i}><td className="mono">{t.nomor_polisi || t.truk_id}</td><td>{fmtNum(t.kapasitas)} L</td></tr>)}
-                  </tbody></table></div>
+                  <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Daftar Armada &amp; Kernet</div>
+                  <div className="table-wrap"><table className="data-table">
+                    <thead><tr><th>Truk</th><th>Supir</th><th>Kernet Final</th><th>Usulan</th><th>Bukti Keberangkatan</th><th>Cetak Surat Tugas Kernet</th></tr></thead>
+                    <tbody>
+                      {detail.truk_list.map((t, i) => (
+                        <tr key={t.id || i}>
+                          <td className="mono"><strong>{t.nomor_polisi || t.truk_id}</strong>{t.kode_truk ? <div className="faint" style={{ fontSize: 11 }}>{t.kode_truk} · {fmtNum(t.kapasitas)} L</div> : null}</td>
+                          <td>{t.supir_nama || '—'}</td>
+                          <td>{t.kernet_nama || <span className="badge badge-neutral">Belum dipilih supir</span>}</td>
+                          <td className="faint">{t.kernet_usulan_nama || '—'}</td>
+                          <td>
+                            {t.kernet_bukti_keberangkatan_url ? (
+                              <div>
+                                <BuktiPreview url={t.kernet_bukti_keberangkatan_url} label="Bukti Keberangkatan" />
+                                {t.kernet_bukti_at ? <div className="faint" style={{ fontSize: 10 }}>{fmtDateTime(t.kernet_bukti_at)}</div> : null}
+                              </div>
+                            ) : (
+                              <span className="faint" style={{ fontSize: 11 }}>
+                                {t.kernet_id ? 'Belum diunggah kernet' : '—'}
+                              </span>
+                            )}
+                          </td>
+                          <td>
+                            {isAdminRole ? (
+                              <button type="button" className="btn btn-secondary btn-sm" disabled={!t.kernet_id || printing}
+                                title={!t.kernet_id ? 'Menunggu supir memilih kernet' : 'Cetak Surat Tugas Kernet'}
+                                onClick={() => handlePrintKernet(detail, t)}>
+                                <Icon name="print" size={13} />{t.kernet_id ? 'Cetak Surat Tugas' : 'Belum pilih kernet'}
+                              </button>
+                            ) : (
+                              <span className="faint" style={{ fontSize: 11 }}>Hanya admin</span>
+                            )}
+                            {t.kernet_id && !t.kernet_bukti_keberangkatan_url ? (
+                              <div className="faint" style={{ fontSize: 10, marginTop: 4 }}>Surat tugas dapat dicetak & ditandatangani Supir dan Kernet.</div>
+                            ) : null}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table></div>
+                  {!detail.truk_list.some((t) => t.kernet_id) && !detail.is_self_pickup && (
+                    <div className="alert alert-info" style={{ marginTop: 8 }}>Supir belum memilih kernet final. Minta supir memilih kernet di Dashboard Supir sebelum mencetak Surat Tugas Kernet.</div>
+                  )}
                 </div>
               )}
 

@@ -28,6 +28,7 @@ import Loading from './pages/admin/distribusi/Loading';
 import Pengiriman from './pages/admin/distribusi/Pengiriman';
 import MonitoringDistribusi from './pages/admin/monitoring/MonitoringDistribusi';
 import MonitoringArmada from './pages/admin/monitoring/MonitoringArmada';
+import MonitoringSupirKernet from './pages/admin/monitoring/MonitoringSupirKernet';
 
 import Laporan from './pages/admin/monitoring/Laporan';
 // import Peta from './pages/admin/monitoring/Peta'; // dinonaktifkan sementara - dilanjutkan proyek mendatang
@@ -63,6 +64,11 @@ import SupirDashboard from './pages/supir/Dashboard';
 import SupirTugas from './pages/supir/Tugas';
 import SupirTugasPengambilan from './pages/supir/TugasPengambilan';
 import SupirRiwayat from './pages/supir/Riwayat';
+
+// Kernet
+import KernetDashboard from './pages/kernet/Dashboard';
+import KernetTugas from './pages/kernet/Tugas';
+import KernetRiwayat from './pages/kernet/Riwayat';
 
 import Pengaturan from './pages/Pengaturan';
 import Profil from './pages/Profil';
@@ -126,6 +132,7 @@ export default function App() {
         <Route path="pengiriman/:id" element={<Pengiriman />} />
         <Route path="monitoring-distribusi" element={<MonitoringDistribusi />} />
         <Route path="monitoring-armada" element={<MonitoringArmada />} />
+        <Route path="monitoring-supir-kernet" element={<MonitoringSupirKernet />} />
 
         <Route path="laporan" element={<Laporan />} />
         {/* <Route path="peta" element={<Peta />} /> dinonaktifkan sementara - dilanjutkan proyek mendatang */}
@@ -176,6 +183,15 @@ export default function App() {
         <Route path="tugas-pengambilan" element={<SupirTugasPengambilan />} />
         <Route path="tugas" element={<SupirTugas />} />
         <Route path="riwayat" element={<SupirRiwayat />} />
+        <Route path="profil" element={<Profil />} />
+        <Route path="*" element={<HomeRedirect />} />
+      </Route>
+
+      <Route path="/kernet" element={<Guard role="kernet"><FieldShell /></Guard>}>
+        <Route index element={<Navigate to="/kernet/dashboard" replace />} />
+        <Route path="dashboard" element={<KernetDashboard />} />
+        <Route path="tugas" element={<KernetTugas />} />
+        <Route path="riwayat" element={<KernetRiwayat />} />
         <Route path="profil" element={<Profil />} />
         <Route path="*" element={<HomeRedirect />} />
       </Route>

@@ -6,6 +6,7 @@ import Pagination from '../../../components/ui/Pagination';
 import { PageHead, Spinner, EmptyState, KpiCard } from '../../../components/ui/common';
 import { TankCard } from '../../../components/ui/TankCard';
 import { Icon } from '../../../components/ui/Icon';
+import { api } from '../../../api/client';
 
 export default function MonitoringStok() {
   const { data, loading, refresh } = useData('/api/persediaan/monitoring-stok');

@@ -202,8 +202,8 @@ export default function SolarMasuk() {
         <>
           {alert && <Alert type={alert.type}>{alert.msg}</Alert>}
           {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title="Belum ada penerimaan" /></div> : (
-        <>
-          <div className="card desktop-table">
+        <div className="card">
+          <div className="desktop-table">
             <div className="table-wrap"><table className="data-table">
               <thead><tr><th>Nomor</th><th>Tanggal</th><th>Supplier / Asal Kapal</th><th>Jenis</th><th>Tangki</th><th>Jumlah</th><th>Petugas</th><th>Status</th></tr></thead>
               <tbody>{pagedRows.map((p) => (
@@ -249,7 +249,7 @@ export default function SolarMasuk() {
             ))}
           </div>
           <Pagination {...pagerProps} label="penerimaan" />
-        </>
+        </div>
           )}
         </>
       )}

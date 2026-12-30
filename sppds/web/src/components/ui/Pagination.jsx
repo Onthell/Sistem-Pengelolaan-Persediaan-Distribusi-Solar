@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export default function Pagination({
   page = 1,
@@ -12,7 +12,62 @@ export default function Pagination({
   compact = false,
 }) {
   const [jump, setJump] = useState(String(page));
+  const rootRef = useRef(null);
   useEffect(() => { setJump(String(page)); }, [page]);
+
+  // Tempelkan kontrol halaman di bagian bawah kartu tabel terakhir yang terlihat.
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || compact) return undefined;
+    const card = el.closest('.card');
+    if (!card || el.closest('.modal-box, .modal-overlay')) return undefined;
+    let anchor = el;
+    while (anchor.parentElement && anchor.parentElement !== card) anchor = anchor.parentElement;
+    let raf = 0;
+    let lastHeight = -1;
+    const clear = () => {
+      card.classList.remove('pg-card');
+      card.style.minHeight = '';
+      anchor.classList.remove('pg-anchor');
+      lastHeight = -1;
+    };
+    const apply = () => {
+      if (window.innerWidth < 901) { clear(); return; }
+      const scope = el.closest('.page') || document;
+      const visible = [...scope.querySelectorAll('.pg')].filter(
+        (p) => p.offsetParent !== null && !p.closest('.modal-box, .modal-overlay') && p.closest('.card')
+      );
+      const lastCard = visible.length ? visible[visible.length - 1].closest('.card') : null;
+      if (lastCard !== card) { clear(); return; }
+      const top = card.getBoundingClientRect().top;
+      const available = Math.max(0, Math.round(window.innerHeight - top - 44));
+      if (available === lastHeight) return;
+      lastHeight = available;
+      card.classList.add('pg-card');
+      anchor.classList.add('pg-anchor');
+      card.style.minHeight = `${available}px`;
+    };
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(apply);
+    };
+    schedule();
+    window.addEventListener('resize', schedule);
+    const pageEl = el.closest('.page');
+    let ro = null;
+    if (pageEl && typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(schedule);
+      ro.observe(pageEl);
+    }
+    const timer = setTimeout(schedule, 250);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      window.removeEventListener('resize', schedule);
+      if (ro) ro.disconnect();
+      clear();
+    };
+  }, [total, page, perPage, compact]);
 
   if (!total) return null;
   const safePerPage = perPage || 25;
@@ -28,7 +83,7 @@ export default function Pagination({
     if (clamped !== page) onPage?.(clamped);
   };
   return (
-    <div className={`pg${compact ? ' pg-compact' : ''}`}>
+    <div ref={rootRef} className={`pg${compact ? ' pg-compact' : ''}`}>
       <div className="pg-info">
         Menampilkan <strong>{from}–{to}</strong> dari <strong>{total}</strong> {label}
       </div>

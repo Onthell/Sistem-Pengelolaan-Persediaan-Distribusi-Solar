@@ -65,7 +65,7 @@ export default function MutasiStok() {
       {loading ? <Spinner /> : !rows.length ? <div className="card"><EmptyState title={hanyaKoreksi ? 'Tidak ada mutasi koreksi/reversal' : 'Belum ada distribusi solar'} /></div> : (
         <div className="card">
           <div className="table-wrap"><table className="data-table">
-            <thead><tr><th>Tanggal</th><th>Tangki (Kapal)</th><th>No. Penerimaan/SPJ</th><th>Pelanggan / Supplier</th><th>Unit / Keterangan</th><th>Masuk (L)</th><th>Keluar (L)</th><th>Stok Akhir (L)</th></tr></thead>
+            <thead><tr><th>Tanggal</th><th>Sumber</th><th>No. Penerimaan/SPJ</th><th>Pelanggan / Supplier</th><th>Unit / Keterangan</th><th>Masuk (L)</th><th>Keluar (L)</th><th>Stok (L)</th></tr></thead>
             <tbody>{pagedRows.map((m) => (
               <tr key={m.id} style={{ cursor: 'pointer' }} onClick={() => setSelected(m)}>
                 <td>{fmtDateTime(m.tanggal)}</td>
@@ -103,13 +103,11 @@ function MutasiDetailModal({ row, onClose }) {
         <div className="modal-body">
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', marginBottom: 14 }}>
             <div><div className="faint" style={{ fontSize: 11 }}>Tanggal</div><div>{fmtDateTime(m.tanggal)}</div></div>
-            <div><div className="faint" style={{ fontSize: 11 }}>Tangki (Kapal)</div><div><strong className="mono">{m.tangki}</strong></div></div>
+            <div><div className="faint" style={{ fontSize: 11 }}>Sumber</div><div><strong className="mono">{m.tangki}</strong></div></div>
             <div><div className="faint" style={{ fontSize: 11 }}>Jenis Solar</div><div>{m.jenis_solar || '-'}</div></div>
-            <div><div className="faint" style={{ fontSize: 11 }}>Jenis Transaksi</div><div><span className={`badge ${m.jenis === 'masuk' ? 'badge-success' : 'badge-danger'}`}>{m.jenis === 'masuk' ? 'Masuk' : 'Keluar'}</span>{isKoreksi(m) ? <span className="badge badge-warning" style={{ marginLeft: 6 }}>Koreksi/Reversal</span> : null}</div></div>
             <div><div className="faint" style={{ fontSize: 11 }}>Jumlah</div><div className="mono">{fmtNum(m.jumlah)} L</div></div>
             <div><div className="faint" style={{ fontSize: 11 }}>Saldo Sebelum</div><div className="mono">{fmtNum(m.saldo_sebelum)} L</div></div>
             <div><div className="faint" style={{ fontSize: 11 }}>Saldo Sesudah</div><div className="mono">{fmtNum(m.saldo_sesudah)} L</div></div>
-            <div><div className="faint" style={{ fontSize: 11 }}>Referensi</div><div>{m.referensi_nomor ? <span className="mono">{m.referensi_nomor}</span> : (m.referensi_tipe || '-')}</div></div>
           </div>
           <div className="card" style={{ marginBottom: 12 }}>
             <div className="card-head" style={{ padding: '8px 12px 0' }}><h3 style={{ fontSize: 13 }}>Detail</h3></div>

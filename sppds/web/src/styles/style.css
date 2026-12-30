@@ -1100,6 +1100,12 @@ table.data-table.msk-table.msk-spj-table tbody td{padding:9px 14px;font-size:12.
 .pg-compact{padding:0;border-top:none;background:transparent;flex:1;min-width:0;}
 .modal-box .modal-foot.msk-modal-foot{justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;}
 .modal-box .modal-foot.msk-modal-foot .pg .btn{flex:0 0 auto;}
+/* Kartu tabel mengisi sisa tinggi layar agar kontrol halaman menempel di bawah */
+.card.pg-card{display:flex;flex-direction:column;}
+.card.pg-card > .pg-anchor{margin-top:auto;}
+@media print{
+  .card.pg-card{display:block !important;min-height:0 !important;}
+}
 @media (max-width:640px){
   .pg{padding:10px 14px;}
   .pg-actions{margin-left:0;width:100%;justify-content:flex-start;}

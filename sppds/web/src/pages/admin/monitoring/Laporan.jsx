@@ -27,17 +27,16 @@ const isoLocal = (v) => {
 const TYPES = [
   { key: 'persediaan', label: 'Laporan Persediaan', api: '/api/laporan/persediaan', cols: [
     { key: 'tanggal', label: 'Tanggal', render: (r) => fmtTgl(r.tanggal), export: (r) => isoLocal(r.tanggal) },
-    { key: 'tangki', label: 'Tangki (Kapal)' },
+    { key: 'tangki', label: 'Sumber' },
     { key: 'referensi_nomor', label: 'No. Penerimaan/SPJ', render: (r) => <span className="mono">{r.referensi_nomor || r.spj_nomor || r.penerimaan_nomor || r.referensi_tipe || '—'}</span>, export: (r) => r.referensi_nomor || r.spj_nomor || r.penerimaan_nomor || r.referensi_tipe || '' },
     { key: 'pelanggan_supplier', label: 'Pelanggan / Supplier', render: (r) => (r.jenis === 'keluar' ? (r.customer || '—') : (r.sumber_penerimaan === 'sumber_tidak_resmi' ? `${r.asal_kapal || '—'}${r.nama_pemilik_kapal ? ' · ' + r.nama_pemilik_kapal : ''}` : (r.supplier || '—'))), export: (r) => (r.jenis === 'keluar' ? (r.customer || '') : (r.sumber_penerimaan === 'sumber_tidak_resmi' ? (r.asal_kapal || '') : (r.supplier || ''))) },
     { key: 'unit_keterangan', label: 'Unit / Keterangan', render: (r) => (r.jenis === 'keluar' ? (r.truk_kode || r.truk_nopol || r.keterangan || '—') : (r.sumber_penerimaan === 'sumber_tidak_resmi' ? (r.jetty || r.keterangan || '—') : (r.asal_kapal ? `${r.asal_kapal}${r.nama_pemilik_kapal ? ' · ' + r.nama_pemilik_kapal : ''}` : (r.tugas_unit || r.kapten_nama || r.supplier || '—')))), export: (r) => (r.jenis === 'keluar' ? (r.truk_kode || r.truk_nopol || r.keterangan || '') : (r.sumber_penerimaan === 'sumber_tidak_resmi' ? (r.jetty || r.keterangan || '') : (r.asal_kapal || r.tugas_unit || r.kapten_nama || r.supplier || ''))) },
     { key: 'masuk', label: 'Masuk (L)', render: (r) => (r.jenis === 'masuk' ? `${fmtNum(r.jumlah)} L` : '—'), export: (r) => (r.jenis === 'masuk' ? Number(r.jumlah) || 0 : 0) },
     { key: 'keluar', label: 'Keluar (L)', render: (r) => (r.jenis === 'keluar' ? `${fmtNum(r.jumlah)} L` : '—'), export: (r) => (r.jenis === 'keluar' ? Number(r.jumlah) || 0 : 0) },
-    { key: 'saldo_sesudah', label: 'Stok Akhir', render: (r) => fmtNum(r.saldo_sesudah), export: (r) => Number(r.saldo_sesudah) || 0 },
+    { key: 'saldo_sesudah', label: 'Stok', render: (r) => fmtNum(r.saldo_sesudah), export: (r) => Number(r.saldo_sesudah) || 0 },
     { key: 'lokasi', label: 'Lokasi', render: (r) => (r.lokasi || '—'), export: (r) => (r.lokasi || '') },
     { key: 'jenis_solar', label: 'Jenis' },
-    { key: 'jenis', label: 'Jenis Transaksi', render: (r) => <StatusBadge status={r.jenis === 'masuk' ? 'tervalidasi' : 'loading'} />, export: (r) => (r.jenis === 'masuk' ? 'Masuk' : 'Keluar') },
-    { key: 'referensi_tipe', label: 'Referensi' }, { key: 'keterangan', label: 'Keterangan' },
+    { key: 'keterangan', label: 'Keterangan' },
   ],
   displayCols: [
     { key: 'tanggal', label: 'Tanggal', render: (r) => fmtTgl(r.tanggal) },
@@ -46,7 +45,7 @@ const TYPES = [
     { key: 'unit_keterangan', label: 'Unit / Keterangan', render: (r) => (r.jenis === 'keluar' ? (r.truk_kode || r.truk_nopol || r.keterangan || '—') : (r.asal_kapal ? `${r.asal_kapal}${r.nama_pemilik_kapal ? ' · ' + r.nama_pemilik_kapal : ''}` : (r.tugas_unit || r.kapten_nama || r.supplier || '—'))) },
     { key: 'masuk', label: 'Masuk (L)', render: (r) => (r.jenis === 'masuk' ? `${fmtNum(r.jumlah)} L` : '—') },
     { key: 'keluar', label: 'Keluar (L)', render: (r) => (r.jenis === 'keluar' ? `${fmtNum(r.jumlah)} L` : '—') },
-    { key: 'saldo_sesudah', label: 'Stok Akhir', render: (r) => fmtNum(r.saldo_sesudah) },
+    { key: 'saldo_sesudah', label: 'Stok', render: (r) => fmtNum(r.saldo_sesudah) },
   ] },
   { key: 'pembelian', label: 'Laporan Pembelian', api: '/api/laporan/pembelian', cols: [
     { key: 'nomor', label: 'Nomor Penerimaan', render: (r) => <span className="mono">{r.nomor}</span> },

@@ -187,8 +187,8 @@ export default function AuditTrail() {
               </tbody>
             </table>
           </div>
-          <Pagination {...pagerProps} label="catatan" />
           <div className="faint" style={{ fontSize: 12, padding: '8px 2px' }}>{rows.length} catatan - log tidak dapat diubah atau dihapus.</div>
+          <Pagination {...pagerProps} label="catatan" />
         </div>
       )}
 
